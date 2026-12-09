@@ -1,19 +1,23 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Box from "@mui/material/Box";
+import { useTheme } from "@mui/material/styles";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
 import ScreenHeader from "../../shared/ScreenHeader";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
-import { loadMachine, MACHINES } from "../machineData";
+import { MACHINES } from "../machineData";
 import { activeIds, eventsOf } from "../playground/chartModel";
 import CodePane, { type Example } from "../playground/CodePane";
 import { compileMachine, type Compiled, type CompileError } from "../playground/compile";
-import { ORCHESTRATOR_CODE, settleMachineCode, STARTER_CODE } from "../playground/examples";
+import { STARTER_CODE } from "../playground/examples";
 import { PlaygroundSession } from "../playground/session";
 import ContextTab from "./ContextTab";
 import ControlsBar from "./ControlsBar";
+import { exampleEntries, exampleTrailOf, type ExampleEntry } from "./exampleTree";
+import ExamplesSidebar from "./ExamplesSidebar";
 import GraphTab, { type ChartView } from "./GraphTab";
 import SnapshotTab from "./SnapshotTab";
 import StatusTab from "./StatusTab";
@@ -26,6 +30,8 @@ type PlaygroundTab = (typeof PLAYGROUND_TABS)[number];
 const tabOf = (value: string | null): PlaygroundTab => (PLAYGROUND_TABS as readonly string[]).includes(value ?? "") ? (value as PlaygroundTab) : "code";
 /** The Graph tab's view is the address's `?view=`: Linear unless it says `statechart`. */
 const viewOf = (value: string | null): ChartView => (value === "statechart" ? "statechart" : "linear");
+/** The Examples sidebar is a rail when the address says `?examples=0`, wide at `1`; with neither, a rail below `md`. */
+const examplesCollapsedOf = (value: string | null, narrow: boolean) => (value === "0" ? true : value === "1" ? false : narrow);
 
 /** The code recompiles this long after the last keystroke (as in the Playground). */
 const COMPILE_DELAY_MS = 400;
@@ -44,7 +50,9 @@ const noVersion = () => 0;
  *
  * **The controls** (`ControlsBar`) sit between the tabs' strip and the tab, there whichever is open: the events the
  * actor can take, the payload, Back and Reset — collapsible to one line (the state and how many events it can
- * take). One simulation session for the page, made from the compiled machine (`session.ts`, as the Playground's):
+ * take). **The Examples sidebar** (`ExamplesSidebar`) sits at the work area's inline end: the examples as a folder
+ * tree (`exampleTree.ts`), narrowing to a rail, which is in the address too (`?examples=0`); the Code tab keeps its
+ * Examples menu, the same examples named with their folders. One simulation session for the page, made from the compiled machine (`session.ts`, as the Playground's):
  * switching tabs never restarts it; only a new machine, Back, Reset or Restore replaces it.
  */
 export default function PlaygroundTabsMain() {
@@ -52,6 +60,8 @@ export default function PlaygroundTabsMain() {
   const [params, setParams] = useSearchParams();
   const tab = tabOf(params.get("tab"));
   const view = viewOf(params.get("view"));
+  const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
+  const examplesCollapsed = examplesCollapsedOf(params.get("examples"), narrow);
 
   // The first compile happens at once, so the page opens on a machine.
   const [first] = useState(() => {
@@ -109,19 +119,22 @@ export default function PlaygroundTabsMain() {
     setCode(text);
     apply(text);
   };
-  const examples: Example[] = [
-    { id: "starter", label: t("machines.playground.code.exampleStarter"), pick: () => pick(STARTER_CODE) },
-    { id: "orchestrator", label: t("machines.playground.code.exampleOrchestrator"), pick: () => pick(ORCHESTRATOR_CODE) },
-    ...MACHINES.map((m) => ({
-      id: `settle-${m.id}`,
-      label: t("machines.playground.code.exampleSettle", { title: m.title }),
-      pick: () => {
-        void loadMachine(m.id).then((def) => {
-          if (def !== null) pick(settleMachineCode(def));
-        });
-      },
-    })),
-  ];
+  const exampleList = useMemo(() => exampleEntries(MACHINES), []);
+  // The last example whose code was loaded on demand (a Settle machine's), so it is marked while the code equals it.
+  const [loaded, setLoaded] = useState<{ id: string; code: string } | null>(null);
+  const pickExample = (entry: ExampleEntry) => {
+    if (entry.code !== undefined) {
+      pick(entry.code);
+      return;
+    }
+    void entry.load().then((text) => {
+      if (text === null) return;
+      setLoaded({ id: entry.id, code: text });
+      pick(text);
+    });
+  };
+  const currentExample = exampleList.find((entry) => entry.code !== undefined && entry.code === code)?.id ?? (loaded?.code === code ? loaded.id : undefined);
+  const examples: Example[] = exampleList.map((entry) => ({ id: entry.id, label: exampleTrailOf(entry, t), pick: () => pickExample(entry) }));
 
   const snapshot = session?.snapshot ?? null;
   const machine = session?.machine ?? null;
@@ -169,32 +182,39 @@ export default function PlaygroundTabsMain() {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: { md: "100%" }, minHeight: 0 }}>
       <ScreenHeader title={t("pages.machinesPlaygroundTabs")} subtitle={t("machines.playgroundTabs.subtitle")} />
-      <Box
-        sx={{ flex: 1, minHeight: 480, display: "flex", flexDirection: "column", border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}
-      >
-        <PanelTabs
-          tabs={PLAYGROUND_TABS.map((id) => ({ id, label: t(`machines.playgroundTabs.tabs.${id}`) }))}
-          value={tab}
-          onChange={(id) => setParam("tab", id)}
-          size="tall"
-          fullWidth={false}
-          ariaLabel={t("machines.playgroundTabs.tabsLabel")}
-          idPrefix={ID_PREFIX}
-          testId="playground-tabs-strip"
-        />
-        <ControlsBar
-          session={session}
-          events={events}
-          payloads={payloads}
-          payloadText={payloadText}
-          onPayloadText={setPayloadText}
-          onReplace={setSession}
-          open={controlsOpen}
-          onToggle={() => setControlsOpen(!controlsOpen)}
-        />
-        <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`playground-tabs-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" ? "hidden" : "auto" }}>
-          {content}
+      <Box sx={{ flex: 1, minHeight: 480, display: "flex", border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
+        <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+          <PanelTabs
+            tabs={PLAYGROUND_TABS.map((id) => ({ id, label: t(`machines.playgroundTabs.tabs.${id}`) }))}
+            value={tab}
+            onChange={(id) => setParam("tab", id)}
+            size="tall"
+            fullWidth={false}
+            ariaLabel={t("machines.playgroundTabs.tabsLabel")}
+            idPrefix={ID_PREFIX}
+            testId="playground-tabs-strip"
+          />
+          <ControlsBar
+            session={session}
+            events={events}
+            payloads={payloads}
+            payloadText={payloadText}
+            onPayloadText={setPayloadText}
+            onReplace={setSession}
+            open={controlsOpen}
+            onToggle={() => setControlsOpen(!controlsOpen)}
+          />
+          <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`playground-tabs-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" ? "hidden" : "auto" }}>
+            {content}
+          </Box>
         </Box>
+        <ExamplesSidebar
+          entries={exampleList}
+          currentId={currentExample}
+          onPick={pickExample}
+          collapsed={examplesCollapsed}
+          onToggleCollapsed={() => setParam("examples", examplesCollapsed ? "1" : "0")}
+        />
       </Box>
     </Box>
   );

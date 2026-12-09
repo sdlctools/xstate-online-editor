@@ -319,6 +319,18 @@ const en = {
         eventsCount_two: "{{count}} events available",
         eventsCount_other: "{{count}} events available",
       },
+      examples: {
+        label: "Examples",
+        treeLabel: "Example folders",
+        hint: "Arrow keys to move between the examples, right and left to open and close a folder, Enter to load an example.",
+        collapse: "Collapse the examples",
+        expand: "Expand the examples",
+        folders: {
+          basics: "Basics",
+          orchestration: "Orchestration",
+          settle: "Settle machines",
+        },
+      },
       status: {
         state: "State",
         status: "Status",

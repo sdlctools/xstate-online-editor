@@ -303,6 +303,18 @@ const he: typeof en = {
         eventsCount_two: "שני אירועים זמינים",
         eventsCount_other: "{{count}} אירועים זמינים",
       },
+      examples: {
+        label: "דוגמאות",
+        treeLabel: "תיקיות הדוגמאות",
+        hint: "מקשי החיצים לתנועה בין הדוגמאות, ימינה ושמאלה לפתיחה ולסגירה של תיקייה, Enter לטעינת דוגמה.",
+        collapse: "כיווץ הדוגמאות",
+        expand: "הרחבת הדוגמאות",
+        folders: {
+          basics: "יסודות",
+          orchestration: "תזמור",
+          settle: "המכונות של Settle",
+        },
+      },
       status: {
         state: "מצב נוכחי",
         status: "סטטוס",

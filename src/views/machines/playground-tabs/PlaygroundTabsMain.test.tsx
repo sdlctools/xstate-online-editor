@@ -6,6 +6,7 @@ import i18n from "../../../i18n";
 import { expectNoAxeViolations } from "../../../test/axe";
 import { appRoutes } from "../../../routes";
 import { renderApp } from "../../../test/renderApp";
+import { stubNarrowViewport } from "../../../test/viewport";
 import { CODE_STORAGE_KEY as PLAYGROUND_CODE_KEY } from "../playground/PlaygroundMain";
 import { SNAPSHOT_STORAGE_KEY as PLAYGROUND_SNAPSHOT_KEY } from "../playground/SimulationPanel";
 import { CODE_STORAGE_KEY, SNAPSHOT_STORAGE_KEY } from "./storage";
@@ -28,6 +29,8 @@ const openPage = async (search = "") => {
 const controls = () => screen.getByRole("region", { name: "Controls" });
 const tabButton = (name: string) => within(screen.getByRole("tablist", { name: "Playground views" })).getByRole("tab", { name });
 const log = () => screen.getByRole("list", { name: "Event log" });
+const examples = () => screen.getByRole("region", { name: "Examples" });
+const examplesTree = () => within(examples()).getByRole("tree", { name: "Example folders" });
 const logLines = () => within(log()).getAllByRole("listitem").map((li) => li.textContent);
 
 describe("the tabbed Playground", () => {
@@ -156,9 +159,84 @@ describe("the tabbed Playground", () => {
     await openPage();
     expect(await screen.findByTestId("playground-error")).toHaveTextContent("The code doesn't compile");
     await user.click(within(screen.getByRole("main")).getByRole("button", { name: "Examples" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Starter: states, a guard, a parent" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Basics / Starter: states, a guard, a parent" }));
     await waitFor(() => expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("Initial state"));
     expect(localStorage.getItem(PLAYGROUND_CODE_KEY)).toContain('id: "starter"');
+  });
+
+  it("lists the examples in folders beside the tabs, the one the code equals marked", async () => {
+    await openPage();
+    const tree = examplesTree();
+    const folders = within(tree)
+      .getAllByRole("treeitem")
+      .filter((item) => item.hasAttribute("aria-expanded"))
+      .map((item) => item.textContent);
+    expect(folders.slice(0, 2)).toEqual(["Basics", "Orchestration"]);
+    expect(folders).toContain("Settle machines");
+    expect(within(tree).getByRole("treeitem", { name: "Starter: states, a guard, a parent" })).toHaveAttribute("aria-current", "page");
+    expect(within(tree).getByRole("treeitem", { name: "Orchestrator: invoke, timeout, retries, parallel" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("closes a folder, hiding its examples, and opens it again", async () => {
+    const user = userEvent.setup();
+    await openPage();
+    const basics = within(examplesTree()).getByRole("treeitem", { name: "Basics" });
+    expect(basics).toHaveAttribute("aria-expanded", "true");
+    await user.click(basics);
+    expect(basics).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() => expect(within(examplesTree()).queryByRole("treeitem", { name: "Starter: states, a guard, a parent" })).not.toBeInTheDocument());
+    // The other folders stay as they were.
+    expect(within(examplesTree()).getByRole("treeitem", { name: "Orchestrator: invoke, timeout, retries, parallel" })).toBeInTheDocument();
+    await user.click(basics);
+    expect(within(examplesTree()).getByRole("treeitem", { name: "Starter: states, a guard, a parent" })).toBeInTheDocument();
+  });
+
+  it("loads a picked example: its code, what compiled, a new session, and marks it", async () => {
+    const user = userEvent.setup();
+    await openPage();
+    await user.click(within(controls()).getByRole("button", { name: "next" }));
+    expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("Another state");
+    expect(screen.getByTestId("playground-compiled")).toHaveTextContent("TypeScript module: 6 states");
+
+    await user.click(within(examplesTree()).getByRole("treeitem", { name: "Orchestrator: invoke, timeout, retries, parallel" }));
+    expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("idle");
+    expect(screen.getByTestId("playground-compiled")).not.toHaveTextContent("TypeScript module: 6 states");
+    expect(screen.getByRole("textbox", { name: "The machine's code" })).toHaveTextContent('id: "orchestrator"');
+    expect(localStorage.getItem(PLAYGROUND_CODE_KEY)).toContain('id: "orchestrator"');
+    expect(within(examplesTree()).getByRole("treeitem", { name: "Orchestrator: invoke, timeout, retries, parallel" })).toHaveAttribute("aria-current", "page");
+    expect(within(examplesTree()).getByRole("treeitem", { name: "Starter: states, a guard, a parent" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("narrows the Examples sidebar to a rail, in the address, and widens it again with its folders as they were", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage();
+    await user.click(within(examplesTree()).getByRole("treeitem", { name: "Orchestration" }));
+
+    await user.click(screen.getByRole("button", { name: "Collapse the examples" }));
+    expect(router.state.location.search).toBe("?examples=0");
+    expect(screen.getByTestId("playground-tabs-examples")).toHaveAttribute("data-collapsed");
+    expect(within(examples()).queryByRole("tree")).not.toBeInTheDocument();
+    expect(within(examples()).getByRole("button", { name: "Examples" })).toBeInTheDocument();
+    const expand = screen.getByRole("button", { name: "Expand the examples" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+
+    // The rail's icon still loads any example, from a menu naming each with its folders.
+    await user.click(within(examples()).getByRole("button", { name: "Examples" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Orchestration / Orchestrator: invoke, timeout, retries, parallel" }));
+    await waitFor(() => expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("idle"));
+
+    await user.click(expand);
+    expect(router.state.location.search).toBe("?examples=1");
+    expect(screen.getByTestId("playground-tabs-examples")).not.toHaveAttribute("data-collapsed");
+    expect(within(examplesTree()).getByRole("treeitem", { name: "Orchestration" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(examplesTree()).getByRole("treeitem", { name: "Basics" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("starts the Examples sidebar as a rail in a narrow window", async () => {
+    stubNarrowViewport();
+    await openPage();
+    expect(screen.getByTestId("playground-tabs-examples")).toHaveAttribute("data-collapsed");
+    expect(screen.getByRole("button", { name: "Expand the examples" })).toBeInTheDocument();
   });
 
   it("reads in Hebrew, the code left to right", async () => {

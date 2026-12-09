@@ -6,6 +6,7 @@ import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import PaletteRoundedIcon from "@mui/icons-material/PaletteRounded";
 import SchemaRoundedIcon from "@mui/icons-material/SchemaRounded";
 import ScienceRoundedIcon from "@mui/icons-material/ScienceRounded";
+import TabRoundedIcon from "@mui/icons-material/TabRounded";
 import ViewListRoundedIcon from "@mui/icons-material/ViewListRounded";
 
 import ArticleRoundedIcon from "@mui/icons-material/ArticleRounded";
@@ -46,6 +47,7 @@ export const navItems = (): readonly NavItem[] => [
   // each named by its title (data). No "/machines" screen: the Machines folder itself is that destination
   // (`navFolders.ts`).
   { to: "/machines/playground", labelKey: "nav.machinesPlayground", icon: ScienceRoundedIcon, folder: "machines" },
+  { to: "/machines/playground-tabs", labelKey: "nav.machinesPlaygroundTabs", icon: TabRoundedIcon, folder: "machines" },
   ...MACHINES.map(
     (machine): NavItem => ({
       to: `/machines/${machine.id}`,

@@ -42,6 +42,8 @@ const en = {
     machine: "Machine",
     /** The Machines folder's first entry: the playground. */
     machinesPlayground: "Playground",
+    /** Its second: the same playground in tabs. */
+    machinesPlaygroundTabs: "Playground (tabs)",
     blogArticle: "Article",
     items: "Items",
     newItem: "New item",
@@ -69,6 +71,7 @@ const en = {
     machines: "Machines",
     machine: "Machine",
     machinesPlayground: "Playground",
+    machinesPlaygroundTabs: "Playground (tabs)",
     home: "Home",
     items: "Items",
     item: "Item",
@@ -295,6 +298,30 @@ const en = {
           restoreFailed: "This machine couldn't restore the saved snapshot",
           current: "The current snapshot",
         },
+      },
+    },
+    /** The tabbed Playground (`views/machines/playground-tabs/`): the same machine, a tab per view, the controls above them. */
+    playgroundTabs: {
+      subtitle: "The Playground in tabs: the code, the graph, the actor's status, its context and its snapshot, with the controls always at hand above them.",
+      tabsLabel: "Playground views",
+      tabs: {
+        code: "Code",
+        graph: "Graph",
+        status: "Status",
+        context: "Context",
+        snapshot: "Snapshot",
+      },
+      controls: {
+        label: "Controls",
+        collapse: "Collapse the controls",
+        expand: "Expand the controls",
+        eventsCount_one: "{{count}} event available",
+        eventsCount_two: "{{count}} events available",
+        eventsCount_other: "{{count}} events available",
+      },
+      status: {
+        state: "State",
+        status: "Status",
       },
     },
   },

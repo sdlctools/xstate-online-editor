@@ -176,13 +176,15 @@ describe("the shipped tree", () => {
     expect(folderPath("/items/new")).toEqual(["examples"]);
   });
 
-  it("files the Playground, then a screen per machine under Machines, itself a page, each named by its title (data)", () => {
+  it("files the Playground, its tabbed copy, then a screen per machine under Machines, itself a page, each named by its title (data)", () => {
     const machines = navTree().find((node) => node.id === "machines")!;
     expect(machines).toMatchObject({ kind: "folder", to: "/machines" });
-    expect(ids(machines.children)).toEqual(["screen:/machines/playground", "screen:/machines/issue-layer1"]);
+    expect(ids(machines.children)).toEqual(["screen:/machines/playground", "screen:/machines/playground-tabs", "screen:/machines/issue-layer1"]);
     expect(machines.children![0]).toMatchObject({ labelKey: "nav.machinesPlayground" });
-    expect(machines.children![1]).toMatchObject({ labelKey: "nav.machine", label: { en: "Issue lifecycle (layer 1: one branch's PR set)" } });
+    expect(machines.children![1]).toMatchObject({ labelKey: "nav.machinesPlaygroundTabs" });
+    expect(machines.children![2]).toMatchObject({ labelKey: "nav.machine", label: { en: "Issue lifecycle (layer 1: one branch's PR set)" } });
     expect(folderPath("/machines/playground")).toEqual(["machines"]);
+    expect(folderPath("/machines/playground-tabs")).toEqual(["machines"]);
     expect(folderPath("/machines/issue-layer1")).toEqual(["machines"]);
     expect(folderPath("/machines")).toEqual(["machines"]);
   });

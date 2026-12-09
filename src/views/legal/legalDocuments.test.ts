@@ -40,6 +40,8 @@ const STORING_FILES: Record<string, readonly string[]> = {
   // The Machines Playground: the code in its editor, its panes' widths (`SplitPanes`), a saved snapshot.
   "../machines/playground/PlaygroundMain.tsx": [CODE_STORAGE_KEY, PANES_STORAGE_KEY, VIEW_STORAGE_KEY],
   "../machines/playground/SimulationPanel.tsx": [SNAPSHOT_STORAGE_KEY],
+  // The tabbed Playground: the Playground's own two keys (the same code, the same saved snapshot), nothing new.
+  "../machines/playground-tabs/storage.ts": [CODE_STORAGE_KEY, SNAPSHOT_STORAGE_KEY],
 };
 const STORED = Object.values(STORING_FILES).flat();
 

@@ -115,6 +115,14 @@ export const appRoutes: RouteObject[] = [
         hydrateFallbackElement: <></>,
         handle: { title: "pages.machinesPlayground", sidebar: "collapsed" },
       },
+      // The same Playground in tabs (`views/machines/playground-tabs/`): code, graph, status, context, snapshot, the
+      // controls above them. The Playground above stays as it is.
+      {
+        path: "/machines/playground-tabs",
+        lazy: async () => ({ Component: (await import("./views/machines/playground-tabs/PlaygroundTabsMain")).default }),
+        hydrateFallbackElement: <></>,
+        handle: { title: "pages.machinesPlaygroundTabs", sidebar: "collapsed" },
+      },
       {
         path: "/machines/:machineId",
         loader: ({ params }) => loadMachine(params.machineId),

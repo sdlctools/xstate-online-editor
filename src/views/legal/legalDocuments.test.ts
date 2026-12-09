@@ -5,7 +5,7 @@ import { THEME_STORAGE_KEY } from "../../theme/themeChoice";
 import { SIDEBAR_STORAGE_KEY } from "../main/sidebarState";
 import { appPageFiles, articleFiles, BLOG_FOLDERS, findBlogArticle } from "../blog/articles";
 import { VIEW_KEY } from "../blog/BlogIndex";
-import { CODE_STORAGE_KEY, PANES_STORAGE_KEY } from "../machines/playground/PlaygroundMain";
+import { CODE_STORAGE_KEY, PANES_STORAGE_KEY, VIEW_STORAGE_KEY } from "../machines/playground/PlaygroundMain";
 import { SNAPSHOT_STORAGE_KEY } from "../machines/playground/SimulationPanel";
 import { legalDocument, legalLanguages } from "./legalDocuments";
 import { LEGAL_PAGES, LEGAL_PAGES_SHOWN, LEGAL_ROUTES } from "./legalPages";
@@ -38,7 +38,7 @@ const STORING_FILES: Record<string, readonly string[]> = {
   "../main/sidebarState.ts": [SIDEBAR_STORAGE_KEY],
   "../blog/BlogIndex.tsx": [VIEW_KEY],
   // The Machines Playground: the code in its editor, its panes' widths (`SplitPanes`), a saved snapshot.
-  "../machines/playground/PlaygroundMain.tsx": [CODE_STORAGE_KEY, PANES_STORAGE_KEY],
+  "../machines/playground/PlaygroundMain.tsx": [CODE_STORAGE_KEY, PANES_STORAGE_KEY, VIEW_STORAGE_KEY],
   "../machines/playground/SimulationPanel.tsx": [SNAPSHOT_STORAGE_KEY],
 };
 const STORED = Object.values(STORING_FILES).flat();

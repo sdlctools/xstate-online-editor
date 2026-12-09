@@ -31,6 +31,8 @@ export type ChartNode = {
   initial: boolean;
   rows: ChartRow[];
   children: string[];
+  /** Its tags (`tags: ["main"]`), as written. */
+  tags?: string[];
 };
 
 export type ChartEdgeKind = "event" | "always" | "after" | "done" | "error";
@@ -175,6 +177,7 @@ export function chartOf(machine: AnyStateMachine): Chart {
       initial: parent !== null && parent.type === "compound" && (parent.initial?.target ?? []).some((s: AnyNode) => s.id === node.id),
       rows,
       children: children.map((c) => c.id),
+      ...(node.tags.length > 0 ? { tags: [...node.tags] } : {}),
     });
     for (const child of children) visit(child, node);
   };

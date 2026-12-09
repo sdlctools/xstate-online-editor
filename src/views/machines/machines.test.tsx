@@ -144,6 +144,21 @@ describe("a machine's simulator", () => {
     expect(screen.getByTestId(`machine-ring-node-${first.jq.state}`)).toHaveAttribute("data-current", "true");
   });
 
+  it("draws the linear view on demand: the rules' states in order, the decided state current, the log's done", async () => {
+    const def = await load();
+    const user = userEvent.setup();
+    await openSimulator();
+    const first = def.cases.find((c) => c.supported)!;
+    await user.click(screen.getByRole("button", { name: "Linear" }));
+    const path = screen.getByRole("list", { name: `The machine's main path: ${def.rules.states.length} steps` });
+    expect(within(path).getAllByRole("listitem", { current: "step" })).toHaveLength(1);
+    expect(screen.getByTestId(`machine-linear-step-${first.jq.state}`)).toHaveAttribute("data-status", "current");
+    // The first move came from unknown: seen in the log.
+    expect(screen.getByTestId("machine-linear-step-unknown")).toHaveAttribute("data-status", first.jq.state === "unknown" ? "current" : "done");
+    expect(screen.getByTestId("machine-linear-step-ready")).toHaveTextContent("ready");
+    expect(screen.queryByRole("button", { name: /^Send / })).not.toBeInTheDocument();
+  });
+
   it("reads in Hebrew, its data as written", async () => {
     await i18n.changeLanguage("he");
     await openSimulator();

@@ -5,10 +5,10 @@
  *   a transition out of the parent with an action;
  * - `orchestrator`: what a front end's actor does — an invoked promise (a pretend run) and an invoked callback
  *   (a heartbeat), an `after` timeout into a retry, retries counted in context and capped by a guard, a parallel
- *   state, final states and `onDone`;
+ *   state, final states and `onDone`; its root's `meta.mainPath` names the success path the Linear view draws;
  * - each of Settle's machines (`settleMachineCode`): the config `engine/gen-xstate.mjs` generated, with the guard
  *   and actions `engine.ts` gives it, deciding through the repo's evaluator; its `payloads` export is a recorded
- *   case's facts, so FACTS works from the panel at once.
+ *   case's facts, so FACTS works from the panel at once; its `meta.mainPath` is the rules' states in order.
  */
 import type { MachineDef } from "../engine";
 import { EVALUATOR_MODULE } from "./compile";
@@ -102,6 +102,8 @@ export const machine = setup({
   },
 }).createMachine({
   id: "orchestrator",
+  // The success path the Linear view draws as its line; failed hangs under it as a branch.
+  meta: { mainPath: ["idle", "working", "done"] },
   context: { retries: 0, ticks: 0, slow: false, fail: false, result: null },
   initial: "idle",
   states: {
@@ -176,6 +178,9 @@ const rules = ${json(def.rules)};
 
 const config = ${json(def.config)};
 
+/** The Linear view's main path: the rules' states, in the lifecycle's order. */
+const mainPath = ${json(def.rules.states.map((st) => st.id))};
+
 export const machine = setup({
   guards: {
     isTarget: ({ context }, params: { target: string }) =>
@@ -186,7 +191,7 @@ export const machine = setup({
     announce: () => {},
     left: () => {},
   },
-}).createMachine(config);
+}).createMachine({ ...config, meta: { mainPath } });
 
 /** What the panel sends with an event when its payload field is empty${sample ? `: case ${sample.n}, ${sample.name}` : ""}. */
 export const payloads = {

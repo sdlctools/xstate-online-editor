@@ -6,7 +6,7 @@ import i18n from "../../../i18n";
 import { expectNoAxeViolations } from "../../../test/axe";
 import { appRoutes } from "../../../routes";
 import { renderApp } from "../../../test/renderApp";
-import { CODE_STORAGE_KEY } from "./PlaygroundMain";
+import { CODE_STORAGE_KEY, VIEW_STORAGE_KEY } from "./PlaygroundMain";
 import { SNAPSHOT_STORAGE_KEY } from "./SimulationPanel";
 
 // CodeMirror measures text ranges, which jsdom lays out no more than anything else.
@@ -130,5 +130,45 @@ describe("the Playground", () => {
   it("has no WCAG A / AA violations", async () => {
     await openPlayground();
     await expectNoAxeViolations(screen.getByRole("main"));
+  });
+});
+
+describe("the Playground's Linear view", () => {
+  const step = (key: string) => screen.getByTestId(`playground-linear-step-${key}`);
+
+  it("draws the starter along its main path, the initial state current, and keeps the choice", async () => {
+    const user = userEvent.setup();
+    await openPlayground();
+    await user.click(screen.getByRole("button", { name: "Linear" }));
+    expect(localStorage.getItem(VIEW_STORAGE_KEY)).toBe("linear");
+    const path = screen.getByRole("list", { name: "The machine's main path: 3 steps" });
+    expect(within(path).getAllByRole("listitem", { current: "step" })).toHaveLength(1);
+    expect(screen.getByTestId("playground-linear-source")).toHaveTextContent("each state's first transition");
+    expect(step("Initial state")).toHaveAttribute("data-status", "current");
+    expect(step("Initial state")).toHaveTextContent("Current");
+    expect(step("Another state")).toHaveAttribute("data-status", "pending");
+    expect(step("Parent state")).toHaveAttribute("data-status", "pending");
+    // Parent state's children under it, its back a return.
+    expect(screen.getByRole("list", { name: "Inside Parent state" })).toHaveTextContent("Child state");
+    expect(screen.getByRole("list", { name: "Other ways out of Parent state" })).toHaveTextContent("back ↩ to Initial state");
+    expect(screen.queryByTestId("playground-fit")).not.toBeInTheDocument();
+    await expectNoAxeViolations(screen.getByRole("main"));
+  });
+
+  it("moves current to the next step when its connector's event is clicked, the step passed marked done", async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(VIEW_STORAGE_KEY, "linear");
+    renderApp("/machines/playground");
+    await screen.findByTestId("playground-linear", {}, { timeout: 10000 });
+    await user.click(screen.getByRole("button", { name: "Send next" }));
+    expect(screen.getByTestId("playground-state")).toHaveTextContent("Another state");
+    expect(step("Initial state")).toHaveAttribute("data-status", "done");
+    expect(step("Another state")).toHaveAttribute("data-status", "current");
+    expect(screen.getByTestId("playground-linear-connector-Initial state")).toHaveAttribute("data-reached", "true");
+
+    // next IF some condition (count is 1): into Parent state, its first child lit in place.
+    await user.click(screen.getAllByRole("button", { name: "Send next" })[0]);
+    expect(step("Parent state")).toHaveAttribute("data-status", "current");
+    expect(screen.getByTestId("playground-linear-sub-Child state")).toHaveAttribute("data-active", "true");
   });
 });

@@ -33,8 +33,36 @@ export type LinearEdge = {
   targetKey: string;
 };
 
-/** A state inside a step or a branch: `depth` 1 for a child, 2 for a grandchild…; its transitions inside the same step. */
-export type LinearSub = { id: string; key: string; kind: ChartNodeKind; depth: number; transitions: LinearEdge[]; actions: ChartRow[] };
+/**
+ * A state inside a step or a branch: `depth` 1 for a child, 2 for a grandchild…; `parent` the state it is directly
+ * in (the step or branch itself at depth 1); its transitions inside the same step.
+ */
+export type LinearSub = {
+  id: string;
+  key: string;
+  kind: ChartNodeKind;
+  depth: number;
+  parent: string;
+  parentKey: string;
+  transitions: LinearEdge[];
+  actions: ChartRow[];
+};
+
+/** A step's substates at one depth (`level`, 1 for its children), grouped by the state they are directly in. */
+export type LinearLevel = { depth: number; groups: { parent: string; parentKey: string; subs: LinearSub[] }[] };
+
+/** Substates (in document order) → their levels: one per depth, each depth's states grouped by parent, in order. */
+export function levelsOf(subs: readonly LinearSub[]): LinearLevel[] {
+  const levels: LinearLevel[] = [];
+  for (const sub of subs) {
+    while (levels.length < sub.depth) levels.push({ depth: levels.length + 1, groups: [] });
+    const { groups } = levels[sub.depth - 1];
+    const group = groups.find((g) => g.parent === sub.parent);
+    if (group !== undefined) group.subs.push(sub);
+    else groups.push({ parent: sub.parent, parentKey: sub.parentKey, subs: [sub] });
+  }
+  return levels;
+}
 
 /** A transition with no target (actions only) that a reader can send: its line, as the statechart's box writes it. */
 const sendableRows = (node: ChartNode): ChartRow[] => node.rows.filter((r) => r.event !== undefined);
@@ -65,6 +93,8 @@ export type LinearStep = {
   key: string;
   kind: ChartNodeKind;
   subs: LinearSub[];
+  /** Its substates by depth (`levelsOf(subs)`): the Linear view's rows under the main path. */
+  levels: LinearLevel[];
   /** The transitions to the next step (from the step or its substates): the connector's labels. */
   next: LinearEdge[];
   exits: LinearExit[];
@@ -78,6 +108,8 @@ export type LinearStep = {
 export type LinearModel = {
   source: MainPathSource;
   steps: LinearStep[];
+  /** The deepest level of substates in any step (0 when no step has any): the rows between the path and the branches. */
+  depth: number;
   /** States off the path that no main step reaches. */
   unplaced: LinearBranch[];
   /** Transitions of the root (or of a container above the main steps): they apply in any state. */
@@ -249,6 +281,8 @@ export function linearModel(chart: Chart, options: { mainPath?: readonly string[
       key: node.key,
       kind: node.kind,
       depth,
+      parent: node.parent!,
+      parentKey: index.byId.get(node.parent!)!.key,
       transitions: chart.edges.filter((e) => e.source === node.id && inside(e.target)).map(edge),
       actions: sendableRows(node),
     }));
@@ -294,11 +328,13 @@ export function linearModel(chart: Chart, options: { mainPath?: readonly string[
         } else exits.push({ ...edge(e), to: (position.get(to.main) ?? 0) < i ? "back" : "ahead", mainId: to.main });
       } else if (to?.branch !== undefined && column.get(to.branch) !== id) elsewhere.push(edge(e));
     }
+    const subs = makeSubs(id, (t) => owner.get(t)?.main === id);
     return {
       id,
       key: node.key,
       kind: node.kind,
-      subs: makeSubs(id, (t) => owner.get(t)?.main === id),
+      subs,
+      levels: levelsOf(subs),
       next,
       exits,
       elsewhere,
@@ -316,6 +352,7 @@ export function linearModel(chart: Chart, options: { mainPath?: readonly string[
   return {
     source,
     steps,
+    depth: Math.max(0, ...steps.map((s) => s.levels.length)),
     unplaced: branchTops.filter((b) => !column.has(b)).map(makeBranch),
     global: chart.edges.filter((e) => containers.has(e.source)).map(edge),
     globalActions: [...containers].flatMap((id) => sendableRows(index.byId.get(id)!)),

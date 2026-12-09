@@ -6,6 +6,7 @@ import i18n from "../../../i18n";
 import { expectNoAxeViolations } from "../../../test/axe";
 import { appRoutes } from "../../../routes";
 import { renderApp } from "../../../test/renderApp";
+import { ORCHESTRATOR_CODE } from "./examples";
 import { CODE_STORAGE_KEY, VIEW_STORAGE_KEY } from "./PlaygroundMain";
 import { SNAPSHOT_STORAGE_KEY } from "./SimulationPanel";
 
@@ -170,5 +171,20 @@ describe("the Playground's Linear view", () => {
     await user.click(screen.getAllByRole("button", { name: "Send next" })[0]);
     expect(step("Parent state")).toHaveAttribute("data-status", "current");
     expect(screen.getByTestId("playground-linear-sub-Child state")).toHaveAttribute("data-active", "true");
+  });
+
+  it("draws the orchestrator in rows by level, each labelled: the path, two levels of substates, the branches", async () => {
+    localStorage.setItem(VIEW_STORAGE_KEY, "linear");
+    localStorage.setItem(CODE_STORAGE_KEY, ORCHESTRATOR_CODE);
+    renderApp("/machines/playground");
+    await screen.findByTestId("playground-linear", {}, { timeout: 10000 });
+    const rows = ["main", "level-1", "level-2", "branches"].map((id) => screen.getByTestId(`playground-linear-row-${id}`).textContent);
+    expect(rows).toEqual(["Main path", "Level 1", "Level 2", "Branches"]);
+    // Level 1 holds working's regions; level 2 their states, each region's under its name.
+    expect(screen.getByTestId("playground-linear-level-1-working")).toHaveTextContent(/^run.*review/);
+    const level2 = screen.getByTestId("playground-linear-level-2-working");
+    expect(within(level2).getByRole("list", { name: "Inside run" })).toHaveTextContent("running");
+    expect(within(level2).getByRole("list", { name: "Inside review" })).toHaveTextContent("approved");
+    expect(screen.getByRole("list", { name: "Off the path from working" })).toHaveTextContent("failed");
   });
 });

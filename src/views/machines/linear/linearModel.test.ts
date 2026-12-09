@@ -108,6 +108,24 @@ describe("the linear view's steps, substates and branches", () => {
     expect(model.column["orchestrator.working.run.retrying"]).toBe("orchestrator.working");
   });
 
+  it("groups a step's substates by level, each level's by the state they are in, the deepest level the model's", () => {
+    const model = modelOf(ORCHESTRATOR_CODE);
+    expect(model.depth).toBe(2);
+    const [idle, working] = model.steps;
+    expect(idle.levels).toEqual([]);
+    expect(working.levels.map((l) => [l.depth, l.groups.map((g) => [g.parentKey, g.subs.map((s) => s.key)])])).toEqual([
+      [1, [["working", ["run", "review"]]]],
+      [
+        2,
+        [
+          ["run", ["running", "retrying", "finished"]],
+          ["review", ["waiting", "approved"]],
+        ],
+      ],
+    ]);
+    expect(modelOf(STARTER_CODE).depth).toBe(1);
+  });
+
   it("places a state reached only from a branch under the column of the step that reaches the branch", () => {
     const code = `{ "id": "m", "initial": "a", "states": {
       "a": { "on": { "go": "b", "oops": "x" } },

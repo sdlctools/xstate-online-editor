@@ -175,6 +175,11 @@ const en = {
       fewer: "Fewer",
       anyState: "In any state",
       unplaced: "Not reached from the main path",
+      rows: {
+        main: "Main path",
+        level: "Level {{depth}}",
+        branches: "Branches",
+      },
       send: "Send {{event}}",
     },
     decision: {

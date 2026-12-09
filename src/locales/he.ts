@@ -160,6 +160,11 @@ const he: typeof en = {
       fewer: "פחות",
       anyState: "בכל מצב",
       unplaced: "לא נגיש מהמסלול הראשי",
+      rows: {
+        main: "מסלול ראשי",
+        level: "רמה {{depth}}",
+        branches: "הסתעפויות",
+      },
       send: "שליחת {{event}}",
     },
     decision: {

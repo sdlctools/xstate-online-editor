@@ -30,6 +30,7 @@ const controls = () => screen.getByRole("region", { name: "Controls" });
 const tabButton = (name: string) => within(screen.getByRole("tablist", { name: "Playground views" })).getByRole("tab", { name });
 const log = () => screen.getByRole("list", { name: "Event log" });
 const examples = () => screen.getByRole("region", { name: "Examples" });
+const sidebar = () => screen.getByRole("region", { name: "Controls and examples" });
 const examplesTree = () => within(examples()).getByRole("tree", { name: "Example folders" });
 const logLines = () => within(log()).getAllByRole("listitem").map((li) => li.textContent);
 
@@ -44,7 +45,7 @@ describe("the tabbed Playground", () => {
     expect(route.handle).toEqual({ title: "pages.machinesPlaygroundTabs", sidebar: "collapsed" });
   });
 
-  it("opens on the Code tab: the starter's code, what compiled, the controls above", async () => {
+  it("opens on the Code tab: the starter's code, what compiled, the controls in the sidebar", async () => {
     await openPage();
     await waitFor(() => expect(document.title).toBe("Playground (tabs) — My App"));
     const tabs = within(screen.getByRole("tablist", { name: "Playground views" })).getAllByRole("tab");
@@ -55,6 +56,19 @@ describe("the tabbed Playground", () => {
     expect(screen.getByTestId("playground-compiled")).toHaveTextContent("TypeScript module: 6 states");
     expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("Initial state");
     expect(within(controls()).getByRole("button", { name: "next" })).toBeEnabled();
+  });
+
+  it("puts the controls in the sidebar, their own section above the examples, none in the tab area", async () => {
+    await openPage();
+    expect(within(sidebar()).getByRole("region", { name: "Controls" })).toBe(controls());
+    expect(within(sidebar()).getByRole("region", { name: "Examples" })).toBe(examples());
+    expect(controls().compareDocumentPosition(examples()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByRole("tabpanel", { name: "Code" })).queryByTestId("playground-tabs-events")).not.toBeInTheDocument();
+    // The narrow column's layout: the state at the top, the events, the payload (several lines), Back and Reset.
+    expect(within(controls()).getByTestId("playground-tabs-state")).toHaveTextContent("Initial state");
+    expect(within(controls()).getByRole("textbox", { name: "Payload for the next event (JSON object)" }).tagName).toBe("TEXTAREA");
+    expect(within(controls()).getByRole("button", { name: "Back" })).toBeDisabled();
+    expect(within(controls()).getByRole("button", { name: "Reset" })).toBeEnabled();
   });
 
   it("shows each tab's content, the tab and the graph's view in the address", async () => {
@@ -86,7 +100,7 @@ describe("the tabbed Playground", () => {
     expect(router.state.location.search).toBe("?tab=snapshot&view=statechart");
   });
 
-  it("moves the state from the controls, the Status tab's log showing it, and keeps the session across tabs", async () => {
+  it("moves the state from the sidebar's controls, the Status tab's log showing it, and keeps the session across tabs", async () => {
     const user = userEvent.setup();
     await openPage("?tab=status");
     await user.click(within(controls()).getByRole("button", { name: "next" }));
@@ -119,7 +133,7 @@ describe("the tabbed Playground", () => {
     expect(screen.getByTestId("playground-tabs-linear-step-Another state")).toHaveAttribute("data-status", "current");
   });
 
-  it("collapses the controls to one line — the state and the events it can take — and expands them", async () => {
+  it("folds the Controls section to its header and a summary — the state, the status, the events it can take — and unfolds it", async () => {
     const user = userEvent.setup();
     await openPage();
     await user.click(within(controls()).getByRole("button", { name: "next" }));
@@ -129,6 +143,9 @@ describe("the tabbed Playground", () => {
     expect(within(controls()).queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent('{"Parent state":"Child state"}');
     expect(screen.getByTestId("playground-tabs-controls-summary")).toHaveTextContent("2 events available");
+    expect(within(controls()).getByTestId("playground-tabs-controls-status")).toHaveTextContent("Active");
+    // The examples stay open under it.
+    expect(examplesTree()).toBeInTheDocument();
     const expand = screen.getByRole("button", { name: "Expand the controls" });
     expect(expand).toHaveAttribute("aria-expanded", "false");
 
@@ -207,36 +224,72 @@ describe("the tabbed Playground", () => {
     expect(within(examplesTree()).getByRole("treeitem", { name: "Starter: states, a guard, a parent" })).not.toHaveAttribute("aria-current");
   });
 
-  it("narrows the Examples sidebar to a rail, in the address, and widens it again with its folders as they were", async () => {
+  it("folds the Examples section to its header and unfolds it, its folders as they were", async () => {
     const user = userEvent.setup();
-    const { router } = await openPage();
+    await openPage();
     await user.click(within(examplesTree()).getByRole("treeitem", { name: "Orchestration" }));
-
     await user.click(screen.getByRole("button", { name: "Collapse the examples" }));
-    expect(router.state.location.search).toBe("?examples=0");
-    expect(screen.getByTestId("playground-tabs-examples")).toHaveAttribute("data-collapsed");
     expect(within(examples()).queryByRole("tree")).not.toBeInTheDocument();
-    expect(within(examples()).getByRole("button", { name: "Examples" })).toBeInTheDocument();
+    expect(within(controls()).getByRole("button", { name: "next" })).toBeEnabled();
     const expand = screen.getByRole("button", { name: "Expand the examples" });
     expect(expand).toHaveAttribute("aria-expanded", "false");
-
-    // The rail's icon still loads any example, from a menu naming each with its folders.
-    await user.click(within(examples()).getByRole("button", { name: "Examples" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Orchestration / Orchestrator: invoke, timeout, retries, parallel" }));
-    await waitFor(() => expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("idle"));
-
-    await user.click(expand);
-    expect(router.state.location.search).toBe("?examples=1");
-    expect(screen.getByTestId("playground-tabs-examples")).not.toHaveAttribute("data-collapsed");
+    // A click on the header folds and unfolds it too.
+    await user.click(within(examples()).getByRole("heading", { name: "Examples" }));
     expect(within(examplesTree()).getByRole("treeitem", { name: "Orchestration" })).toHaveAttribute("aria-expanded", "false");
     expect(within(examplesTree()).getByRole("treeitem", { name: "Basics" })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("starts the Examples sidebar as a rail in a narrow window", async () => {
+  it("narrows the sidebar to a rail, in the address, and widens it again with its sections and folders as they were", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage();
+    await user.click(within(examplesTree()).getByRole("treeitem", { name: "Orchestration" }));
+    await user.click(screen.getByRole("button", { name: "Collapse the controls" }));
+
+    await user.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+    expect(router.state.location.search).toBe("?examples=0");
+    expect(screen.getByTestId("playground-tabs-sidebar")).toHaveAttribute("data-collapsed");
+    expect(screen.queryByRole("region", { name: "Controls" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Examples" })).not.toBeInTheDocument();
+    expect(within(sidebar()).getByRole("button", { name: "Controls" })).toBeInTheDocument();
+    expect(within(sidebar()).getByRole("button", { name: "Examples" })).toBeInTheDocument();
+    const expand = screen.getByRole("button", { name: "Expand the sidebar" });
+    expect(expand).toHaveAttribute("aria-expanded", "false");
+
+    // The rail's Examples icon still loads any example, from a menu naming each with its folders.
+    await user.click(within(sidebar()).getByRole("button", { name: "Examples" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Orchestration / Orchestrator: invoke, timeout, retries, parallel" }));
+    await waitFor(() => expect(screen.getByRole("textbox", { name: "The machine's code" })).toHaveTextContent('id: "orchestrator"'));
+
+    await user.click(expand);
+    expect(router.state.location.search).toBe("?examples=1");
+    expect(screen.getByTestId("playground-tabs-sidebar")).not.toHaveAttribute("data-collapsed");
+    expect(screen.getByTestId("playground-tabs-controls-summary")).toBeInTheDocument();
+    expect(within(controls()).queryByRole("button", { name: "Reset" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("idle");
+    expect(within(examplesTree()).getByRole("treeitem", { name: "Orchestration" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(examplesTree()).getByRole("treeitem", { name: "Basics" })).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("drives the machine from the rail: the Controls icon's popover sends an event, Back and Reset", async () => {
+    const user = userEvent.setup();
+    await openPage("?tab=status&examples=0");
+    await user.click(within(sidebar()).getByRole("button", { name: "Controls" }));
+    const popover = await screen.findByTestId("playground-tabs-rail-controls-popover");
+    expect(within(popover).getByTestId("playground-tabs-state")).toHaveTextContent("Initial state");
+    await user.click(within(popover).getByRole("button", { name: "next" }));
+    expect(within(popover).getByTestId("playground-tabs-state")).toHaveTextContent("Another state");
+    expect(within(popover).getByRole("button", { name: "Back" })).toBeEnabled();
+    expect(within(popover).getByRole("button", { name: "Reset" })).toBeEnabled();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("playground-tabs-rail-controls-popover")).not.toBeInTheDocument());
+    expect(logLines()).toEqual(["init → Initial state", "next → Another state"]);
+  });
+
+  it("starts the sidebar as a rail in a narrow window", async () => {
     stubNarrowViewport();
     await openPage();
-    expect(screen.getByTestId("playground-tabs-examples")).toHaveAttribute("data-collapsed");
-    expect(screen.getByRole("button", { name: "Expand the examples" })).toBeInTheDocument();
+    expect(screen.getByTestId("playground-tabs-sidebar")).toHaveAttribute("data-collapsed");
+    expect(screen.getByRole("button", { name: "Expand the sidebar" })).toBeInTheDocument();
   });
 
   it("reads in Hebrew, the code left to right", async () => {

@@ -286,7 +286,7 @@ const he: typeof en = {
     },
     /** The tabbed Playground (`views/machines/playground-tabs/`). */
     playgroundTabs: {
-      subtitle: "מגרש המשחקים בלשוניות: הקוד, הגרף, מצב השחקן, ההקשר שלו ותמונת המצב שלו, והפקדים תמיד בהישג יד מעליהם.",
+      subtitle: "מגרש המשחקים בלשוניות: הקוד, הגרף, מצב השחקן, ההקשר שלו ותמונת המצב שלו, והפקדים והדוגמאות תמיד בהישג יד לצידם.",
       tabsLabel: "תצוגות מגרש המשחקים",
       tabs: {
         code: "קוד",
@@ -294,6 +294,11 @@ const he: typeof en = {
         status: "מצב",
         context: "הקשר",
         snapshot: "תמונת מצב",
+      },
+      sidebar: {
+        label: "פקדים ודוגמאות",
+        collapse: "כיווץ סרגל הצד",
+        expand: "הרחבת סרגל הצד",
       },
       controls: {
         label: "פקדים",

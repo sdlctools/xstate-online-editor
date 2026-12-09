@@ -15,12 +15,12 @@ import { compileMachine, type Compiled, type CompileError } from "../playground/
 import { STARTER_CODE } from "../playground/examples";
 import { PlaygroundSession } from "../playground/session";
 import ContextTab from "./ContextTab";
-import ControlsBar from "./ControlsBar";
+import type { ControlsInput } from "./controlsModel";
 import { exampleEntries, exampleTrailOf, type ExampleEntry } from "./exampleTree";
-import ExamplesSidebar from "./ExamplesSidebar";
 import GraphTab, { type ChartView } from "./GraphTab";
 import SnapshotTab from "./SnapshotTab";
 import StatusTab from "./StatusTab";
+import PlaygroundSidebar from "./PlaygroundSidebar";
 import { readCode, readSaved, storeCode } from "./storage";
 
 /** The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). */
@@ -30,8 +30,8 @@ type PlaygroundTab = (typeof PLAYGROUND_TABS)[number];
 const tabOf = (value: string | null): PlaygroundTab => (PLAYGROUND_TABS as readonly string[]).includes(value ?? "") ? (value as PlaygroundTab) : "code";
 /** The Graph tab's view is the address's `?view=`: Linear unless it says `statechart`. */
 const viewOf = (value: string | null): ChartView => (value === "statechart" ? "statechart" : "linear");
-/** The Examples sidebar is a rail when the address says `?examples=0`, wide at `1`; with neither, a rail below `md`. */
-const examplesCollapsedOf = (value: string | null, narrow: boolean) => (value === "0" ? true : value === "1" ? false : narrow);
+/** The sidebar (Controls and Examples) is a rail when the address says `?examples=0`, wide at `1`; with neither, a rail below `md`. */
+const sidebarCollapsedOf = (value: string | null, narrow: boolean) => (value === "0" ? true : value === "1" ? false : narrow);
 
 /** The code recompiles this long after the last keystroke (as in the Playground). */
 const COMPILE_DELAY_MS = 400;
@@ -48,11 +48,12 @@ const noVersion = () => 0;
  * event log, child actors), *Context* and *Snapshot*. The tab and the graph's view are in the address
  * (`?tab=graph&view=linear`), so nothing new is stored.
  *
- * **The controls** (`ControlsBar`) sit between the tabs' strip and the tab, there whichever is open: the events the
- * actor can take, the payload, Back and Reset — collapsible to one line (the state and how many events it can
- * take). **The Examples sidebar** (`ExamplesSidebar`) sits at the work area's inline end: the examples as a folder
- * tree (`exampleTree.ts`), narrowing to a rail, which is in the address too (`?examples=0`); the Code tab keeps its
- * Examples menu, the same examples named with their folders. One simulation session for the page, made from the compiled machine (`session.ts`, as the Playground's):
+ * **The sidebar** (`PlaygroundSidebar`) sits at the work area's inline end, there whichever tab is open, two sections
+ * stacked, each folding to its header: **Controls** (`ControlsSection`: the state, the actor's status, the events it
+ * can take, the payload, Back and Reset; folded, one line saying the state and how many events it can take) over
+ * **Examples** (a folder tree, `exampleTree.ts`). The whole of it narrows to a rail — a Controls popover and an
+ * Examples menu — which is in the address too (`?examples=0`, the key it had when it held the examples alone); the
+ * Code tab keeps its Examples menu, the same examples named with their folders. One simulation session for the page, made from the compiled machine (`session.ts`, as the Playground's):
  * switching tabs never restarts it; only a new machine, Back, Reset or Restore replaces it.
  */
 export default function PlaygroundTabsMain() {
@@ -61,7 +62,7 @@ export default function PlaygroundTabsMain() {
   const tab = tabOf(params.get("tab"));
   const view = viewOf(params.get("view"));
   const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
-  const examplesCollapsed = examplesCollapsedOf(params.get("examples"), narrow);
+  const sidebarCollapsed = sidebarCollapsedOf(params.get("examples"), narrow);
 
   // The first compile happens at once, so the page opens on a machine.
   const [first] = useState(() => {
@@ -72,7 +73,6 @@ export default function PlaygroundTabsMain() {
   const [compiled, setCompiled] = useState<Compiled | null>(first.result.ok ? first.result.value : null);
   const [error, setError] = useState<CompileError | null>(first.result.ok ? null : first.result.error);
   const [session, setSession] = useState<PlaygroundSession | null>(() => (first.result.ok ? new PlaygroundSession(first.result.value.machine) : null));
-  const [controlsOpen, setControlsOpen] = useState(true);
   const [payloadText, setPayloadText] = useState("");
   const [fit, setFit] = useState(true);
   const [saved, setSaved] = useState<unknown>(readSaved);
@@ -151,6 +151,7 @@ export default function PlaygroundTabsMain() {
   }, [machine, entries]);
   const payloads = compiled?.payloads ?? {};
   const sampleEvent = (type: string) => ({ type, ...(payloads[type] ?? {}) });
+  const controls: ControlsInput = { session, events, payloads, payloadText, onPayloadText: setPayloadText, onReplace: setSession };
 
   const content = (() => {
     switch (tab) {
@@ -194,26 +195,17 @@ export default function PlaygroundTabsMain() {
             idPrefix={ID_PREFIX}
             testId="playground-tabs-strip"
           />
-          <ControlsBar
-            session={session}
-            events={events}
-            payloads={payloads}
-            payloadText={payloadText}
-            onPayloadText={setPayloadText}
-            onReplace={setSession}
-            open={controlsOpen}
-            onToggle={() => setControlsOpen(!controlsOpen)}
-          />
           <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`playground-tabs-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" ? "hidden" : "auto" }}>
             {content}
           </Box>
         </Box>
-        <ExamplesSidebar
+        <PlaygroundSidebar
+          controls={controls}
           entries={exampleList}
           currentId={currentExample}
           onPick={pickExample}
-          collapsed={examplesCollapsed}
-          onToggleCollapsed={() => setParam("examples", examplesCollapsed ? "1" : "0")}
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setParam("examples", sidebarCollapsed ? "1" : "0")}
         />
       </Box>
     </Box>

@@ -300,9 +300,9 @@ const en = {
         },
       },
     },
-    /** The tabbed Playground (`views/machines/playground-tabs/`): the same machine, a tab per view, the controls above them. */
+    /** The tabbed Playground (`views/machines/playground-tabs/`): the same machine, a tab per view, the controls and the examples in a sidebar beside them. */
     playgroundTabs: {
-      subtitle: "The Playground in tabs: the code, the graph, the actor's status, its context and its snapshot, with the controls always at hand above them.",
+      subtitle: "The Playground in tabs: the code, the graph, the actor's status, its context and its snapshot, with the controls and the examples always at hand beside them.",
       tabsLabel: "Playground views",
       tabs: {
         code: "Code",
@@ -310,6 +310,11 @@ const en = {
         status: "Status",
         context: "Context",
         snapshot: "Snapshot",
+      },
+      sidebar: {
+        label: "Controls and examples",
+        collapse: "Collapse the sidebar",
+        expand: "Expand the sidebar",
       },
       controls: {
         label: "Controls",

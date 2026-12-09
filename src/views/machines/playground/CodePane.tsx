@@ -77,7 +77,17 @@ export default function CodePane({
           testId="playground-examples-menu"
         />
       </Box>
-      <Box sx={{ flex: 1, minHeight: { xs: "45vh", md: 0 } }}>
+      {/* A flex column whose child (ForceLTR's wrapper, which has no height of its own) fills it, so the editor's
+          height: 100% resolves and CodeMirror scrolls inside instead of growing past the pane. */}
+      <Box
+        sx={{
+          flex: 1,
+          minHeight: { xs: "45vh", md: 0 },
+          display: "flex",
+          flexDirection: "column",
+          "& > *": { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
+        }}
+      >
         <CodeEditor value={code} onChange={onChange} label={t("machines.playground.code.label")} reveal={reveal} testId="playground-editor" />
       </Box>
       {error !== null && (

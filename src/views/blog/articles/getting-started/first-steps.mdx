@@ -1,0 +1,44 @@
+---
+title: First steps
+summary: The screen in one picture, and how an article becomes a page.
+description: A first look at the app's shell, and the way from an MDX file to a page of the Blog.
+date: 2026-11-28
+tags: [start, shell]
+image: ./cover.png
+imageAlt: A sketch of the app's window — a blue header, a sidebar of rows at the start, and a page of text beside it.
+---
+
+import shell from "./cover.png";
+
+The app opens on its shell: a header across the top, a sidebar of folders at the start of the line, and the screen beside it. Everything you add lives inside that frame.
+
+<ArticleImage src={shell} alt="A sketch of the app's window: a blue header with the brand at its start and three buttons at its end, a sidebar of rows, and a page of text with a button." caption="The shell: the header, the sidebar, and the screen in the main area." width="80%" rounded border />
+
+## The shell
+
+- **The header** carries the brand (a link home) and, at its end, the language, light or dark, and Settings.
+- **The sidebar** is a tree of folders. The route decides which folder is open; this Blog is one of them, its folders and articles read off the articles themselves.
+- **The screen** is whatever the address names. On a narrow window the sidebar becomes a drawer the header opens.
+
+Switch to Hebrew from the header and the whole page mirrors: the sidebar moves to the right, and this article, translated, reads right to left.
+
+## From a file to a page
+
+An article is a file. The build reads every file's frontmatter, checks it, and makes one list of the Blog's pages; the sidebar, the index pages and the article's own page are all drawn from that list.
+
+```mermaid
+flowchart LR
+  accTitle: How an article becomes a page
+  file["articles/*.mdx"] --> plugin["blogArticles plugin"]
+  plugin --> manifest["virtual:blog-articles"]
+  manifest --> registry["articles.ts"]
+  registry --> sidebar["Sidebar"]
+  registry --> index["Index pages"]
+  registry --> page["The article's page"]
+```
+
+Each article's text is a chunk of its own, loaded when it is opened, so a long Blog does not slow down the first screen.
+
+## Next
+
+[Writing an article](/blog/writing-an-article/guide) shows the file, its frontmatter and everything it may embed.

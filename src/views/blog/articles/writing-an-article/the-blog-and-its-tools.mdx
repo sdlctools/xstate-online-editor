@@ -1,0 +1,137 @@
+---
+title: The Blog and its tools
+summary: A tour of the Blog, its MDX editor, search-engine tags, the static build and the legal pages — and how to use each.
+order: 5
+date: 2026-11-28
+tags: [blog, mdx, editor, seo, guide]
+---
+
+This app comes with a Blog, and around it a few tools: an editor that previews an article as you write it, the tags search engines and link previews read, a build that writes every page as plain HTML, and two legal pages. The Blog is on from the start; everything else stays off until you ask for it. This page is the tour — what each part does and how to use it. How to write one article is in [the author guide](/blog/writing-an-article/guide).
+
+## 1. What you get
+
+| Part | On by default? | How to use it |
+| --- | --- | --- |
+| The Blog | Yes | Write `src/views/blog/articles/<path>.mdx`; it appears at `/blog/<path>` |
+| The MDX editor | No — dev only | `yarn mdx-editor`, then *Development → Articles* in the sidebar |
+| Search and sharing tags | Yes; full with an address | Set `VITE_SITE_URL` for canonical links, `hreflang` and absolute image URLs |
+| The static build | No | `yarn build:static` instead of `yarn build` |
+| Privacy and cookies pages | No | Set `SITE_PRIVACY_EMAIL` in `.env.local` |
+
+## 2. How a file becomes a page
+
+An article is one file. At build time it is read, checked and compiled into a chunk of its own; the sidebar, the index pages and the page's title come from the list the build makes, so there is no route to add.
+
+```mermaid
+flowchart LR
+  accTitle: How an MDX file becomes a Blog page
+  file["path.mdx"] --> check["Frontmatter checked"]
+  check --> list["The list of pages"]
+  check --> chunk["A chunk of its own"]
+  list --> nav["Sidebar, index pages, titles"]
+  chunk --> page["/blog/path"]
+```
+
+A frontmatter mistake — an unknown key, a bad date, a Hebrew file with no English one — stops the build and names the file. A draft (`draft: true`) shows in `yarn dev` with a *Draft* chip and is left out of a production build entirely.
+
+## 3. Writing an article — the short version
+
+1. Create `src/views/blog/articles/<folder>/<name>.mdx`, names in lower case joined by dashes.
+2. Start it with its frontmatter — at least a `title` and a `summary`:
+
+   ```mdx
+   ---
+   title: My topic
+   summary: One line about it, for the index pages.
+   date: 2026-11-28
+   ---
+   ```
+
+3. Write the body in Markdown, headings from `##` (the page draws the title as the one `h1`).
+4. For Hebrew, add `<name>.he.mdx` beside it, with its own `title` and `summary`. Without one, a Hebrew reader sees the English article, marked left to right.
+5. Run `yarn dev` and open `/blog/<folder>/<name>`.
+
+Images, the components an article may use, folders, old addresses and diagrams are in [the author guide](/blog/writing-an-article/guide); the same rules written for a coding agent are in [the agent guide](/blog/writing-an-article/agent-guide).
+
+## 4. Writing with the editor
+
+The editor is a development tool. It is never part of plain `yarn dev` or of a build.
+
+1. Run `yarn mdx-editor`. It starts the usual dev server with the editor switched on.
+2. Open *Development → Articles (MDX editor)* in the sidebar: every file under `articles/` as a tree, with a search box. Files git does not know yet are marked.
+3. Open an article with **Edit**, or start a new one. While the editor is on, each article's own page also has an **Edit in the MDX editor** button.
+4. Write on the left, read on the right:
+   - the preview follows as you type, and the two sides scroll together;
+   - a mistake shows its line and column, and the last good preview stays;
+   - the **Metadata** tab holds the frontmatter as a form, or as raw YAML, checked by the build's own rules.
+5. **Components** inserts one of the Blog's components from a form; **Images** adds a picture beside the article and inserts it.
+6. **Save** (or Ctrl/⌘+S) writes the file. **Save as** picks a folder, or makes a new one. **Delete** removes an article with its translations. The *git status* view lists what changed.
+
+What you type is kept in the browser tab, so a reload does not lose it — but save before you close the tab.
+
+**Is it safe?** The editor writes into the repository, so it guards that door. It answers only on this computer and only to its own page: a write from any other website is refused, a write must be JSON, and a path must stay inside the articles folder (no `..`, no link pointing outside). Plain `yarn dev` does not have it at all.
+
+To make an app's own component insertable, add it to `MDX_EMBEDS` in `src/views/blog/mdxComponents.tsx` and give it an entry in `src/views/blog/mdxEditorComponents.ts` (its label, a snippet and the fields of its form).
+
+## 5. Search engines and link previews
+
+Every page writes its description and its Open Graph and Twitter tags into the document's head: the title, the description (an article's `description`, else its `summary`), its dates and tags, and a share image.
+
+- **The share image** is the article's own (`image` and `imageAlt` in its frontmatter), else its folder's, else the Blog's, else the app's default, `src/assets/share/default.png` (1200 × 630).
+- **Pages with nothing of their own** use the app's description and image alt text, `app.description` and `app.shareImageAlt` in both catalogs.
+- **With `VITE_SITE_URL`** — the site's address, such as `https://example.org` — each page also gets its canonical URL, its `hreflang` alternates in every language and absolute image URLs. Without it, those tags are left out, as they need an address.
+
+## 6. A static build
+
+A plain `yarn build` makes an app that draws its pages in the browser. For hosts that serve files, and for search engines that read HTML, there is a second build:
+
+```bash
+VITE_SITE_URL=https://example.org yarn build:static
+yarn check:static-build
+```
+
+It writes each page — the front page, About, every published Blog page and the legal pages when they are on — in each language as its own `index.html`, with its head already filled in, plus `sitemap.xml` and `robots.txt` when the address is set. When the app loads, it takes over from that HTML.
+
+- `DEPLOY_TARGET=gh` adds what GitHub Pages needs; `DEPLOY_TARGET=swa` writes Azure Static Web Apps' configuration.
+- `BASE_PATH=/my-app/` serves the site under a sub-path.
+- A new page that should be written joins the one list in `src/staticPages.ts`.
+
+## 7. Privacy and cookies pages
+
+The app can carry a Privacy Policy and a Cookies Notice at `/privacy` and `/cookies`, in English and Hebrew. They appear only when you give the address readers write to:
+
+```bash
+echo 'SITE_PRIVACY_EMAIL=privacy@your-domain.example' >> .env.local
+```
+
+Restart `yarn dev`: the pages are there, linked from About (and from the footer, when the app turns the footer on). Without the address there is no route, no file and no link.
+
+- The texts are a template, not legal advice. Lines marked `EDIT` in `articles/app-pages/` say what a real app must fill in: the date, the host, the country's law.
+- They name everything the app keeps in the browser. A test reads the code, and fails when something new is stored that the pages do not name yet.
+- `SITE_PRIVACY_EMAIL_HE` gives the Hebrew pages their own address.
+
+## 8. Checking your work
+
+```bash
+yarn test:run && yarn lint && yarn build
+yarn check:blog-build      # no draft in the build, each article in its own chunk
+```
+
+Add `yarn build:static` and `yarn check:static-build` when you use the static build. Then read the page in a browser, in English and in Hebrew.
+
+## 9. Keeping only what you need
+
+Each part can leave an app that does not need it. The steps are in its rule file under `.claude/rules/`:
+
+| Part | Rule file |
+| --- | --- |
+| The MDX editor | `mdx-editor.md` |
+| The legal pages | `legal-pages.md` |
+| Search tags and the static build | `static-pages.md` |
+| The Blog itself | `blog.md` (remove the editor and the legal pages first) |
+
+## 10. Good to know
+
+- In the editor's preview an article's title is a second `h1` on the editor's page. Readers never see that page.
+- The editor keeps a draft in the browser tab rather than asking before you leave, so save before closing it.
+- An article is code in this repository — MDX runs what it says — so it is reviewed like code.

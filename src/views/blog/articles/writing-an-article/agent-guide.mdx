@@ -1,0 +1,86 @@
+---
+title: "Writing articles: a playbook for coding agents"
+summary: "A technical reference for coding agents that add or change articles: file layout, the frontmatter schema, the components, and how to verify."
+order: 20
+date: 2026-11-28
+tags: [agent, mdx, blog, guide]
+---
+
+This playbook is for LLM coding agents asked to add, translate, move or remove an article in this repository. It states the rules the build enforces, so a run need not rediscover them; the human-facing version is [The author guide](/blog/writing-an-article/guide), and the full reference for the code is `.claude/rules/blog.md`.
+
+```text
+src/views/blog/articles/
+  index.mdx, index.he.mdx          the Blog's own introduction (kind "folder", path "")
+  <folder>/
+    index.mdx, index.he.mdx        the folder's name, summary, order and introduction
+    <slug>.mdx                     an article, English: frontmatter and the document
+    <slug>.he.mdx                  its Hebrew version: text keys, and a body or none
+    <name>.png                     an image it imports
+```
+
+## 1. Files and addresses
+
+- `articles/<folder>/<slug>.mdx` is served at `/blog/<folder>/<slug>`; `articles/<slug>.mdx` at `/blog/<slug>`. Hebrew pages are the same path under `/he`.
+- Names are lower-case kebab-case. `index` is never an article's name.
+- There is one route, `/blog/*` in `src/routes.tsx`. **Do not add a route, a sidebar entry or a catalog key for an article**: the registry (`src/views/blog/articles.ts`) is built from the files by `plugins/blogArticles.ts` (`virtual:blog-articles`).
+- A path cannot be both an article and a folder. A folder with no `index.mdx` is a build warning (it is titled by its path); always add one, with its `index.he.mdx`.
+
+## 2. Frontmatter
+
+The schema is `src/lib/articleFrontmatter.ts`; the build fails on a violation, naming the file.
+
+| Key | Type | Required | Files |
+| --- | --- | --- | --- |
+| `title` | string | yes | every file |
+| `summary` | string | articles | every file |
+| `description` | string | no | every file |
+| `image` | `./name.png` or `.jpg`, beside the file | no | every file; English needs `imageAlt` with it |
+| `imageAlt` | string | with `image` | every file |
+| `order` | number | no | English only; folders too |
+| `date`, `updated` | `YYYY-MM-DD` | no | English articles only |
+| `tags` | list of strings | no | English articles only |
+| `draft` | boolean | no | English articles only |
+| `redirectFrom` | list of Blog paths, no leading slash | no | English articles only |
+
+A translation repeating a structural key (`order`, `date`, `updated`, `tags`, `draft`, `redirectFrom`) fails the build. Quote a YAML value that contains a colon.
+
+## 3. The body
+
+- **Headings start at `##`.** The screen renders the title as the page's only `h1`; a `#` line outside fenced code fails the build. Do not skip a level (`##` then `####`): a test checks the outline.
+- **Opening sentence.** `scripts/check-dist-blog.js` finds each article's chunk by the first prose line of its body (cut before inline markup, a quote or a non-ASCII letter; 16 characters at least). Open every article with a sentence of its own, plain words first — not a heading, a list or a component.
+- **MDX is JSX.** A bare `{` or `<` in prose starts an expression or a tag; write it inside backticks or escape it. Code spans and fenced blocks are literal.
+- **Tables** need a header row. **Links** inside the app are root-relative (`/blog/...`), never with `/he`.
+- **Images**: `import x from "./x.png";` after the frontmatter, then `<ArticleImage src={x} alt="..." />`. `alt` is required.
+- **Diagrams**: a fenced `mermaid` block, with an `accTitle` line.
+
+## 4. Components
+
+Used by name, without an import. The list is `MDX_EMBEDS` in `src/views/blog/mdxComponents.tsx`:
+
+| Component | Props |
+| --- | --- |
+| `ArticleImage` | `src`, `alt`, and the design system's `Figure` props: `caption`, `width`, `maxHeight`, `align`, `fit`, `rounded`, `border`, `shadow`, `fullSize` |
+| `EmbedRow` | children; `columns` |
+| `NavCards` | `folder` (absent: the whole Blog) |
+| `RecentArticles` | `count` (default 3) |
+
+Markdown itself is drawn by the design system's `markdownComponents` (`src/design-system/patterns/content`). An unknown tag throws at render. To add a component: write it (generic ones in `src/views/blog/embeds.tsx`), add an entry to `MDX_EMBEDS`, a row to the author guide's table, and a case to `src/views/blog/Blog.test.tsx`.
+
+## 5. Translations
+
+Every published article and folder has a `.he.mdx` with natural Hebrew `title` and `summary`, and preferably the whole body. A frontmatter-only translation is allowed: the page shows the Hebrew title over the English body, pinned left to right. Keep product names, code and paths in Latin script.
+
+## 6. Drafts and redirects
+
+`draft: true` lists an article in `yarn dev` and under Vitest, marked, and drops it from `yarn build` entirely. The draft in this folder is a fixture for the dist check: keep it, and keep its path out of other articles' text — the check fails if a draft's path appears anywhere in `dist/`. When moving an article, add its old path to `redirectFrom`.
+
+## 7. Verify
+
+```sh
+yarn test:run src/views/blog src/lib     # the registry, the plugin, the screens, the frontmatter
+yarn lint
+yarn build                               # also the type-check; fails on a bad file
+yarn check:blog-build                    # no draft in dist/, each body in its own chunk
+```
+
+Then update the tests that name the shipped articles if you changed them: `src/views/blog/articles.test.ts` (paths, folders, titles), `Blog.test.tsx`, `blogPages.test.tsx` (the outlines checked) and `src/views/main/navTree.test.ts`.

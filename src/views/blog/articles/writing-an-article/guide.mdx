@@ -1,0 +1,132 @@
+---
+title: The author guide
+summary: Where an article's file goes, the frontmatter that describes it, and what it may embed.
+order: 10
+date: 2026-11-28
+tags: [blog, mdx, guide]
+---
+
+import sample from "./sample-image.png";
+
+An article is an MDX file — Markdown with a few of the app's components in it — kept in this repository and compiled when the app is built. One file holds both what the article says and, at its top, what it is.
+
+The Markdown is GitHub's: besides headings, lists, links and code, a table is written as on GitHub, and task lists (`- [x]`) work. Every part of it is drawn by the app's design system, in the reader's theme, light or dark.
+
+## 1. The file
+
+Write `src/views/blog/articles/<path>.mdx` — for example `getting-started/first-steps.mdx`. Its address is then `/blog/getting-started/first-steps`: the Blog has one route for all of its pages, so there is no route to add and no list to update. The sidebar, the index pages and the page title all come from the file.
+
+Names are lower case, words joined by dashes. A file called `index.mdx` is never an article: it describes its folder (section 4).
+
+## 2. The frontmatter
+
+The file starts with its metadata, between two `---` lines:
+
+```mdx
+---
+title: My topic
+summary: One line about it, for the index pages.
+date: 2026-11-28
+tags: [start]
+---
+
+## The first section
+```
+
+| Key | Required | In translations | What it does |
+| --- | --- | --- | --- |
+| `title` | yes | yes | The page's heading, its title in the browser, its row in the sidebar, its card |
+| `summary` | yes, for an article | yes | One line under the title on the index pages |
+| `description` | no | yes | The page's description for search and sharing; without one, the summary |
+| `image`, `imageAlt` | no | yes | The picture a shared link shows (section 6) and what it shows, in words |
+| `order` | no | no | Pins the article to the top of its folder, lowest first; a folder's place among its siblings |
+| `date` | no | no | The day it is published, `YYYY-MM-DD`. Unpinned articles follow, newest first |
+| `updated` | no | no | The day it last changed in substance |
+| `tags` | no | no | Words to find it by, in the list's search |
+| `draft` | no | no | `true` keeps it out of the built app (section 8) |
+| `redirectFrom` | no | no | Old addresses under `/blog/` that lead here (section 8) |
+
+A mistake — no title, a key the Blog does not know, a date that is not one, a translation with a key that is not its own — stops the build and names the file.
+
+## 3. Translations
+
+A Hebrew version is `<path>.he.mdx` beside the English file, with its own `title` and `summary` (and `description`, `imageAlt`, even its own `image`). The keys that place an article — `order`, `date`, `draft` and the rest — are the English file's alone, so the two files can never disagree.
+
+Its body may wait: a translation with frontmatter alone shows its Hebrew title over the English text, which keeps reading left to right. With no `.he.mdx` at all, the English title is shown, marked as English for a screen reader, and so is the text.
+
+## 4. Folders
+
+A folder is a directory. Its `index.mdx` names it — `title`, `summary`, and `order` among its sibling folders — and whatever it says below its frontmatter introduces the folder on its own page; `index.he.mdx` translates it. A folder is a page of its own: `/blog/getting-started` lists what is in it, and so does its row in the sidebar. The Blog's own `index.mdx`, at the top of `articles/`, introduces the Blog.
+
+## 5. Headings, links and tables
+
+The page shows the title as its one main heading, so the text starts at `##` and goes down to `###`. A `#` heading stops the build. The `##` and `###` headings are what the *On this page* panel lists.
+
+A link to another page of the app is written from the root, without a language: `[First steps](/blog/getting-started/first-steps)`. Under Hebrew it stays in Hebrew.
+
+Give every table a header row: its cells are what a screen reader names each column by. A table or a block of code wider than the page scrolls sideways inside its frame.
+
+## 6. Images
+
+Put the picture beside the article and import it at the top of the file, below the frontmatter; then show it with `<ArticleImage>`:
+
+```mdx
+import sample from "./sample-image.png";
+
+<ArticleImage src={sample} alt="What the picture shows" caption="A line under it" width="60%" rounded border />
+```
+
+<ArticleImage src={sample} alt="A small sketch of the app's window: a blue header, a sidebar of rows, and a page of text." caption="An image beside the article, at 60% of the column, rounded and bordered." width="60%" rounded border />
+
+`alt` is required: what the picture shows, for a reader who cannot see it (`alt=""` for a decorative one). The image is built with the article and loaded only when it comes into view.
+
+The **share image** is different: the picture a link to the article shows elsewhere. It is the frontmatter's `image`, a PNG or JPEG beside the file, named from it (`./cover.png`), 1200 × 630, with `imageAlt`. Without one, an article shares its folder's, then the Blog's. The build checks the file is there.
+
+## 7. What it may embed
+
+The components are used by name, with no `import`:
+
+| Component | Example | What it is |
+| --- | --- | --- |
+| `ArticleImage` | `<ArticleImage src={photo} alt="…" />` | An image with its caption, as above |
+| `EmbedRow` | `<EmbedRow>…</EmbedRow>` | Embeds side by side, one column each; one column on a narrow screen |
+| `NavCards` | `<NavCards folder="getting-started" />` | Every article of a folder (or of the whole Blog) as cards |
+| `RecentArticles` | `<RecentArticles count={3} />` | The most recent dated articles as cards |
+
+The list lives in one place, `MDX_EMBEDS` in `src/views/blog/mdxComponents.tsx`. A tag that is not there fails the page, so a new component is an entry in that list and a row in this table.
+
+Here is `<NavCards folder="getting-started" />`:
+
+<NavCards folder="getting-started" />
+
+## 8. Drafts and old addresses
+
+`draft: true` shows an article in `yarn dev` — in the sidebar, on the index pages and at its address, with a *Draft* chip beside its title — and leaves it out of the built app altogether: no row, no card, no page, nothing of its text. The draft in this folder is the fixture that keeps that promise checked after every build.
+
+An article that moves keeps its old links working: list the old paths in the English file's `redirectFrom`, and an old address leads to the new one.
+
+## 9. Diagrams
+
+A fenced block whose language is `mermaid` is drawn as a diagram, in the page's colours, with its source a click away:
+
+````mdx
+```mermaid
+flowchart LR
+  accTitle: Writing, checking, publishing
+  write[Write] --> check[Check] --> publish[Publish]
+```
+````
+
+```mermaid
+flowchart LR
+  accTitle: Writing, checking, publishing
+  write[Write] --> check[Check] --> publish[Publish]
+```
+
+Give it an `accTitle`: it is the diagram's name for a screen reader.
+
+A diagram in a Hebrew (or other right-to-left) article reads better flowing the same way as its text: write `flowchart RL` instead of `flowchart LR`. Mermaid does not mirror a diagram by itself.
+
+## 10. Checking it
+
+Run `yarn dev` and open the article — or write it with its page beside you: `yarn mdx-editor` adds an MDX editor under *Development* (and an Edit button on each article's page) that previews as you type, checks the frontmatter as the build does, and saves into the articles folder. Before calling it done: `yarn test:run`, `yarn lint`, `yarn build`, then `yarn check:blog-build`, which looks through the built app for every draft and for each article's own chunk. An article is code in this repository — MDX runs what it says — so it is reviewed like code.

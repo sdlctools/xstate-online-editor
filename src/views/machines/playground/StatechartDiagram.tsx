@@ -26,7 +26,8 @@ const onActivate = (fn: () => void) => (event: KeyboardEvent) => {
  * `IF guard` / `ELSE`. The active states are in the primary colour (`diagramColours`).
  *
  * A transition's label — or an actions-only row — whose state is active and whose event the actor can take now is
- * a button: it sends the event. `fit` scales a large chart down to the pane. The previous layout stays on screen while a new machine is laid out. Left to right
+ * a button: it sends the event. `fit` scales a large chart down to the pane. The previous layout stays on screen while a new machine is laid out; a layout ELK rejects is
+ * said, with its message. Left to right
  * whatever the language (`ForceLTR`).
  */
 export default function StatechartDiagram({
@@ -47,18 +48,33 @@ export default function StatechartDiagram({
   const { t } = useTranslation();
   const c = diagramColours(useTheme());
   const [layout, setLayout] = useState<ChartLayout | null>(null);
+  // Why the chart in hand could not be laid out (ELK's message), or null.
+  const [failure, setFailure] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     layoutChart(chart)
       .then((next) => {
-        if (alive) setLayout(next);
+        if (!alive) return;
+        setFailure(null);
+        setLayout(next);
       })
-      .catch((error: unknown) => console.error("elk", error));
+      .catch((error: unknown) => {
+        console.error("elk", error);
+        if (alive) setFailure(error instanceof Error ? error.message : String(error));
+      });
     return () => {
       alive = false;
     };
   }, [chart]);
+
+  if (failure !== null) {
+    return (
+      <Typography role="alert" sx={{ color: "error.main", p: 2 }} data-testid="playground-chart-failed">
+        {t("machines.playground.chart.layoutFailed", { error: failure })}
+      </Typography>
+    );
+  }
 
   if (layout === null) {
     return (

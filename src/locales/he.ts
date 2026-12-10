@@ -261,6 +261,7 @@ const he: typeof en = {
         title: "תרשים מצבים",
         label: "תרשים המצבים: {{count}} מצבים; פעילים: {{active}}",
         layingOut: "פורש את התרשים…",
+        layoutFailed: "לא ניתן לפרוש את התרשים: {{error}}",
         send: "שליחת {{event}}",
         showPanel: "הצגת הסימולציה",
         fit: "התאמת התרשים לחלונית",

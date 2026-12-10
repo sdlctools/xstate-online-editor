@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import ELK from "elkjs/lib/elk.bundled.js";
 
 import { loadMachine } from "../machineData";
 import { activeIds, eventText, eventsOf, valueText } from "./chartModel";
-import { layoutChart } from "./chartLayout";
+import { RUNTIME_V1_DRAFT } from "../runtime-v1/draftMachine";
+import { RUNTIME_V2_DRAFT } from "../runtime-v2/draftMachine";
+import { layoutChart, portedContainers, elkGraphOf } from "./chartLayout";
 import { compileMachine, type Compiled } from "./compile";
 import { ORCHESTRATOR_CODE, settleMachineCode, STARTER_CODE } from "./examples";
 import { PlaygroundSession } from "./session";
@@ -184,6 +187,10 @@ describe("a simulation session", () => {
   });
 });
 
+// The smallest chart ELK 0.9.3 throws on as `elkGraphOf` builds it: a transition out of a compound state (a port on
+// its border) whose own crossing sweep starts with no crossing (`elkLayoutOf` in chartLayout.ts).
+const TRIGGER = '{ "id": "x", "initial": "p", "states": { "p": { "initial": "a", "states": { "a": { "on": { "go": "#x.q" } } } }, "q": {} } }';
+
 describe("the chart's layout", () => {
   const charts = async () => {
     const def = (await loadMachine("issue-layer1"))!;
@@ -195,6 +202,9 @@ describe("the chart's layout", () => {
       levels: compiled(
         '{ "id": "x", "initial": "p", "states": { "p": { "initial": "a", "on": { "in": ".b", "self": "p", "loop": { "target": "p", "reenter": true } }, "states": { "a": { "on": { "up": "#x.q", "same": "a" } }, "b": {}, "h": { "type": "history" } } }, "q": {} } }',
       ).chart,
+      runtimeV1: compiled(RUNTIME_V1_DRAFT).chart,
+      runtimeV2: compiled(RUNTIME_V2_DRAFT).chart,
+      trigger: compiled(TRIGGER).chart,
     };
   };
 
@@ -218,5 +228,24 @@ describe("the chart's layout", () => {
         expect(n.x + n.width).toBeLessThanOrEqual(parent.x + parent.width + 0.5);
       }
     }
+  });
+
+  it("takes every chart ELK takes as it is unchanged: no container laid out differently", async () => {
+    // Every example but the two below: ELK lays out the graph `elkGraphOf` builds, as before the workaround.
+    for (const [name, chart] of Object.entries(await charts())) {
+      if (name === "trigger" || name === "runtimeV2") continue;
+      expect((await layoutChart(chart)).relaxed, name).toEqual([]);
+    }
+  });
+
+  it("lays out a chart ELK 0.9.3 throws on, with model order off in the one container that needs it", async () => {
+    const { trigger, runtimeV2 } = await charts();
+    // ELK itself still throws on it (a later ELK that doesn't would make the workaround unneeded).
+    await expect(new ELK().layout(elkGraphOf(trigger))).rejects.toThrow(TypeError);
+    expect(portedContainers(elkGraphOf(trigger))).toEqual(["x.p"]);
+    expect((await layoutChart(trigger)).relaxed).toEqual(["x.p"]);
+    // Runtime v2's draft: transitions out of merging (and out of its gate's regions) to landing.
+    expect(portedContainers(elkGraphOf(runtimeV2))).toEqual(["issue.merging", "issue.merging.gate", "issue.merging.gate.checks"]);
+    expect((await layoutChart(runtimeV2)).relaxed).toEqual(["issue.merging"]);
   });
 });

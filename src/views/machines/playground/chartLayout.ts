@@ -24,7 +24,15 @@ export type Box = { x: number; y: number; width: number; height: number };
 export type PlacedNode = Box & { node: ChartNode; depth: number; container: boolean };
 export type PlacedEdge = { edge: ChartEdge; points: ElkPoint[]; label: Box | null };
 export type PlacedInit = { parent: string; dot: Box; points: ElkPoint[] };
-export type ChartLayout = { width: number; height: number; nodes: PlacedNode[]; edges: PlacedEdge[]; inits: PlacedInit[] };
+export type ChartLayout = {
+  width: number;
+  height: number;
+  nodes: PlacedNode[];
+  edges: PlacedEdge[];
+  inits: PlacedInit[];
+  /** The containers laid out without model order, to get past an ELK bug (`elkLayoutOf`); empty for most charts. */
+  relaxed: string[];
+};
 
 const elk = new ELK();
 const GRAPH = "__graph";
@@ -97,9 +105,81 @@ export function elkGraphOf(chart: Chart): ElkNode {
   };
 }
 
+const MODEL_ORDER = "elk.layered.considerModelOrder.strategy";
+
+/**
+ * The containers a transition enters or leaves through their border (ELK gives each a port on it), outermost and
+ * first-written first: every container one end of an edge is inside and the other is not.
+ */
+export function portedContainers(graph: ElkNode): string[] {
+  const parent = new Map<string, string>();
+  const order: string[] = [];
+  const walk = (n: ElkNode) => {
+    for (const c of n.children ?? []) {
+      parent.set(c.id, n.id);
+      if (c.children?.length) order.push(c.id);
+      walk(c);
+    }
+  };
+  walk(graph);
+  const ancestors = (id: string) => {
+    const out = new Set<string>();
+    for (let p = parent.get(id); p !== undefined && p !== graph.id; p = parent.get(p)) out.add(p);
+    return out;
+  };
+  const ported = new Set<string>();
+  for (const e of graph.edges ?? []) {
+    const a = ancestors(e.sources[0]);
+    const b = ancestors(e.targets[0]);
+    for (const id of a) if (!b.has(id)) ported.add(id);
+    for (const id of b) if (!a.has(id)) ported.add(id);
+  }
+  return order.filter((id) => ported.has(id));
+}
+
+/** The chart's ELK graph with model order off in the given containers. */
+function withoutModelOrder(chart: Chart, containers: ReadonlySet<string>): ElkNode {
+  const graph = elkGraphOf(chart);
+  const walk = (n: ElkNode) => {
+    if (containers.has(n.id) && n.layoutOptions) n.layoutOptions = { ...n.layoutOptions, [MODEL_ORDER]: "NONE" };
+    (n.children ?? []).forEach(walk);
+  };
+  walk(graph);
+  return graph;
+}
+
+/**
+ * ELK's output for a chart, and the containers it had to lay out without model order (none, for every chart ELK
+ * takes as it is).
+ *
+ * ELK 0.9.3 throws ("Cannot read properties of undefined (reading 'a')") on a container that has model order on
+ * and a port on its border, when its own crossing sweep starts with no crossing: that sweep returns before it
+ * records an order, and the port order is then read from the order it never recorded
+ * (`LayerSweepCrossingMinimizer.setPortOrderOnParentGraph`). The smallest such chart: `p { a → #x.q }, q`. Only
+ * then, model order is turned off in the containers with a port, one more at a time (outermost first) until ELK
+ * takes the graph; a chart ELK takes as it is is laid out exactly as it is built.
+ */
+async function elkLayoutOf(chart: Chart): Promise<{ out: ElkNode; relaxed: string[] }> {
+  const graph = elkGraphOf(chart);
+  try {
+    return { out: await elk.layout(graph), relaxed: [] };
+  } catch (error) {
+    const relaxed: string[] = [];
+    for (const id of portedContainers(graph)) {
+      relaxed.push(id);
+      try {
+        return { out: await elk.layout(withoutModelOrder(chart, new Set(relaxed))), relaxed: [...relaxed] };
+      } catch {
+        // Not this one alone: keep it off and turn off the next.
+      }
+    }
+    throw error;
+  }
+}
+
 /** Lay a chart out; every position absolute. */
 export async function layoutChart(chart: Chart): Promise<ChartLayout> {
-  const out = await elk.layout(elkGraphOf(chart));
+  const { out, relaxed } = await elkLayoutOf(chart);
   const byId = new Map(chart.nodes.map((n) => [n.id, n]));
   const origin = new Map<string, ElkPoint>([[GRAPH, { x: 0, y: 0 }]]);
   const nodes: PlacedNode[] = [];
@@ -145,5 +225,5 @@ export async function layoutChart(chart: Chart): Promise<ChartLayout> {
     const edge = chartEdges.get(e.id);
     if (edge) edges.push({ edge, points: pointsOf(e), label: labelOf(e) });
   }
-  return { width: out.width ?? 0, height: out.height ?? 0, nodes, edges, inits };
+  return { width: out.width ?? 0, height: out.height ?? 0, nodes, edges, inits, relaxed };
 }

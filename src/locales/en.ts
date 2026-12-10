@@ -279,6 +279,7 @@ const en = {
         title: "Statechart",
         label: "The statechart: {{count}} states; active: {{active}}",
         layingOut: "Laying out the chart…",
+        layoutFailed: "The chart could not be laid out: {{error}}",
         send: "Send {{event}}",
         showPanel: "Show the simulation",
         fit: "Fit the chart to the pane",

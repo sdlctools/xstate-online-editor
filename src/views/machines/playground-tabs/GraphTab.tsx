@@ -1,23 +1,47 @@
 import FitScreenRoundedIcon from "@mui/icons-material/FitScreenRounded";
+import ZoomInRoundedIcon from "@mui/icons-material/ZoomInRounded";
+import ZoomOutRoundedIcon from "@mui/icons-material/ZoomOutRounded";
 import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 
 import { SegmentedToggle } from "../../../design-system/components/forms";
 import { EmptyState } from "../../../design-system/components/states";
 import { IconAction } from "../../../design-system/components/toolbars";
+import { ForceLTR } from "../../../design-system/theme";
 import LinearDiagram from "../linear/LinearDiagram";
 import type { LinearModel } from "../linear/linearModel";
 import type { Compiled } from "../playground/compile";
 import type { PlaygroundSession } from "../playground/session";
 import StatechartDiagram from "../playground/StatechartDiagram";
+import { GRAPH_ZOOM_MAX, GRAPH_ZOOM_MIN, zoomPercent, type GraphZooms } from "./graphZoom";
+import { useGraphZoom } from "./useGraphZoom";
 
 export type ChartView = "statechart" | "linear";
 
 /**
  * **The Graph tab**: the machine's chart across the page — the Linear view (`LinearDiagram`) or the statechart
- * (`StatechartDiagram`), the choice the page's (in its address) — the statechart fitted to the pane or at its size;
- * an event's label sends it when the actor can take it now.
+ * (`StatechartDiagram`), the choice the page's (in its address); an event's label sends it when the actor can take it
+ * now.
+ *
+ * ## The zoom
+ *
+ * Either diagram sits in **one zoom viewport** — the only scroll container, so both its scrollbars are at the pane's
+ * edges whatever the scale, rather than a horizontal one at the foot of a tall diagram — driven by `useGraphZoom.ts`:
+ * the header's zoom out, the percentage (a click resets 100%), zoom in and Fit (a toggle: the whole diagram in the
+ * pane, never above 100%, following the pane as it resizes — the statechart's former fit switch, merged into it);
+ * Ctrl/⌘ + wheel about the pointer; `+` / `-` / `0` with the viewport focused; a mouse drag pans. Each view has its own
+ * zoom, kept by the page (`zooms`, `INITIAL_GRAPH_ZOOMS`). The diagrams are shared with the Playground and draw as they
+ * always did: the viewport scales them from outside (the statechart always at its own size, its `fit` off).
+ *
+ * **Why `transform: scale()` in a sized box**, not CSS `zoom`: the diagram is laid out once at its own size (its width
+ * `max-content`, so the Linear view's own scroll box never scrolls) and only painted scaled, from its top-left corner;
+ * a box around it sized to the scaled size (`overflow: hidden`, so the unscaled layout box adds no extent) gives the
+ * viewport exactly the scroll extents of what is seen. Transforms are hit-tested as painted, so the labels stay
+ * clickable at any scale, and the layout's sizes (`offsetWidth`) stay the diagram's own — what Fit measures — where
+ * `zoom` would change them with the scale (and browsers have only lately agreed on how).
  */
 export default function GraphTab({
   compiled,
@@ -25,8 +49,8 @@ export default function GraphTab({
   linear,
   view,
   onView,
-  fit,
-  onFit,
+  zooms,
+  onZooms,
   active,
   visited,
   sampleEvent,
@@ -36,18 +60,27 @@ export default function GraphTab({
   linear: LinearModel | null;
   view: ChartView;
   onView: (view: ChartView) => void;
-  /** Scale the statechart down to the pane (never up). */
-  fit: boolean;
-  onFit: (fit: boolean) => void;
+  /** Each view's zoom (a scale, or `"fit"`), kept by the page so it outlives the tab. */
+  zooms: GraphZooms;
+  onZooms: (next: GraphZooms) => void;
   active: ReadonlySet<string>;
   visited: ReadonlySet<string>;
   sampleEvent: (type: string) => { type: string } & Record<string, unknown>;
 }) {
   const { t } = useTranslation();
+  const level = zooms[view];
+  const { k, contentSize, bindViewport, bindContent, zoomIn, zoomOut, reset, toggleFit, dragging } = useGraphZoom(level, (next) =>
+    onZooms({ ...zooms, [view]: next }),
+  );
+  const percent = zoomPercent(k);
+  const resetLabel = t("machines.playground.chart.zoom.reset", { percent });
+  const { width, height } = contentSize;
+  // Unmeasured (jsdom, before the first layout), the box is left to its content's size rather than collapsed.
+  const measured = width > 0 && height > 0;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, px: 1.5, py: 1, minHeight: 48 }}>
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1, px: 1.5, py: 1, minHeight: 48 }}>
         <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, flex: 1 }}>
           {view === "linear" ? t("machines.playground.chart.linear") : t("machines.playground.chart.title")}
         </Typography>
@@ -62,33 +95,95 @@ export default function GraphTab({
           size="small"
           testId="playground-tabs-view"
         />
-        {view === "statechart" && (
-          <IconAction label={t("machines.playground.chart.fit")} pressed={fit} onClick={() => onFit(!fit)} testId="playground-tabs-fit">
-            <FitScreenRoundedIcon fontSize="small" />
-          </IconAction>
+        {compiled !== null && session !== null && (
+          <Box role="group" aria-label={t("machines.playground.chart.zoom.toolbar")} sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
+            <IconAction label={t("machines.playground.chart.zoom.out")} disabled={k <= GRAPH_ZOOM_MIN} onClick={zoomOut} testId="playground-tabs-zoom-out">
+              <ZoomOutRoundedIcon fontSize="small" />
+            </IconAction>
+            <Tooltip title={resetLabel}>
+              <Button
+                size="small"
+                color="inherit"
+                aria-label={resetLabel}
+                onClick={reset}
+                data-testid="playground-tabs-zoom"
+                sx={{ minWidth: "4.5em", px: 0.5, fontVariantNumeric: "tabular-nums", textTransform: "none" }}
+              >
+                <span dir="ltr">{`${percent}%`}</span>
+              </Button>
+            </Tooltip>
+            <IconAction label={t("machines.playground.chart.zoom.in")} disabled={k >= GRAPH_ZOOM_MAX} onClick={zoomIn} testId="playground-tabs-zoom-in">
+              <ZoomInRoundedIcon fontSize="small" />
+            </IconAction>
+            <IconAction label={t("machines.playground.chart.zoom.fit")} pressed={level === "fit"} onClick={toggleFit} testId="playground-tabs-fit">
+              <FitScreenRoundedIcon fontSize="small" />
+            </IconAction>
+          </Box>
         )}
       </Box>
-      <Box sx={{ flex: 1, minHeight: { xs: "50vh", md: 0 } }}>
+      <Box sx={{ flex: 1, minHeight: { xs: "50vh", md: 0 }, display: "flex", flexDirection: "column" }}>
         {compiled === null || session === null ? (
           <EmptyState testId="playground-tabs-chart-none">{t("machines.playground.chart.none")}</EmptyState>
-        ) : view === "linear" && linear !== null ? (
-          <LinearDiagram
-            model={linear}
-            active={active}
-            visited={visited}
-            finished={session.snapshot?.status === "done"}
-            canSend={(type) => session.can(sampleEvent(type))}
-            onSend={(type) => session.send(sampleEvent(type))}
-            testId="playground-tabs-linear"
-          />
         ) : (
-          <StatechartDiagram
-            chart={compiled.chart}
-            active={active}
-            canSend={(type) => session.can(sampleEvent(type))}
-            onSend={(type) => session.send(sampleEvent(type))}
-            fit={fit}
-          />
+          // Left to right whatever the language, as both diagrams are: the scroll starts at the top-left corner.
+          <ForceLTR sx={{ flex: 1, minHeight: 0, display: "flex" }}>
+            <Box
+              // A viewport per view: each opens at its own scroll.
+              key={view}
+              ref={bindViewport}
+              role="group"
+              aria-label={t("machines.playground.chart.zoom.viewport")}
+              tabIndex={0}
+              data-testid="playground-tabs-viewport"
+              sx={(theme) => ({
+                flex: 1,
+                minWidth: 0,
+                minHeight: 0,
+                overflow: "auto",
+                bgcolor: "background.default",
+                cursor: dragging ? "grabbing" : "grab",
+                userSelect: "none",
+                "&:focus-visible": { ...theme.mixins.focusRing },
+              })}
+            >
+              {/* The scaled size: the viewport's scroll extents. The sizes and the scale go inline (`style`), as they
+                  change with every wheel step: `sx` would make a class of each. */}
+              <Box
+                data-testid="playground-tabs-zoom-box"
+                sx={{ overflow: "hidden" }}
+                style={measured ? { width: Math.ceil(width * k), height: Math.ceil(height * k) } : undefined}
+              >
+                {/* The diagram at its own size, painted scaled from its top-left corner. */}
+                <Box
+                  ref={bindContent}
+                  data-testid="playground-tabs-zoom-content"
+                  data-scale={k}
+                  sx={{ width: "max-content", transformOrigin: "0 0" }}
+                  style={{ transform: `scale(${k})` }}
+                >
+                  {view === "linear" && linear !== null ? (
+                    <LinearDiagram
+                      model={linear}
+                      active={active}
+                      visited={visited}
+                      finished={session.snapshot?.status === "done"}
+                      canSend={(type) => session.can(sampleEvent(type))}
+                      onSend={(type) => session.send(sampleEvent(type))}
+                      testId="playground-tabs-linear"
+                    />
+                  ) : (
+                    <StatechartDiagram
+                      chart={compiled.chart}
+                      active={active}
+                      canSend={(type) => session.can(sampleEvent(type))}
+                      onSend={(type) => session.send(sampleEvent(type))}
+                      fit={false}
+                    />
+                  )}
+                </Box>
+              </Box>
+            </Box>
+          </ForceLTR>
         )}
       </Box>
     </Box>

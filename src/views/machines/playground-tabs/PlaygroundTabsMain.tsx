@@ -22,6 +22,7 @@ import ContextTab from "./ContextTab";
 import type { ControlsInput } from "./controlsModel";
 import { exampleEntries, exampleTrailOf, type ExampleEntry } from "./exampleTree";
 import GraphTab, { type ChartView } from "./GraphTab";
+import { INITIAL_GRAPH_ZOOMS } from "./graphZoom";
 import SnapshotTab from "./SnapshotTab";
 import StatusTab from "./StatusTab";
 import PlaygroundSidebar, { RAIL_WIDTH_PX } from "./PlaygroundSidebar";
@@ -98,7 +99,8 @@ export default function PlaygroundTabsMain() {
   const [error, setError] = useState<CompileError | null>(first.result.ok ? null : first.result.error);
   const [session, setSession] = useState<PlaygroundSession | null>(() => (first.result.ok ? new PlaygroundSession(first.result.value.machine) : null));
   const [payloadText, setPayloadText] = useState("");
-  const [fit, setFit] = useState(true);
+  // The Graph tab's zoom, each view's own, for the page's life.
+  const [graphZooms, setGraphZooms] = useState(INITIAL_GRAPH_ZOOMS);
   const [saved, setSaved] = useState<unknown>(readSaved);
   const compiledCode = useRef(first.code);
 
@@ -190,8 +192,8 @@ export default function PlaygroundTabsMain() {
             linear={linear}
             view={view}
             onView={(next) => setParam("view", next)}
-            fit={fit}
-            onFit={setFit}
+            zooms={graphZooms}
+            onZooms={setGraphZooms}
             active={activeSet}
             visited={visited}
             sampleEvent={sampleEvent}

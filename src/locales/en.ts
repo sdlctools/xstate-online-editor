@@ -286,6 +286,14 @@ const en = {
         statechart: "Statechart",
         linear: "Linear",
         none: "No machine yet: the code has never compiled.",
+        zoom: {
+          toolbar: "Zoom",
+          in: "Zoom in (+)",
+          out: "Zoom out (-)",
+          reset: "Zoom {{percent}}%: back to 100% (0)",
+          fit: "Fit the whole diagram in the pane",
+          viewport: "The diagram: + and - zoom, 0 back to 100%, Ctrl or ⌘ with the wheel zooms, drag to move",
+        },
       },
       panel: {
         label: "Simulation",

@@ -22,6 +22,7 @@ import ContextTab from "../playground-tabs/ContextTab";
 import type { ControlsInput } from "../playground-tabs/controlsModel";
 import { exampleTrailOf, type ExampleEntry } from "../playground-tabs/exampleTree";
 import GraphTab, { type ChartView } from "../playground-tabs/GraphTab";
+import { INITIAL_GRAPH_ZOOMS } from "../playground-tabs/graphZoom";
 import PlaygroundSidebar, { RAIL_WIDTH_PX } from "../playground-tabs/PlaygroundSidebar";
 import SnapshotTab from "../playground-tabs/SnapshotTab";
 import StatusTab from "../playground-tabs/StatusTab";
@@ -101,7 +102,8 @@ export default function RuntimeV2Main() {
   const [error, setError] = useState<CompileError | null>(first.result.ok ? null : first.result.error);
   const [session, setSession] = useState<RuntimeSession | null>(() => (first.result.ok ? sessionOf(first.result.value.machine) : null));
   const [payloadText, setPayloadText] = useState("");
-  const [fit, setFit] = useState(true);
+  // The Graph tab's zoom, each view's own, for the page's life.
+  const [graphZooms, setGraphZooms] = useState(INITIAL_GRAPH_ZOOMS);
   const [saved, setSaved] = useState<unknown>(readSaved);
   // The controls' "Show internal events" switch: the page's, so the sidebar and the rail's popover agree.
   const [showInternal, setShowInternal] = useState(false);
@@ -226,8 +228,8 @@ export default function RuntimeV2Main() {
             linear={linear}
             view={view}
             onView={(next) => setParam("view", next)}
-            fit={fit}
-            onFit={setFit}
+            zooms={graphZooms}
+            onZooms={setGraphZooms}
             active={activeSet}
             visited={visited}
             sampleEvent={sampleEvent}

@@ -11,6 +11,7 @@ import {
   folderContents,
   folderPath,
   foldSingleEntryFolders,
+  linkTo,
   navLabelOf,
   navTree,
   type NavTreeNode,
@@ -167,10 +168,23 @@ describe("the shipped tree", () => {
     expect(new Set(routes).size).toBe(routes.length);
   });
 
-  it("is one row, Runtime v2, the home page; Settings is not in it", () => {
+  it("is Runtime v2, the home page, as one row, then the Examples folder; Settings is not in it", () => {
     const shipped = navTree();
-    expect(ids(shipped)).toEqual(["screen:/"]);
+    // The Examples folder's contents are generated from the examples (`runtime-v2/exampleNav.test.ts`).
+    expect(ids(shipped)).toEqual(["screen:/", "folder:examples"]);
     expect(shipped[0]).toMatchObject({ labelKey: "nav.machinesRuntimeV2", to: "/" });
+    expect(shipped[1]).toMatchObject({ labelKey: "nav.folders.examples" });
     expect(folderPath("/")).toEqual([]);
+  });
+
+  it("carries a screen's keepSearch into its node, and its link takes the query along only then", () => {
+    const [folder] = buildNavTree([{ id: "f", labelKey: "f", icon }], () => [
+      { to: "/kept", labelKey: "kept", icon, keepSearch: true },
+      { to: "/plain", labelKey: "plain", icon },
+    ]);
+    const [kept, plain] = folder.children!;
+    expect(kept.keepSearch).toBe(true);
+    expect(linkTo(kept, "?tab=graph")).toBe("/kept?tab=graph");
+    expect(linkTo(plain, "?tab=graph")).toBe("/plain");
   });
 });

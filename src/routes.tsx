@@ -22,13 +22,15 @@ export const appRoutes: RouteObject[] = [
     element: <DefaultLayout />,
     children: [
       // The home page is Runtime v2 (`views/machines/runtime-v2/`): an XState machine written, drawn and run, seen
-      // from any of its actors. Lazy (CodeMirror, sucrase and ELK stay out of the entry chunk); it opens with the
-      // sidebar narrowed to its rail.
+      // from any of its actors. Lazy (CodeMirror, sucrase and ELK stay out of the entry chunk). It is a pathless
+      // parent of its two addresses, so the page stays mounted between them: `/`, the code as it was left, and
+      // `/examples/<id>`, an example loaded (the sidebar's Examples folder, `exampleNav.ts`). Its children render
+      // nothing: the page reads which one matched (`useParams`).
       {
-        index: true,
         lazy: async () => ({ Component: (await import("./views/machines/runtime-v2/RuntimeV2Main")).default }),
         hydrateFallbackElement: <></>,
-        handle: { title: "pages.machinesRuntimeV2", sidebar: "collapsed" },
+        handle: { title: "pages.machinesRuntimeV2" },
+        children: [{ index: true }, { path: "examples/:exampleId" }],
       },
       // Its address before it was the home page: redirected there, its query (the tab, the view) kept.
       { path: "/machines/runtime-v2", element: <RedirectHome /> },

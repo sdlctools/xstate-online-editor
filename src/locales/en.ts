@@ -28,8 +28,14 @@ const en = {
     /** A folder that is a page of its own: its chevron, beside its name. */
     openFolder: "Open {{name}}",
     closeFolder: "Close {{name}}",
-    /** The one entry: Runtime v2, the home page. */
+    /** Runtime v2, the home page. */
     machinesRuntimeV2: "Runtime v2",
+    /** The kind of an example named by its own title (a Settle machine's, data): never shown, the title is. */
+    example: "Example",
+    folders: {
+      /** Runtime v2's examples, a route each, in their folders (`views/machines/runtime-v2/exampleNav.ts`). */
+      examples: "Examples",
+    },
     settingsAppearance: "Appearance",
   },
   shell: {
@@ -189,7 +195,7 @@ const en = {
         },
       },
     },
-    /** The tabbed Playground (`views/machines/playground-tabs/`): the same machine, a tab per view, the controls and the examples in a sidebar beside them. */
+    /** The tabbed Playground (`views/machines/playground-tabs/`): the same machine, a tab per view, the controls in a sidebar beside them. */
     playgroundTabs: {
       tabs: {
         code: "Code",
@@ -200,7 +206,7 @@ const en = {
         snapshot: "Snapshot",
       },
       sidebar: {
-        label: "Controls and examples",
+        label: "Controls sidebar",
         collapse: "Collapse the sidebar",
         expand: "Expand the sidebar",
         resize: "Resize the sidebar",
@@ -213,12 +219,8 @@ const en = {
         eventsCount_two: "{{count}} events available",
         eventsCount_other: "{{count}} events available",
       },
+      /** The examples' folders, in the shell's sidebar under Examples (`exampleTree.ts`). */
       examples: {
-        label: "Examples",
-        treeLabel: "Example folders",
-        hint: "Arrow keys to move between the examples, right and left to open and close a folder, Enter to load an example.",
-        collapse: "Collapse the examples",
-        expand: "Expand the examples",
         folders: {
           basics: "Basics",
           orchestration: "Orchestration",

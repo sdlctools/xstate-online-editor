@@ -63,7 +63,8 @@ A handle may also give the page's `description` (a catalog key, else `app.descri
 `<meta name="description">`.
 
 A handle may also say `sidebar: "collapsed"`: the screen needs the room, so it opens with the sidebar narrowed
-to its rail (`asksCollapsedSidebar`, §4) — Runtime v2, the home page, does. On a parent route it covers its children.
+to its rail (`asksCollapsedSidebar`, §4); no shipped route asks now (Runtime v2 did until its examples moved into the
+sidebar; `sidebarCollapse.test.tsx` tests it over a route of its own). On a parent route it covers its children.
 `sidebar: "expanded"` is the opposite (wide whatever the reader's choice, `asksExpandedSidebar`), and
 `sidebarScope: "<folder>"` fills it with only that folder's contents, every folder open (`folderContents`,
 `Sidebar`'s `expandAll`); no shipped route uses either.
@@ -87,14 +88,19 @@ A folder tree over the routes. A folder never appears in a URL.
 | Layer | File | Owns |
 | --- | --- | --- |
 | Data | `navFolders()` | Folders: `{ id, labelKey, label?, icon, to?, children?, singleEntry?, pinToBottom?, keepFolder? }` |
-| Data | `navItems()` | Screens: `{ to, labelKey, icon, folder }`, in display order |
+| Data | `navItems()` | Screens: `{ to, labelKey, label?, icon, folder, keepSearch? }`, in display order |
+| Data | `navBranches()` | Folders made from data: `{ folder, items }`, one folder (sub-folders at any depth) and its generated screens; `folder` joins `navFolders()`, `items` join `navItems()` |
 | Builder | `navTree.ts` | `buildNavTree`, the two folds, `folderPath`, `folderChain`, `navLabelOf` |
 | Renderer | `Sidebar.tsx` | Recursive `TreeRow`: folders are `aria-expanded` toggles, screens are links |
 
 Both registries are **functions**, so a dev-only entry can be a spread gated on `import.meta.env.DEV`. The shipped
-tree is one row: the `runtime` folder, `singleEntry`, holding Runtime v2 (`/`). The rest of the machinery (folders,
-destination folders, data labels, the rail's menus) is kept and tested over fixture trees (`Sidebar.test.tsx`,
-`sidebarCollapse.test.tsx`, `navTree.test.ts`).
+tree is two rows: the `runtime` folder, `singleEntry`, holding Runtime v2 (`/`), and beside it the **Examples** folder,
+a branch (`navBranches.ts`) generated from Runtime v2's examples list by `views/machines/runtime-v2/exampleNav.ts`:
+the examples' folders as sub-folders (`keepFolder`, in the list's order), each example a screen at its own route,
+`/examples/<id>` (Runtime v2 with it loaded, `routes.tsx`), its link keeping the page's query (`keepSearch`: the tab,
+the view), a Settle machine named by its title (a data label). A new example is an entry in that list, nothing here.
+The rest of the machinery (destination folders, the rail's menus of a destination) is kept and tested over fixture
+trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
 
 - **`singleEntry`** (Runtime v2's folder): a top-level folder with exactly one screen renders as one row under the *folder's*
   name and icon, straight to the screen. Any other shape and the flag is ignored.
@@ -122,7 +128,7 @@ destination folders, data labels, the rail's menus) is kept and tested over fixt
   (`CollapseToggle`, `layout-nav-toggle`: `«` alone, at the row's end in line with the folders' arrows, mirrored on
   the rail and under RTL) narrows it to a 56px **rail**: each top-level entry's icon, named by a tooltip; a screen is a
   link, a folder opens a menu of every screen under it (the design system's `NavRail`, fed by `railItemsOf` over `screensUnder`). The width on a screen is decided
-  in `sidebarState.ts`: the reader's standing choice (`localStorage` `app.sidebar`), unless the route asks
+  in `sidebarState.ts`: the reader's standing choice (`localStorage` `app.sidebar`; wide on a first visit), unless the route asks
   for `sidebar: "collapsed"`. There the reader can still widen it, for that stay only: a screen's request never
   rewrites their choice, and leaving the screen restores it. A new top-level entry needs a distinct icon, since on the
   rail the icon is all there is.

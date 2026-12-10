@@ -18,7 +18,7 @@ import { NavRail, type NavRailItem } from "../../design-system/components/naviga
 import { IconAction } from "../../design-system/components/toolbars";
 import { asAppLanguage, type AppLanguage } from "../../i18n";
 import { InLanguage } from "../shared/InLanguage";
-import { allFolderIds, folderChain, folderPath, navLabelOf, navTree, screensUnder, type NavTreeNode } from "./navTree";
+import { allFolderIds, folderChain, folderPath, linkTo, navLabelOf, navTree, screensUnder, type NavTreeNode } from "./navTree";
 
 /** Nesting step, in theme spacing units, plus the row's own base padding. */
 const indentOf = (depth: number) => 2 + depth * 2;
@@ -29,11 +29,13 @@ type RowProps = {
   /** Is this folder open? Only the one open chain is. */
   expanded: (id: string) => boolean;
   pathname: string;
+  /** The address's query, for the screens whose links keep it (`NavTreeNode.keepSearch`). */
+  search: string;
   onToggle: (id: string) => void;
 };
 
 /** One row, plus — for a folder — its collapsible body, recursively. */
-function TreeRow({ node, depth, expanded, pathname, onToggle }: RowProps) {
+function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps) {
   const { t, i18n } = useTranslation();
   const Icon = node.icon;
   /*
@@ -59,7 +61,7 @@ function TreeRow({ node, depth, expanded, pathname, onToggle }: RowProps) {
       <ListItem disablePadding sx={{ mb: 0.5 }}>
         <ListItemButton
           component={RouterLink}
-          to={node.to ?? ""}
+          to={linkTo(node, search)}
           selected={isActive}
           aria-current={isActive ? "page" : undefined}
           sx={{ gap: 1, paddingInlineStart }}
@@ -109,6 +111,7 @@ function TreeRow({ node, depth, expanded, pathname, onToggle }: RowProps) {
             depth={depth + 1}
             expanded={expanded}
             pathname={pathname}
+            search={search}
             onToggle={onToggle}
           />
         ))}
@@ -189,13 +192,13 @@ function TreeRow({ node, depth, expanded, pathname, onToggle }: RowProps) {
  * the way ("Reports / Monthly"), and is current while the reader is on one of
  * them.
  */
-const railItemsOf = (nodes: readonly NavTreeNode[], pathname: string, t: TFunction, language: AppLanguage): NavRailItem[] =>
+const railItemsOf = (nodes: readonly NavTreeNode[], pathname: string, search: string, t: TFunction, language: AppLanguage): NavRailItem[] =>
   nodes.map((node) => {
     const Icon = node.icon;
     const name = (of: NavTreeNode) => navLabelOf(of, (key) => t(key), language).text;
     const base = { id: node.id, label: name(node), icon: <Icon fontSize="small" /> };
     if (node.kind === "screen") {
-      return { ...base, link: { component: RouterLink, to: node.to ?? "" }, current: pathname === node.to };
+      return { ...base, link: { component: RouterLink, to: linkTo(node, search) }, current: pathname === node.to };
     }
     const screens = screensUnder(node);
     // A destination folder is a page of its own: its menu starts with it.
@@ -209,7 +212,7 @@ const railItemsOf = (nodes: readonly NavTreeNode[], pathname: string, t: TFuncti
         ...screens.map(({ screen, trail }) => ({
           id: screen.id,
           label: [...trail.map(name), name(screen)].join(" / "),
-          link: { component: RouterLink, to: screen.to ?? "" },
+          link: { component: RouterLink, to: linkTo(screen, search) },
           selected: screen.to === pathname,
         })),
       ],
@@ -230,7 +233,7 @@ const railItemsOf = (nodes: readonly NavTreeNode[], pathname: string, t: TFuncti
  * same two regions, the same landmark.
  */
 function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: NavTreeNode[]; collapsed: boolean; expandAll?: boolean }) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const { t, i18n } = useTranslation();
   const language = asAppLanguage(i18n.language);
 
@@ -289,7 +292,7 @@ function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: Na
   /* Widened, a region is the folder tree; collapsed, the design system's rail of icons. */
   const regionOf = (nodes: NavTreeNode[]) =>
     collapsed ? (
-      <NavRail items={railItemsOf(nodes, pathname, t, language)} testId="layout-sidebar-rail" />
+      <NavRail items={railItemsOf(nodes, pathname, search, t, language)} testId="layout-sidebar-rail" />
     ) : (
       <List dense sx={{ p: 0 }}>
         {nodes.map((node) => (
@@ -299,6 +302,7 @@ function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: Na
             depth={0}
             expanded={expanded}
             pathname={pathname}
+            search={search}
             onToggle={toggle}
           />
         ))}

@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider, type RouteObject } from "react-router";
 
 import AppThemeWithLang from "../../theme/AppThemeWithLang";
 import { expectNoAxeViolations } from "../../test/axe";
+import { appRoutes } from "../../routes";
 import { renderApp } from "../../test/renderApp";
 import { stubNarrowViewport } from "../../test/viewport";
 import SideBar from "./Sidebar";
@@ -43,15 +44,24 @@ describe("the collapsed sidebar", () => {
       </AppThemeWithLang>,
     );
 
-  it("is a rail of the top level's icons, each named: the shipped one, Runtime v2", async () => {
-    renderRail("/");
+  it("is a rail of the top level's icons, each named: the shipped ones, Runtime v2 and the Examples folder's menu", async () => {
+    renderRail("/examples/starter?tab=graph");
     expect(within(nav()).getByRole("link", { name: "Runtime v2" })).toHaveAttribute("href", "/");
-    expect(within(nav()).getByRole("link", { name: "Runtime v2" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav()).getByRole("link", { name: "Runtime v2" })).not.toHaveAttribute("aria-current");
+    const examples = within(nav()).getByRole("button", { name: "Examples" });
+    expect(examples).toHaveClass("Mui-selected");
     // No words on the rail: the names are the controls' accessible names.
     expect(nav()).toHaveTextContent("");
     // Rendered on its own (the drawer's way), the sidebar has no collapse control.
     expect(screen.queryByTestId("layout-nav-toggle")).toBeNull();
     await expectNoAxeViolations(nav());
+    // The folder's menu: every example by its folders, the one on screen current, the page's query kept.
+    await userEvent.click(examples);
+    const menu = screen.getByTestId("layout-sidebar-rail-menu-examples");
+    const starter = within(menu).getByRole("menuitem", { name: "Basics / Starter: states, a guard, a parent" });
+    expect(starter).toHaveAttribute("href", "/examples/starter?tab=graph");
+    expect(starter).toHaveAttribute("aria-current", "page");
+    expect(within(menu).getAllByRole("menuitem")[0]).toHaveAccessibleName("Runtime v2 / Draft: the station, gates and runs by request");
   });
 
   it("opens a destination folder as a menu that starts with its own page, then every screen by its folders", async () => {
@@ -137,10 +147,31 @@ describe("settings", () => {
   });
 });
 
+/*
+  No shipped screen asks for the rail since Runtime v2's examples moved into the sidebar: the app's routes, plus a
+  screen of the test's own that asks for it (`handle.sidebar: "collapsed"`), named apart from Settings.
+*/
+const renderRoomy = (path: string) => {
+  const roomy: RouteObject = { path: "/roomy", element: <p>Roomy</p>, handle: { title: "pages.notFound", sidebar: "collapsed" } };
+  const routes: RouteObject[] = appRoutes.map((shell) => ({ ...shell, children: [roomy, ...(shell.children ?? [])] }) as RouteObject);
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  render(
+    <AppThemeWithLang>
+      <RouterProvider router={router} />
+    </AppThemeWithLang>,
+  );
+  return { router };
+};
+
 describe("a screen that asks for the collapsed sidebar", () => {
+  it("is not Runtime v2 any more: its sidebar holds the examples, so it opens as the reader likes it", async () => {
+    renderApp("/");
+    expect(await screen.findByRole("button", { name: "Collapse navigation" })).toBeInTheDocument();
+    expect(isCollapsed()).toBe(false);
+  });
+
   it("opens with the rail, whatever the reader's choice, and does not change that choice", async () => {
-    // Runtime v2, the home page, asks for it.
-    const { router } = renderApp("/");
+    const { router } = renderRoomy("/roomy");
     expect(await findExpand()).toBeInTheDocument();
     expect(isCollapsed()).toBe(true);
     expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBeNull();
@@ -151,14 +182,14 @@ describe("a screen that asks for the collapsed sidebar", () => {
   });
 
   it("can be widened there, until the reader leaves it", async () => {
-    const { router } = renderApp("/settings/appearance");
-    await router.navigate("/");
+    const { router } = renderRoomy("/settings/appearance");
+    await router.navigate("/roomy");
     await userEvent.click(await findExpand());
     expect(isCollapsed()).toBe(false);
     expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBeNull();
     await router.navigate("/settings/appearance");
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
-    await router.navigate("/");
+    await router.navigate("/roomy");
     expect(await findExpand()).toBeInTheDocument();
     expect(isCollapsed()).toBe(true);
   });

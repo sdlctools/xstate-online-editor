@@ -9,15 +9,17 @@ Vitest 5, MUI 9, react-router 8, XState 5).
   drawn (statechart by ELK, the Linear view, the Map) and run, seen from any of its actors; it opens on the reworked
   issue-flow draft, its controls grouped by the events' namespaces. It is built from modules of the v2 pages it
   replaced, kept where they were: `runtime-v1/` (actor picker, session, v1's draft), `playground-tabs/` (tabs,
-  sidebar, controls, examples tree, Graph tab with zoom, Status, Context, Snapshot), `playground/` (compile, chart
+  the controls' sidebar, the examples' folders, Graph tab with zoom, Status, Context, Snapshot), `playground/` (compile, chart
   model and layout, `StatechartDiagram`, `CodeEditor`), `linear/`, `map/`.
-- **Settle's machines in the Examples tree**: `yarn machines` (`scripts/build-machines.mjs`) reads every
+- **The examples are in the shell's sidebar**, an Examples folder beside Runtime v2, each example a route,
+  `/examples/<id>` (`runtime-v2/exampleNav.ts`, `views/main/navBranches.ts`).
+- **Settle's machines among the examples**: `yarn machines` (`scripts/build-machines.mjs`) reads every
   `../machines/*/machine.json` (rules, cases, traces; the config from `engine/gen-xstate.mjs`) into
   `src/views/machines/generated/` (git-ignored); `dev`, `build` and every `test*` script run it first;
   `machineData.ts` reads it through `import.meta.glob`. Decisions come from the repo's own `engine/evaluator.mjs`,
   imported (not copied) by `views/machines/engine.ts` (`vite.config.ts` allows the folder above the app).
 - **Kept from the boilerplate** (react-mui-app-boilerplate-2026): the shell (header with the brand *Settle*, a
-  sidebar with one entry, the optional footer, page titles, one `h1`, a skip link, focus on navigation), the themes
+  sidebar of Runtime v2 and its examples, the optional footer, page titles, one `h1`, a skip link, focus on navigation), the themes
   and Settings → Appearance, English and Hebrew (RTL, the language in the URL), and the design-system components and
   patterns the shell and Runtime v2 import (`docs/design/README.md`).
 - **The old spikes stay as the reference**: spike v2, `spike/settle-app` in `~/projects/jsw-worktrees/spike-settle-app`

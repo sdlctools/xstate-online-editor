@@ -6,9 +6,9 @@
 import type { MachineSummary } from "../engine";
 import type { ExampleEntry } from "../playground-tabs/exampleTree";
 import { runtimeExampleEntries } from "../runtime-v1/examples";
-import { RUNTIME_V2_DRAFT } from "./draftMachine";
 
 export const runtimeV2ExampleEntries = (machines: readonly MachineSummary[]): ExampleEntry[] => [
-  { id: "runtime-v2-draft", path: ["runtimeV2"], titleKey: "machines.runtimeV2.examples.draft", code: RUNTIME_V2_DRAFT },
+  // Loaded when picked, as every example is (`exampleTree.ts`); the page itself imports the draft, its first code.
+  { id: "runtime-v2-draft", path: ["runtimeV2"], titleKey: "machines.runtimeV2.examples.draft", load: async () => (await import("./draftMachine")).RUNTIME_V2_DRAFT },
   ...runtimeExampleEntries(machines),
 ];

@@ -2,6 +2,7 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import DeviceHubRoundedIcon from "@mui/icons-material/DeviceHubRounded";
 
 import type { LocalizedText } from "../../lib/localizedText";
+import { navBranches } from "./navBranches";
 
 /**
  * Folders are the groupings in the sidebar. Each screen names exactly one of
@@ -15,7 +16,9 @@ import type { LocalizedText } from "../../lib/localizedText";
  *
  * To add a folder: place it in `navFolders` (nested or not), give it a
  * `labelKey` present in both `en.ts` and `he.ts`, and set `folder` on the
- * screens that join it.
+ * screens that join it. A folder whose sub-folders and screens are made from
+ * data (the examples) is a **branch** instead (`navBranches.ts`): it joins
+ * this list after the hand-written folders.
  */
 export type NavFolderId = string;
 
@@ -63,5 +66,7 @@ export const navFolders = (): readonly NavFolder[] => [
     icon: DeviceHubRoundedIcon,
     singleEntry: true,
   },
+  // The branches: the Examples folder beside Runtime v2, its sub-folders generated from the examples.
+  ...navBranches().map((branch) => branch.folder),
   // Settings is not here: it is the app's own chrome, an icon in the header (`Layout.tsx`).
 ];

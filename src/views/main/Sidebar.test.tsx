@@ -25,12 +25,40 @@ const folder = (name: string) => within(nav()).getByRole("button", { name });
 const link = (name: string) => within(nav()).queryByRole("link", { name });
 
 describe("the shipped sidebar", () => {
-  it("is one row: Runtime v2, the home page, current there", async () => {
+  it("is Runtime v2, the home page, current there, then the Examples folder, shut", async () => {
     renderAt("/");
     expect(link("Runtime v2")).toHaveAttribute("href", "/");
     expect(link("Runtime v2")).toHaveAttribute("aria-current", "page");
-    expect(within(nav()).queryAllByRole("button")).toHaveLength(0);
+    // The one folder: the examples, shut while no example is open.
+    expect(within(nav()).getAllByRole("button")).toEqual([folder("Examples")]);
+    expect(folder("Examples")).toHaveAttribute("aria-expanded", "false");
     await expectNoAxeViolations(nav());
+  });
+
+  it("opens the Examples folder down to the example on screen, marks it, and keeps the page's query in the examples' links", async () => {
+    const user = userEvent.setup();
+    renderAt("/examples/starter?tab=graph");
+    expect(folder("Examples")).toHaveAttribute("aria-expanded", "true");
+    expect(folder("Basics")).toHaveAttribute("aria-expanded", "true");
+    expect(folder("Runtime v1")).toHaveAttribute("aria-expanded", "false");
+    expect(link("Starter: states, a guard, a parent")).toHaveAttribute("aria-current", "page");
+    expect(link("Starter: states, a guard, a parent")).toHaveAttribute("href", "/examples/starter?tab=graph");
+    expect(link("Runtime v2")).not.toHaveAttribute("aria-current");
+    // Runtime v2's own link is the page as it was left, not an example's.
+    expect(link("Runtime v2")).toHaveAttribute("href", "/");
+    await user.click(folder("Runtime v2"));
+    expect(link("Draft: the station, gates and runs by request")).toHaveAttribute("href", "/examples/runtime-v2-draft?tab=graph");
+    await expectNoAxeViolations(nav());
+  });
+
+  it("names the examples' folders in Hebrew, and mirrors with the page", async () => {
+    await i18n.changeLanguage("he");
+    renderAt("/examples/starter");
+    const hebrewNav = screen.getByRole("navigation", { name: "ניווט ראשי" });
+    expect(within(hebrewNav).getByRole("button", { name: "דוגמאות" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(hebrewNav).getByRole("button", { name: "יסודות" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(hebrewNav).getByRole("button", { name: "סביבת ריצה v1" })).toHaveAttribute("aria-expanded", "false");
+    expect(document.documentElement).toHaveAttribute("dir", "rtl");
   });
 
   it("is not current elsewhere", () => {

@@ -27,7 +27,12 @@ export type NavTreeNode = {
   pinToBottom?: boolean;
   /** Carried from a folder never folded into its one screen (`NavFolder.keepFolder`). */
   keepFolder?: boolean;
+  /** A screen whose link carries the address's query along (`NavItem.keepSearch`). */
+  keepSearch?: boolean;
 };
+
+/** A screen's route as its link goes there: with the address's query (`search`, `?tab=graph`) when it keeps it. */
+export const linkTo = (node: Pick<NavTreeNode, "to" | "keepSearch">, search: string): string => `${node.to ?? ""}${node.keepSearch ? search : ""}`;
 
 /** A screen somewhere under a folder, with the sub-folders on the way to it (outermost first). */
 export type NavScreenUnder = { screen: NavTreeNode; trail: readonly NavTreeNode[] };
@@ -55,7 +60,7 @@ type FolderLike<Id extends string> = {
   keepFolder?: boolean;
 };
 
-type ScreenLike = { to: string; labelKey: string; label?: LocalizedText; icon: SvgIconComponent };
+type ScreenLike = { to: string; labelKey: string; label?: LocalizedText; icon: SvgIconComponent; keepSearch?: boolean };
 
 /**
  * Pure builder — folders in, tree out, with sub-folders ordered before the
@@ -84,6 +89,7 @@ export const buildNavTree = <Id extends string>(
         ...(item.label !== undefined ? { label: item.label } : {}),
         icon: item.icon,
         to: item.to,
+        ...(item.keepSearch ? { keepSearch: true } : {}),
       })),
     ],
   }));
@@ -123,7 +129,15 @@ export const foldSingleEntryFolders = (tree: NavTreeNode[]): NavTreeNode[] =>
     if (node.kind !== "folder" || !node.singleEntry) return node;
     const [only] = node.children ?? [];
     return node.children?.length === 1 && only.kind === "screen" && only.to !== undefined
-      ? { kind: "screen", id: only.to, labelKey: node.labelKey, ...(node.label !== undefined ? { label: node.label } : {}), icon: node.icon, to: only.to }
+      ? {
+          kind: "screen",
+          id: only.to,
+          labelKey: node.labelKey,
+          ...(node.label !== undefined ? { label: node.label } : {}),
+          icon: node.icon,
+          to: only.to,
+          ...(only.keepSearch ? { keepSearch: true } : {}),
+        }
       : node;
   });
 

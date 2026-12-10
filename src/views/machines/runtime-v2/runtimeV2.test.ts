@@ -302,7 +302,7 @@ describe("Runtime v2's page data", () => {
     expect(SNAPSHOT_STORAGE_KEY).toBe("app.machines.runtime-v2.snapshot");
   });
 
-  it("lists the v2 draft first, in its own folder named in both catalogs, then v1's draft and the other examples", () => {
+  it("lists the v2 draft first, in its own folder named in both catalogs, then v1's draft and the other examples", async () => {
     const entries = runtimeV2ExampleEntries([]);
     expect(entries.map((e) => [e.id, e.path])).toEqual([
       ["runtime-v2-draft", ["runtimeV2"]],
@@ -310,8 +310,8 @@ describe("Runtime v2's page data", () => {
       ["starter", ["basics"]],
       ["orchestrator", ["orchestration"]],
     ]);
-    expect(entries[0].code).toBe(RUNTIME_V2_DRAFT);
-    expect(entries[1].code).toBe(RUNTIME_V1_DRAFT);
+    expect(await entries[0].load()).toBe(RUNTIME_V2_DRAFT);
+    expect(await entries[1].load()).toBe(RUNTIME_V1_DRAFT);
     for (const lng of ["en", "he"]) {
       expect(i18n.exists(EXAMPLE_FOLDERS.runtimeV2, { lng })).toBe(true);
       expect(i18n.exists("machines.runtimeV2.examples.draft", { lng })).toBe(true);

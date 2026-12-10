@@ -13,9 +13,10 @@ const leafOf = (to: string) => (matchRoutes(appRoutes, to) ?? []).at(-1)?.route;
 
 describe("the route table", () => {
   it("names every screen route in its handle", () => {
-    // A layout (the shell) is a route with children; a redirect names nothing; every other route is a screen.
+    // The shell names nothing, nor does a redirect; every other route with an element is a screen (Runtime v2 too, the
+    // parent of its two addresses).
     const screens = flatten(appRoutes).filter(
-      (route) => (route.element !== undefined || route.lazy !== undefined) && route.children === undefined && route.path !== "/machines/runtime-v2",
+      (route) => (route.element !== undefined || route.lazy !== undefined) && route !== appRoutes[0] && route.path !== "/machines/runtime-v2",
     );
     expect(screens.length).toBeGreaterThan(0);
     for (const route of screens) {
@@ -31,8 +32,15 @@ describe("the route table", () => {
     }
   });
 
-  it("opens on Runtime v2, and keeps its old address as a redirect", () => {
-    expect(leafOf("/")).toMatchObject({ index: true, handle: { title: "pages.machinesRuntimeV2" } });
+  it("opens on Runtime v2, gives each example an address under it, and keeps its old address as a redirect", () => {
+    // Runtime v2 is a pathless parent (the page, its title) of its two addresses, so it stays mounted between them.
+    const pageOf = (to: string) => (matchRoutes(appRoutes, to) ?? []).at(-2)?.route;
+    expect(leafOf("/")).toMatchObject({ index: true });
+    expect(pageOf("/")).toMatchObject({ handle: { title: "pages.machinesRuntimeV2" } });
+    expect(leafOf("/examples/starter")?.path).toBe("examples/:exampleId");
+    expect(pageOf("/examples/starter")).toBe(pageOf("/"));
+    // It no longer asks for the sidebar's rail: the sidebar holds its examples.
+    expect(pageOf("/")?.handle).toEqual({ title: "pages.machinesRuntimeV2" });
     expect(leafOf("/machines/runtime-v2")?.path).toBe("/machines/runtime-v2");
   });
 

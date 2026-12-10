@@ -22,6 +22,10 @@ const he: typeof en = {
     openFolder: "פתיחת {{name}}",
     closeFolder: "סגירת {{name}}",
     machinesRuntimeV2: "סביבת ריצה v2",
+    example: "דוגמה",
+    folders: {
+      examples: "דוגמאות",
+    },
     settingsAppearance: "מראה",
   },
   shell: {
@@ -189,7 +193,7 @@ const he: typeof en = {
         snapshot: "תמונת מצב",
       },
       sidebar: {
-        label: "פקדים ודוגמאות",
+        label: "סרגל הפקדים",
         collapse: "כיווץ סרגל הצד",
         expand: "הרחבת סרגל הצד",
         resize: "שינוי רוחב סרגל הצד",
@@ -203,11 +207,6 @@ const he: typeof en = {
         eventsCount_other: "{{count}} אירועים זמינים",
       },
       examples: {
-        label: "דוגמאות",
-        treeLabel: "תיקיות הדוגמאות",
-        hint: "מקשי החיצים לתנועה בין הדוגמאות, ימינה ושמאלה לפתיחה ולסגירה של תיקייה, Enter לטעינת דוגמה.",
-        collapse: "כיווץ הדוגמאות",
-        expand: "הרחבת הדוגמאות",
         folders: {
           basics: "יסודות",
           orchestration: "תזמור",

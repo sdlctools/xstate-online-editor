@@ -58,7 +58,7 @@ To render one component rather than the app, wrap it in `<AppThemeWithLang>` (an
 | --- | --- |
 | `lib/languagePath.test.ts`, `i18n.test.ts` | The language prefix maths; `asAppLanguage`; the stored language |
 | `locales/locales.test.ts` | Same keys in both catalogs, nothing left untranslated (bar the brand, "Settle") or empty, and every key the sidebar, the routes' titles and the themes' names use exists in both |
-| `views/main/navTree.test.ts` | The builder and both folds on a fixture; `folderPath`/`folderChain`; data labels and destination folders; the shipped tree (one row, Runtime v2) |
+| `views/main/navTree.test.ts` | The builder and both folds on a fixture; `folderPath`/`folderChain`; data labels and destination folders; the shipped tree (Runtime v2, then the Examples folder); `keepSearch` |
 | `views/main/routeHandle.test.ts` | Title key, screen identity, page title composition, `descriptionKeyOf`, the sidebar a route asks for |
 | `views/main/DocumentHead.test.tsx` | The document's `<title>` and description, once each, in both languages |
 | `routes.test.tsx` | Every screen route has a `pages.*` title; every sidebar entry has its own route; `/` is Runtime v2 and `/machines/runtime-v2` redirects; the removed pages are not found; `*` is last |
@@ -71,13 +71,13 @@ To render one component rather than the app, wrap it in `<AppThemeWithLang>` (an
 | `design-system/components/conventions.test.ts`, `patterns/conventions.test.ts` | The house rules over the source, per component (`src/test/tierConventions.ts`, see `design-system.md` §3) |
 | `design-system/components/a11y.test.tsx` | The accessibility contract: required names (`@ts-expect-error` cases), a busy confirm, keyboard, a dialog's focus |
 | `theme/AppThemeWithLang.test.tsx`, `theme/LanguageSwitch.test.tsx` | Direction, MUI locale and `dir`/`lang` follow the language; the theme choice; reduced motion; switching rewrites the address and asks while work is unsaved |
-| `views/main/Sidebar.test.tsx` | The shipped row; over a fixture tree: the open chain follows the route, `aria-current`, one folder open, nesting, destination folders (a link and a chevron), data labels in Hebrew and marked English; axe |
-| `views/main/sidebarCollapse.test.tsx` + `sidebarState.test.ts` | The rail of icons and its folder menus (fixture); the collapse toggle and its stored choice; Runtime v2 asking for the rail; Settings in the header |
+| `views/main/Sidebar.test.tsx` | The shipped rows, an example's chain open and marked, in Hebrew too; over a fixture tree: the open chain follows the route, `aria-current`, one folder open, nesting, destination folders (a link and a chevron), data labels in Hebrew and marked English; axe |
+| `views/main/sidebarCollapse.test.tsx` + `sidebarState.test.ts` | The rail of icons and its folder menus (fixture); the collapse toggle and its stored choice; a screen asking for the rail (a route of the test's own; Runtime v2 no longer does); Settings in the header |
 | `views/main/Layout.test.tsx` | Landmarks, the brand, page title and `main`'s name, one `h1`, focus on navigation, skip link, colour toggle, not-found, the drawer under the breakpoint, whole-page axe |
 | `views/settings/AppearanceTab.test.tsx` | Redirects to the tab, theme radios (apply, store, reopen), colour mode incl. system, axe |
-| `views/machines/runtime-v2/*.test.ts(x)` | Runtime v2: the home page and its old address, the draft machine run through its station, the grouped controls and internal events, the snapshot; `eventGroups` |
+| `views/machines/runtime-v2/*.test.ts(x)` | Runtime v2: the home page and its old address, an example's address (loaded, marked, Back and Forward, the Code tab's menu, edited away, unknown), the draft machine run through its station, the grouped controls and internal events, the snapshot; `eventGroups`; the examples as the sidebar's branch (`exampleNav`) |
 | `views/machines/runtime-v1/runtimeV1.test.ts` | The actors' tree, the session seen from an actor, v1's draft (Runtime v2's examples keep it) |
-| `views/machines/playground-tabs/*.test.ts(x)`, `playground/*.test.ts(x)`, `linear/`, `map/`, `engine.test.ts` | The Graph tab's zoom (on the home page, over the starter machine), the examples tree, compile / chart model / statechart, the Linear view's model, the Map's model and tree, the engine's import |
+| `views/machines/playground-tabs/*.test.ts(x)`, `playground/*.test.ts(x)`, `linear/`, `map/`, `engine.test.ts` | The Graph tab's zoom (on the home page, over the starter machine), the examples' folders, compile / chart model / statechart, the Linear view's model, the Map's model and tree, the engine's import |
 
 ## 5. Writing a test
 

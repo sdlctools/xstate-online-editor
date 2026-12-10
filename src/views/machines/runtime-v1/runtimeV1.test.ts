@@ -300,14 +300,14 @@ describe("Runtime v1's session", () => {
     back.stop();
   });
 
-  it("lists the draft first, in its own folder named in both catalogs, then the other examples", () => {
+  it("lists the draft first, in its own folder named in both catalogs, then the other examples", async () => {
     const entries = runtimeExampleEntries([]);
     expect(entries.map((e) => [e.id, e.path])).toEqual([
       ["runtime-v1-draft", ["runtime"]],
       ["starter", ["basics"]],
       ["orchestrator", ["orchestration"]],
     ]);
-    expect(entries[0].code).toBe(RUNTIME_V1_DRAFT);
+    expect(await entries[0].load()).toBe(RUNTIME_V1_DRAFT);
     for (const lng of ["en", "he"]) {
       expect(i18n.exists(EXAMPLE_FOLDERS.runtime, { lng })).toBe(true);
       expect(i18n.exists("machines.runtimeV1.examples.draft", { lng })).toBe(true);

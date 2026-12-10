@@ -1,16 +1,19 @@
 /**
- * **The examples, arranged in folders** — what the tabbed Playground's Examples sidebar draws as a tree (and its
- * Code tab's menu lists). The code itself is the Playground's (`playground/examples.ts`, as it is); this module only
- * says where each example sits.
+ * **The examples, arranged in folders** — what the shell's sidebar files under its Examples folder, a route each
+ * (`runtime-v2/exampleNav.ts`), and the Code tab's menu lists. The code itself is the Playground's
+ * (`playground/examples.ts`, as it is); this module only says where each example sits, what it is called and how its
+ * code is fetched.
  *
  * Adding an example is one entry in {@link exampleEntries}: its id, its folder path (folder ids, outermost first —
- * nested folders are fine, `["orchestration", "runs"]`), its title and its code. A new folder id is also a name in
- * {@link EXAMPLE_FOLDERS} and in both catalogs (`machines.playgroundTabs.examples.folders`): folder names are
- * chrome; an example's title is data unless it is the app's own (`titleKey`).
+ * nested folders are fine, `["orchestration", "runs"]`), its title and the loader of its code. A new folder id is also
+ * a name in {@link EXAMPLE_FOLDERS} and in both catalogs (`machines.playgroundTabs.examples.folders`): folder names
+ * are chrome; an example's title is data unless it is the app's own (`titleKey`).
+ *
+ * The shell reads this list for its sidebar, so it stays light: every example's code is a **dynamic import**, fetched
+ * when it is picked, never a static one (the code modules bring the compiler, which stays in Runtime v2's lazy chunk).
  */
 import type { MachineSummary } from "../engine";
 import { loadMachine } from "../machineData";
-import { ORCHESTRATOR_CODE, settleMachineCode, STARTER_CODE } from "../playground/examples";
 
 /** Every folder an example can sit in, and its name's catalog key. */
 export const EXAMPLE_FOLDERS = {
@@ -24,25 +27,33 @@ export const EXAMPLE_FOLDERS = {
 } as const;
 export type ExampleFolderId = keyof typeof EXAMPLE_FOLDERS;
 
-/** One example: where it sits, what it is called, and its code — at hand, or loaded when picked. */
+/** One example: where it sits, what it is called, and how its code is loaded when it is picked (`null`: it is gone). */
 export type ExampleEntry = {
   id: string;
   /** Its folders, outermost first; empty for an example at the top. */
   path: readonly ExampleFolderId[];
-} & ({ titleKey: string; title?: undefined } | { title: string; titleKey?: undefined }) &
-  ({ code: string; load?: undefined } | { load: () => Promise<string | null>; code?: undefined });
+  load: () => Promise<string | null>;
+} & ({ titleKey: string; title?: undefined } | { title: string; titleKey?: undefined });
+
+/** The Playground's examples module, fetched when one of its examples is picked. */
+const playgroundExamples = () => import("../playground/examples");
 
 /** The examples, in the order the tree lists them: the Playground's two, then one per Settle machine. */
 export const exampleEntries = (machines: readonly MachineSummary[]): ExampleEntry[] => [
-  { id: "starter", path: ["basics"], titleKey: "machines.playground.code.exampleStarter", code: STARTER_CODE },
-  { id: "orchestrator", path: ["orchestration"], titleKey: "machines.playground.code.exampleOrchestrator", code: ORCHESTRATOR_CODE },
+  { id: "starter", path: ["basics"], titleKey: "machines.playground.code.exampleStarter", load: async () => (await playgroundExamples()).STARTER_CODE },
+  {
+    id: "orchestrator",
+    path: ["orchestration"],
+    titleKey: "machines.playground.code.exampleOrchestrator",
+    load: async () => (await playgroundExamples()).ORCHESTRATOR_CODE,
+  },
   ...machines.map(
     (m): ExampleEntry => ({
       id: `settle-${m.id}`,
       path: ["settle"],
       title: m.title,
       load: async () => {
-        const def = await loadMachine(m.id);
+        const [def, { settleMachineCode }] = await Promise.all([loadMachine(m.id), playgroundExamples()]);
         return def === null ? null : settleMachineCode(def);
       },
     }),
@@ -55,7 +66,7 @@ export type ExampleTreeNode =
   | { kind: "example"; id: string; entry: ExampleEntry };
 
 /** The id of the folder at `path` — the path itself, so two folders of one name under different parents differ. */
-export const folderIdOf = (path: readonly ExampleFolderId[]) => `folder:${path.join("/")}`;
+export const folderIdOf = (path: readonly ExampleFolderId[]) => path.join("/");
 
 /**
  * **The entries as a tree**: a folder per distinct path prefix, each listing its sub-folders and examples in the
@@ -80,10 +91,6 @@ export function exampleTree(entries: readonly ExampleEntry[]): ExampleTreeNode[]
   }
   return root;
 }
-
-/** Every folder's id in the tree — the sidebar opens them all at first. */
-export const folderIdsOf = (nodes: readonly ExampleTreeNode[]): string[] =>
-  nodes.flatMap((node) => (node.kind === "folder" ? [node.id, ...folderIdsOf(node.children)] : []));
 
 /** An example's title in the reader's words: the catalog's for the app's own, the data's as written otherwise. */
 export const exampleTitleOf = (entry: ExampleEntry, t: (key: string) => string) => (entry.titleKey !== undefined ? t(entry.titleKey) : entry.title);

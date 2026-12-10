@@ -44,6 +44,8 @@ const en = {
     machinesPlayground: "Playground",
     /** Its second: the same playground in tabs. */
     machinesPlaygroundTabs: "Playground (tabs)",
+    /** Its third: the agentic runtime's design page. */
+    machinesRuntimeV1: "Runtime v1",
     blogArticle: "Article",
     items: "Items",
     newItem: "New item",
@@ -72,6 +74,7 @@ const en = {
     machine: "Machine",
     machinesPlayground: "Playground",
     machinesPlaygroundTabs: "Playground (tabs)",
+    machinesRuntimeV1: "Runtime v1",
     home: "Home",
     items: "Items",
     item: "Item",
@@ -361,11 +364,26 @@ const en = {
           basics: "Basics",
           orchestration: "Orchestration",
           settle: "Settle machines",
+          runtime: "Runtime v1",
         },
       },
       status: {
         state: "State",
         status: "Status",
+      },
+    },
+    /** Runtime v1 (`views/machines/runtime-v1/`): the tabbed Playground, seen from any actor of the machine. */
+    runtimeV1: {
+      subtitle: "The issue flow as a statechart whose states invoke actors: agent sessions, scripts and a permission broker. Pick an actor to see its chart and drive it.",
+      tabsLabel: "Runtime views",
+      actor: {
+        label: "Actor",
+        /** The root machine in the picker; `id` is its machine's id (data). */
+        root: "{{id}} (root)",
+        hint: "The Graph, Map, Status and Context tabs and the controls show the actor picked here.",
+      },
+      examples: {
+        draft: "Draft: the issue, its agents and the permission broker",
       },
     },
   },

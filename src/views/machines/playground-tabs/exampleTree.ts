@@ -17,6 +17,8 @@ export const EXAMPLE_FOLDERS = {
   basics: "machines.playgroundTabs.examples.folders.basics",
   orchestration: "machines.playgroundTabs.examples.folders.orchestration",
   settle: "machines.playgroundTabs.examples.folders.settle",
+  // Runtime v1's own (`../runtime-v1/examples.ts`); the tabbed Playground lists nothing in it.
+  runtime: "machines.playgroundTabs.examples.folders.runtime",
 } as const;
 export type ExampleFolderId = keyof typeof EXAMPLE_FOLDERS;
 

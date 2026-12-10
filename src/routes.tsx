@@ -123,6 +123,14 @@ export const appRoutes: RouteObject[] = [
         hydrateFallbackElement: <></>,
         handle: { title: "pages.machinesPlaygroundTabs", sidebar: "collapsed" },
       },
+      // Runtime v1 (`views/machines/runtime-v1/`): the tabbed Playground seen from any actor of the machine, opening on
+      // the draft agentic runtime (the issue flow invoking agent sessions, scripts and a permission broker).
+      {
+        path: "/machines/runtime-v1",
+        lazy: async () => ({ Component: (await import("./views/machines/runtime-v1/RuntimeV1Main")).default }),
+        hydrateFallbackElement: <></>,
+        handle: { title: "pages.machinesRuntimeV1", sidebar: "collapsed" },
+      },
       {
         path: "/machines/:machineId",
         loader: ({ params }) => loadMachine(params.machineId),

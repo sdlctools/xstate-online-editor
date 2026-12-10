@@ -14,13 +14,15 @@ import { storeSaved } from "./storage";
 /**
  * **The Snapshot tab**: the persisted snapshot — Save (to `localStorage`, the Playground's key: one saved snapshot
  * for both pages), Restore (a new session from it), Copy as JSON — what was saved, and the current one in full.
- * The saved snapshot is the page's (`saved`), so it outlives a switch of tab.
+ * The saved snapshot is the page's (`saved`), so it outlives a switch of tab. A page with keys of its own passes
+ * its `store` (Runtime v1's).
  */
 export default function SnapshotTab({
   session,
   saved,
   onSaved,
   onReplace,
+  store = storeSaved,
 }: {
   session: PlaygroundSession;
   /** The saved snapshot, `undefined` when none is. */
@@ -28,6 +30,8 @@ export default function SnapshotTab({
   onSaved: (snapshot: unknown) => void;
   /** Restore hands over a new session. */
   onReplace: (next: PlaygroundSession) => void;
+  /** Where Save puts the snapshot: the Playground's key unless given. */
+  store?: (snapshot: unknown) => void;
 }) {
   const { t } = useTranslation();
   const { show } = useSnackbar();
@@ -36,7 +40,7 @@ export default function SnapshotTab({
 
   const save = () => {
     const persisted = session.persisted();
-    storeSaved(persisted);
+    store(persisted);
     onSaved(persisted);
     show({ message: t("machines.playground.panel.snapshot.savedToast"), severity: "success" });
   };

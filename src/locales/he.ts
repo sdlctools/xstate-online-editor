@@ -299,6 +299,7 @@ const he: typeof en = {
         label: "פקדים ודוגמאות",
         collapse: "כיווץ סרגל הצד",
         expand: "הרחבת סרגל הצד",
+        resize: "שינוי רוחב סרגל הצד",
       },
       controls: {
         label: "פקדים",

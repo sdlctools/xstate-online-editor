@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -6,6 +6,7 @@ import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
+import { SplitPanes } from "../../../design-system/patterns/layout";
 import ScreenHeader from "../../shared/ScreenHeader";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
 import { MACHINES } from "../machineData";
@@ -20,7 +21,7 @@ import { exampleEntries, exampleTrailOf, type ExampleEntry } from "./exampleTree
 import GraphTab, { type ChartView } from "./GraphTab";
 import SnapshotTab from "./SnapshotTab";
 import StatusTab from "./StatusTab";
-import PlaygroundSidebar from "./PlaygroundSidebar";
+import PlaygroundSidebar, { RAIL_WIDTH_PX } from "./PlaygroundSidebar";
 import { readCode, readSaved, storeCode } from "./storage";
 
 /** The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). */
@@ -32,6 +33,11 @@ const tabOf = (value: string | null): PlaygroundTab => (PLAYGROUND_TABS as reado
 const viewOf = (value: string | null): ChartView => (value === "statechart" ? "statechart" : "linear");
 /** The sidebar (Controls and Examples) is a rail when the address says `?examples=0`, wide at `1`; with neither, a rail below `md`. */
 const sidebarCollapsedOf = (value: string | null, narrow: boolean) => (value === "0" ? true : value === "1" ? false : narrow);
+
+/** The opened sidebar's first width, in px, and the narrowest either pane gets (less below `md`, where room is short). */
+const SIDEBAR_WIDTH_PX = 380;
+const MIN_PANE_PX = 260;
+const NARROW_MIN_PANE_PX = 160;
 
 /** The code recompiles this long after the last keystroke (as in the Playground). */
 const COMPILE_DELAY_MS = 400;
@@ -52,7 +58,9 @@ const noVersion = () => 0;
  * stacked, each folding to its header: **Controls** (`ControlsSection`: the state, the actor's status, the events it
  * can take, the payload, Back and Reset; folded, one line saying the state and how many events it can take) over
  * **Examples** (a folder tree, `exampleTree.ts`). The whole of it narrows to a rail — a Controls popover and an
- * Examples menu — which is in the address too (`?examples=0`, the key it had when it held the examples alone); the
+ * Examples menu — which is in the address too (`?examples=0`, the key it had when it held the examples alone). Opened,
+ * its width is dragged (or moved from the keyboard) by the separator on its inner border (`SplitPanes`), up to half the
+ * work area; it is not stored, and folding to the rail and back keeps it — the tabs' content is not remounted. The
  * Code tab keeps its Examples menu, the same examples named with their folders. One simulation session for the page, made from the compiled machine (`session.ts`, as the Playground's):
  * switching tabs never restarts it; only a new machine, Back, Reset or Restore replaces it.
  */
@@ -63,6 +71,18 @@ export default function PlaygroundTabsMain() {
   const view = viewOf(params.get("view"));
   const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
   const sidebarCollapsed = sidebarCollapsedOf(params.get("examples"), narrow);
+  // The work area's width, measured: the sidebar is never wider than half of it.
+  const workRef = useRef<HTMLDivElement>(null);
+  const [workWidth, setWorkWidth] = useState(0);
+  useLayoutEffect(() => {
+    const work = workRef.current;
+    if (work === null) return;
+    const measure = () => setWorkWidth(work.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(work);
+    return () => observer.disconnect();
+  }, []);
 
   // The first compile happens at once, so the page opens on a machine.
   const [first] = useState(() => {
@@ -183,29 +203,41 @@ export default function PlaygroundTabsMain() {
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: { md: "100%" }, minHeight: 0 }}>
       <ScreenHeader title={t("pages.machinesPlaygroundTabs")} subtitle={t("machines.playgroundTabs.subtitle")} />
-      <Box sx={{ flex: 1, minHeight: 480, display: "flex", border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
-        <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
-          <PanelTabs
-            tabs={PLAYGROUND_TABS.map((id) => ({ id, label: t(`machines.playgroundTabs.tabs.${id}`) }))}
-            value={tab}
-            onChange={(id) => setParam("tab", id)}
-            size="tall"
-            fullWidth={false}
-            ariaLabel={t("machines.playgroundTabs.tabsLabel")}
-            idPrefix={ID_PREFIX}
-            testId="playground-tabs-strip"
-          />
-          <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`playground-tabs-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" ? "hidden" : "auto" }}>
-            {content}
-          </Box>
-        </Box>
-        <PlaygroundSidebar
-          controls={controls}
-          entries={exampleList}
-          currentId={currentExample}
-          onPick={pickExample}
-          collapsed={sidebarCollapsed}
-          onToggleCollapsed={() => setParam("examples", sidebarCollapsed ? "1" : "0")}
+      <Box ref={workRef} sx={{ flex: 1, minHeight: 480, display: "flex", border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
+        <SplitPanes
+          middle={
+            <Box sx={{ height: "100%", minHeight: 0, display: "flex", flexDirection: "column" }}>
+              <PanelTabs
+                tabs={PLAYGROUND_TABS.map((id) => ({ id, label: t(`machines.playgroundTabs.tabs.${id}`) }))}
+                value={tab}
+                onChange={(id) => setParam("tab", id)}
+                size="tall"
+                fullWidth={false}
+                ariaLabel={t("machines.playgroundTabs.tabsLabel")}
+                idPrefix={ID_PREFIX}
+                testId="playground-tabs-strip"
+              />
+              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`playground-tabs-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" ? "hidden" : "auto" }}>
+                {content}
+              </Box>
+            </Box>
+          }
+          end={
+            <PlaygroundSidebar
+              controls={controls}
+              entries={exampleList}
+              currentId={currentExample}
+              onPick={pickExample}
+              collapsed={sidebarCollapsed}
+              onToggleCollapsed={() => setParam("examples", sidebarCollapsed ? "1" : "0")}
+            />
+          }
+          endWidth={SIDEBAR_WIDTH_PX}
+          minWidth={narrow ? NARROW_MIN_PANE_PX : MIN_PANE_PX}
+          maxWidth={workWidth > 0 ? Math.floor(workWidth / 2) : undefined}
+          endFixedWidth={sidebarCollapsed ? RAIL_WIDTH_PX : undefined}
+          endSeparatorLabel={t("machines.playgroundTabs.sidebar.resize")}
+          testId="playground-tabs-panes"
         />
       </Box>
     </Box>

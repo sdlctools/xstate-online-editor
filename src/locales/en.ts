@@ -315,6 +315,7 @@ const en = {
         label: "Controls and examples",
         collapse: "Collapse the sidebar",
         expand: "Expand the sidebar",
+        resize: "Resize the sidebar",
       },
       controls: {
         label: "Controls",

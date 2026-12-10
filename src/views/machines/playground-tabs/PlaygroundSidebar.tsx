@@ -27,9 +27,8 @@ import {
   type ExampleTreeNode,
 } from "./exampleTree";
 
-/** The sidebar's widths, in pixels: as the shell's own sidebar, a little wider opened for the controls. */
-const WIDTH_PX = 280;
-const RAIL_WIDTH_PX = 56;
+/** The rail's width, in pixels, as the shell's own; opened, the sidebar fills the pane its caller gives it (`SplitPanes`). */
+export const RAIL_WIDTH_PX = 56;
 /** The rail's Controls popover, in pixels. */
 const RAIL_POPOVER_WIDTH_PX = 260;
 
@@ -105,7 +104,7 @@ function SidebarSection({
  * with the events, Back and Reset, so the machine can still be driven) and an Examples icon (a menu of every example,
  * `NavRail`), above the toggle that widens it again — the last row, `»` pointing at the edge it folds to. The
  * sections' folds and the open folders are its own state, kept while it is a rail; whether it is a rail is the
- * caller's (the address).
+ * caller's (the address), and so is its width: it fills the pane it is given (`RAIL_WIDTH_PX` as a rail).
  */
 export default function PlaygroundSidebar({
   controls,
@@ -163,17 +162,17 @@ export default function PlaygroundSidebar({
       data-testid="playground-tabs-sidebar"
       data-collapsed={collapsed ? "" : undefined}
       sx={{
-        width: `${collapsed ? RAIL_WIDTH_PX : WIDTH_PX}px`,
-        flexShrink: 0,
+        width: "100%",
+        height: "100%",
         display: "flex",
         flexDirection: "column",
         minHeight: 0,
         overflow: "hidden",
         p: 1,
         bgcolor: "background.sunken",
-        borderInlineStart: "1px solid",
+        // Opened, the resize separator beside it is its border.
+        borderInlineStart: collapsed ? "1px solid" : "none",
         borderColor: "divider",
-        transition: theme.transitions.create("width", { duration: theme.transitions.duration.shorter }),
       }}
     >
       {collapsed ? (

@@ -32,6 +32,7 @@ const log = () => screen.getByRole("list", { name: "Event log" });
 const examples = () => screen.getByRole("region", { name: "Examples" });
 const sidebar = () => screen.getByRole("region", { name: "Controls and examples" });
 const examplesTree = () => within(examples()).getByRole("tree", { name: "Example folders" });
+const resizer = () => screen.getByRole("separator", { name: "Resize the sidebar" });
 const logLines = () => within(log()).getAllByRole("listitem").map((li) => li.textContent);
 
 describe("the tabbed Playground", () => {
@@ -270,6 +271,45 @@ describe("the tabbed Playground", () => {
     expect(within(examplesTree()).getByRole("treeitem", { name: "Basics" })).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("sizes the opened sidebar by a separator on its inner border, wider from the keyboard's ArrowLeft", async () => {
+    const user = userEvent.setup();
+    await openPage();
+    const separator = resizer();
+    expect(separator).toHaveAttribute("aria-orientation", "vertical");
+    expect(separator).toHaveAttribute("aria-valuenow", "380");
+    // Between the tabs and the sidebar.
+    expect(separator.compareDocumentPosition(sidebar()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("tablist", { name: "Playground views" }).compareDocumentPosition(separator) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    separator.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(separator).toHaveAttribute("aria-valuenow", "396");
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(separator).toHaveAttribute("aria-valuenow", "364");
+  });
+
+  it("folds to the rail without the separator and back with the width it had, the tabs' content kept as it was", async () => {
+    const user = userEvent.setup();
+    await openPage();
+    const editor = await screen.findByRole("textbox", { name: "The machine's code" });
+    const panel = screen.getByRole("tabpanel", { name: "Code" });
+    await user.click(within(controls()).getByRole("button", { name: "next" }));
+    resizer().focus();
+    await user.keyboard("{Shift>}{ArrowLeft}{/Shift}");
+    expect(resizer()).toHaveAttribute("aria-valuenow", "444");
+
+    await user.click(screen.getByRole("button", { name: "Collapse the sidebar" }));
+    expect(screen.queryByRole("separator", { name: "Resize the sidebar" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("playground-tabs-panes-end")).toHaveStyle({ width: "56px" });
+
+    await user.click(screen.getByRole("button", { name: "Expand the sidebar" }));
+    expect(resizer()).toHaveAttribute("aria-valuenow", "444");
+    // The same elements, not remounted: the editor, its panel and the session's state.
+    expect(screen.getByRole("textbox", { name: "The machine's code" })).toBe(editor);
+    expect(screen.getByRole("tabpanel", { name: "Code" })).toBe(panel);
+    expect(editor).toHaveTextContent('import { setup, assign } from "xstate"');
+    expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("Another state");
+  });
+
   it("drives the machine from the rail: the Controls icon's popover sends an event, Back and Reset", async () => {
     const user = userEvent.setup();
     await openPage("?tab=status&examples=0");
@@ -298,6 +338,11 @@ describe("the tabbed Playground", () => {
     expect(await screen.findByRole("region", { name: "פקדים" }, { timeout: 10000 })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "מגרש משחקים (לשוניות)" })).toBeInTheDocument();
     expect((await screen.findByTestId("playground-editor")).closest("[dir]")).toHaveAttribute("dir", "ltr");
+    // The sidebar on the left: ArrowRight, towards the middle, widens it.
+    const separator = screen.getByRole("separator", { name: "שינוי רוחב סרגל הצד" });
+    separator.focus();
+    await userEvent.setup().keyboard("{ArrowRight}");
+    expect(separator).toHaveAttribute("aria-valuenow", "396");
   });
 
   it("has no WCAG A / AA violations on the Code, Graph and Status tabs", async () => {

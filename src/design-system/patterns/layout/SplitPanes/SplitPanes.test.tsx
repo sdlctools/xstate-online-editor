@@ -48,6 +48,28 @@ describe("SplitPanes", () => {
     expect(screen.queryByText("End pane")).toBeNull();
   });
 
+  it("renders middle | end without a start pane", () => {
+    renderPanes({ start: undefined, startSeparatorLabel: undefined });
+    expect(screen.queryByTestId("probe-start")).toBeNull();
+    expect(screen.queryByRole("separator", { name: "Resize start pane" })).toBeNull();
+    expect(screen.getByText("Middle pane")).toBeInTheDocument();
+    expect(screen.getByRole("separator", { name: "Resize end pane" })).toHaveAttribute("aria-valuenow", "380");
+  });
+
+  it("holds the end pane at a fixed width with no separator, and gives its own width back once unset", () => {
+    const { rerender } = renderPanes({ start: undefined, startSeparatorLabel: undefined, endFixedWidth: 56 });
+    expect(screen.queryByRole("separator", { name: "Resize end pane" })).toBeNull();
+    expect(screen.getByTestId("probe-end")).toHaveStyle({ width: "56px" });
+    rerender(
+      <ThemeProvider theme={createTheme({ direction: "ltr" })}>
+        <div dir="ltr">
+          <SplitPanes middle={<p>Middle pane</p>} end={<p>End pane</p>} endSeparatorLabel="Resize end pane" testId="probe" />
+        </div>
+      </ThemeProvider>,
+    );
+    expect(screen.getByRole("separator", { name: "Resize end pane" })).toHaveAttribute("aria-valuenow", "380");
+  });
+
   it("moves the start separator by keyboard in LTR (16 px, 64 px with Shift)", async () => {
     const user = userEvent.setup();
     renderPanes();

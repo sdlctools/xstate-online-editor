@@ -2,8 +2,10 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 
-export type SplitPanesProps = {
-  start: ReactNode;
+/** The start pane and its separator's accessible name ("Resize the list") — or neither: `middle | end`. */
+type StartPane = { start: ReactNode; startSeparatorLabel: string } | { start?: undefined; startSeparatorLabel?: undefined };
+
+export type SplitPanesProps = StartPane & {
   /** The pane that takes the room left over. */
   middle: ReactNode;
   /** Absent, two panes: `start | middle`. */
@@ -20,10 +22,10 @@ export type SplitPanesProps = {
    * container, which is measured.
    */
   maxWidth?: number;
-  /** The start separator's accessible name ("Resize the list"). */
-  startSeparatorLabel: string;
   /** The end separator's accessible name, used when there is an `end`. */
   endSeparatorLabel: string;
+  /** The end pane at this width, in px, with no separator (a rail); its own width comes back once unset. */
+  endFixedWidth?: number;
   /** Remember the widths in `localStorage` under this key. */
   storageKey?: string;
   /** The root; `-start`, `-middle`, `-end` (the panes), `-start-separator`, `-end-separator`. */
@@ -74,12 +76,16 @@ function SplitPanes({
   maxWidth,
   startSeparatorLabel,
   endSeparatorLabel,
+  endFixedWidth,
   storageKey,
   testId,
 }: SplitPanesProps) {
   const theme = useTheme();
   const rtl = theme.direction === "rtl";
+  const hasStart = start !== undefined;
   const hasEnd = end !== undefined;
+  const endFixed = hasEnd && endFixedWidth !== undefined;
+  const endResizable = hasEnd && !endFixed;
   const rootRef = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
   const [widths, setWidths] = useState<Widths>(() => {
@@ -109,14 +115,14 @@ function SplitPanes({
   }, [storageKey, widths]);
 
   // What the side panes may take: the container less the separators and a middle at its minimum.
-  const separators = (hasEnd ? 2 : 1) * SEPARATOR;
-  const free = room > 0 ? room - separators - minWidth : Number.POSITIVE_INFINITY;
+  const separators = ((hasStart ? 1 : 0) + (endResizable ? 1 : 0)) * SEPARATOR;
+  const free = room > 0 ? room - separators - minWidth - (endFixed ? endFixedWidth : 0) : Number.POSITIVE_INFINITY;
   const cap = (value: number) => Math.min(value, maxWidth ?? Number.POSITIVE_INFINITY);
   // The start pane is served first; the end pane takes what is left of the room.
-  const shownStart = Math.max(minWidth, Math.min(cap(widths.start), free - (hasEnd ? minWidth : 0)));
+  const shownStart = hasStart ? Math.max(minWidth, Math.min(cap(widths.start), free - (endResizable ? minWidth : 0))) : 0;
   const shownEnd = Math.max(minWidth, Math.min(cap(widths.end), free - shownStart));
   const shown: Widths = { start: shownStart, end: shownEnd };
-  const maxOf = (side: Side) => Math.max(minWidth, cap(side === "start" ? free - (hasEnd ? shownEnd : 0) : free - shownStart));
+  const maxOf = (side: Side) => Math.max(minWidth, cap(side === "start" ? free - (endResizable ? shownEnd : 0) : free - shownStart));
 
   const set = (side: Side, value: number) => {
     const next = Math.round(Math.min(maxOf(side), Math.max(minWidth, value)));
@@ -188,17 +194,24 @@ function SplitPanes({
 
   return (
     <Box ref={rootRef} data-testid={testId} sx={{ display: "flex", width: "100%", height: "100%", minHeight: 0, overflow: "hidden" }}>
-      <Box data-testid={`${testId}-start`} sx={{ width: shown.start, flex: "none", minWidth, overflow: "auto" }}>
-        {start}
-      </Box>
-      {separator("start", startSeparatorLabel)}
+      {hasStart && (
+        <>
+          <Box data-testid={`${testId}-start`} sx={{ width: shown.start, flex: "none", minWidth, overflow: "auto" }}>
+            {start}
+          </Box>
+          {separator("start", startSeparatorLabel ?? "")}
+        </>
+      )}
       <Box data-testid={`${testId}-middle`} sx={{ flex: "1 1 auto", minWidth, overflow: "auto" }}>
         {middle}
       </Box>
       {hasEnd && (
         <>
-          {separator("end", endSeparatorLabel)}
-          <Box data-testid={`${testId}-end`} sx={{ width: shown.end, flex: "none", minWidth, overflow: "auto" }}>
+          {endResizable && separator("end", endSeparatorLabel)}
+          <Box
+            data-testid={`${testId}-end`}
+            sx={{ width: endFixed ? endFixedWidth : shown.end, flex: "none", minWidth: endFixed ? endFixedWidth : minWidth, overflow: "auto" }}
+          >
             {end}
           </Box>
         </>

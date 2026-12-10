@@ -9,8 +9,7 @@
  *
  * 1. writes `src/design-system/themes/<camelId>.ts` (`export <camelId>Theme`):
  *    a copy of the `--from` theme's tokens (default: `default`) under the new
- *    id and name key, its doc comment saying what to change and pointing at
- *    the theme editor;
+ *    id and name key, its doc comment saying what to change;
  * 2. registers it — its import and its entry in `themes/registry.ts`;
  * 3. names it — `settings.appearance.themes.<id>` in `src/locales/en.ts` and
  *    `he.ts` (the English name from `--name`, or made of the id; the Hebrew
@@ -21,8 +20,7 @@
  * nothing: every file is worked out first (`themes/bootstrap.ts`, pure), and
  * written only when all of them are. `--dry-run` prints them instead.
  *
- * The file comes from the **same generator** as the theme editor's download
- * (`themes/codegen.ts`), loaded through Vite's module runner, and it is
+ * The file comes from the theme generator (`themes/codegen.ts`), loaded through Vite's module runner, and it is
  * measured by the contrast test's own module (`themes/contrast.ts`): every
  * check that fails is printed with the token to tune.
  *
@@ -186,8 +184,7 @@ if (summary.fail > 0) {
 
 console.log(`
 Next:
-  1. yarn dev, and open /dev/theme-editor?theme=${theme.id} — tune the tokens against the live preview and contrast report.
-  2. Download ${files[0].path.split("/").at(-1)} from the editor and replace ${files[0].path} with it.
-  3. yarn vitest run src/design-system/themes/contrast.test.ts, then yarn test:run.${
-    args.nameHe === undefined ? `\n  4. Translate the name in ${CATALOG_PATHS.he} (the TODO above settings.appearance.themes.${theme.id}).` : ""
+  1. Tune the tokens in ${files[0].path}; yarn dev, and pick the theme in Settings → Appearance to see it.
+  2. yarn vitest run src/design-system/themes/contrast.test.ts, then yarn test:run.${
+    args.nameHe === undefined ? `\n  3. Translate the name in ${CATALOG_PATHS.he} (the TODO above settings.appearance.themes.${theme.id}).` : ""
   }`);

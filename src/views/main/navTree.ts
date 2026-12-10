@@ -15,12 +15,10 @@ export type NavTreeNode = {
   id: string;
   /** i18n key. */
   labelKey: string;
-  /** A data label (a Blog article's or folder's title) instead of chrome — shown in the reader's language, else English (`navLabelOf`). */
+  /** A data label instead of chrome — shown in the reader's language, else English (`navLabelOf`). */
   label?: LocalizedText;
-  /** A draft (a Blog article listed only in dev) — marked beside its name. */
-  draft?: boolean;
   icon: SvgIconComponent;
-  /** The route: a screen's, or a destination folder's (a page of its own as well as a grouping — the Blog's folders). */
+  /** The route: a screen's, or a destination folder's (a page of its own as well as a grouping). */
   to?: string;
   children?: NavTreeNode[];
   /** Carried from a single-entry folder, for the top-level fold. */
@@ -57,7 +55,7 @@ type FolderLike<Id extends string> = {
   keepFolder?: boolean;
 };
 
-type ScreenLike = { to: string; labelKey: string; label?: LocalizedText; draft?: boolean; icon: SvgIconComponent };
+type ScreenLike = { to: string; labelKey: string; label?: LocalizedText; icon: SvgIconComponent };
 
 /**
  * Pure builder — folders in, tree out, with sub-folders ordered before the
@@ -84,7 +82,6 @@ export const buildNavTree = <Id extends string>(
         id: item.to,
         labelKey: item.labelKey,
         ...(item.label !== undefined ? { label: item.label } : {}),
-        ...(item.draft ? { draft: true } : {}),
         icon: item.icon,
         to: item.to,
       })),

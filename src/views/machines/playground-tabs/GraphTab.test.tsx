@@ -4,11 +4,14 @@ import userEvent from "@testing-library/user-event";
 
 import { expectNoAxeViolations } from "../../../test/axe";
 import { renderApp } from "../../../test/renderApp";
+import { STARTER_CODE } from "../playground/examples";
+import { CODE_STORAGE_KEY } from "../runtime-v2/storage";
 
-/** The tabbed Playground on its Graph tab (Linear by default), once the diagram is in. */
+/** Runtime v2 (the home page) on its Graph tab (Linear by default), over the starter machine, once the diagram is in. */
 const openGraph = async (search = "") => {
-  renderApp(`/machines/playground-tabs?tab=graph${search}`);
-  await screen.findByRole("tablist", { name: "Playground views" }, { timeout: 10000 });
+  localStorage.setItem(CODE_STORAGE_KEY, STARTER_CODE);
+  renderApp(`/?tab=graph${search}`);
+  await screen.findByRole("tablist", { name: "Runtime views" }, { timeout: 10000 });
 };
 
 const zoomButtons = () => within(screen.getByRole("group", { name: "Zoom" }));

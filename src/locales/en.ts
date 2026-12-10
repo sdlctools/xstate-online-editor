@@ -6,11 +6,9 @@
  */
 const en = {
   app: {
-    brandText: "My App",
+    brandText: "Settle",
     /** The site's description — every page's `<meta name="description">` with none of its own (`views/main/DocumentHead.tsx`). */
-    description: "A React and MUI app: a shell with a sidebar, light and dark themes, English and Hebrew, and a blog.",
-    /** The words of the site's share image (`src/assets/share/default.png`), for a link preview. */
-    shareImageAlt: "The app's mark: a blue tile with a grid of nine white squares.",
+    description: "Settle's Runtime v2: an XState machine written, drawn and run, seen from any of its actors.",
   },
   nav: {
     ariaLabel: "Main navigation",
@@ -27,35 +25,11 @@ const en = {
       confirm: "Switch",
       cancel: "Stay",
     },
-    /** A folder that is a page of its own (the Blog's): its chevron, beside its name. */
+    /** A folder that is a page of its own: its chevron, beside its name. */
     openFolder: "Open {{name}}",
     closeFolder: "Close {{name}}",
-    folders: {
-      machines: "Machines",
-      examples: "Examples",
-      blog: "Blog",
-      development: "Development",
-      about: "About",
-    },
-    /** A Blog article's row: its own title is shown; this names the kind. */
-    /** A machine's row under Machines: its own title is shown (data); this names the kind. */
-    machine: "Machine",
-    /** The Machines folder's first entry: the playground. */
-    machinesPlayground: "Playground",
-    /** Its second: the same playground in tabs. */
-    machinesPlaygroundTabs: "Playground (tabs)",
-    /** Its third: the agentic runtime's design page. */
-    machinesRuntimeV1: "Runtime v1",
-    /** Its fourth: the same, its draft reworked. */
+    /** The one entry: Runtime v2, the home page. */
     machinesRuntimeV2: "Runtime v2",
-    blogArticle: "Article",
-    items: "Items",
-    newItem: "New item",
-    designSystem: "Design system",
-    themeEditor: "Theme editor",
-    mdxArticles: "Articles (MDX editor)",
-    mdxEditor: "MDX editor",
-    about: "About",
     settingsAppearance: "Appearance",
   },
   shell: {
@@ -72,92 +46,16 @@ const en = {
   },
   /** Every screen's name — its route's `handle.title`: the page title, the `main` landmark's name and its `h1`. */
   pages: {
-    machines: "Machines",
-    machine: "Machine",
-    machinesPlayground: "Playground",
-    machinesPlaygroundTabs: "Playground (tabs)",
-    machinesRuntimeV1: "Runtime v1",
     machinesRuntimeV2: "Runtime v2",
-    home: "Home",
-    items: "Items",
-    item: "Item",
-    newItem: "New item",
-    designSystem: "Design system",
-    themeEditor: "Theme editor",
-    mdxArticles: "Articles (MDX editor)",
-    mdxEditor: "MDX editor",
-    about: "About",
-    blog: "Blog",
     settings: "Settings",
-    privacy: "Privacy Policy",
-    cookies: "Cookies Notice",
     notFound: "Page not found",
-  },
-  home: {
-    intro: "A starting point: the shell, the themes, two languages and the tests are in place. Replace the examples with your own screens.",
-  },
-  placeholder: {
-    notBuilt: "This screen is not built yet.",
   },
   notFound: {
     message: "There is no page at this address.",
     home: "Go to the home page",
   },
-  /** The Machines section (`views/machines/`): Settle's declared machines and the simulator. */
+  /** The machines (`views/machines/`): Runtime v2 and the playground parts it is built from. */
   machines: {
-    intro: "Settle's declared state machines — ordered rules over named facts — run in the browser by the engine's own evaluator.",
-    listLabel: "Machines",
-    none: "No machine data yet: run yarn machines, which reads the repository's machines folder.",
-    counts: "{{states}} states · {{rules}} rules · {{cases}} cases · {{traces}} traces",
-    open: "Open {{title}}",
-    notFound: {
-      title: "Machine not found",
-      message: "No machine is named “{{id}}”.",
-      back: "All machines",
-    },
-    /** The line under a machine's title: its states, its layers' rules, its facts. */
-    summary: "{{states}} states · {{layers}} · {{facts}} facts",
-    layerRules: "{{layer}}: {{count}} rules",
-    cases: {
-      title: "Cases",
-      agreement: "{{agreed}} of {{supported}} agree with jq",
-      filter: "Filter cases",
-      clearFilter: "Clear the filter",
-      listLabel: "Recorded cases",
-      empty: "No case matches the filter.",
-      agrees: "Agrees with jq",
-      differsFromReference: "Agrees with jq; the reference decided another state",
-      unsupported: "Not this machine's",
-      differsOn: "Differs on {{fields}}",
-    },
-    facts: {
-      title: "Facts",
-      hint: "Set a fact; the machine settles at once.",
-      none: "Pick a case or a trace to set its facts.",
-      true: "true",
-      false: "false",
-      unknown: "unknown",
-      stale: "Reasons come with a case's facts (text built from the raw facts in jq), so after a switch they can be stale. The decision itself is recomputed.",
-    },
-    diagram: {
-      title: "Statechart",
-      view: "View",
-      layered: "Layered",
-      ring: "Ring",
-      linear: "Linear",
-      edges: "Edges",
-      edgesHere: "From here: what one fact changes",
-      edgesOneFact: "Every one-fact move, labelled",
-      edgesSeen: "The moves seen in the log",
-      direction: "Direction",
-      right: "Left to right",
-      down: "Top to bottom",
-      layingOut: "Laying out…",
-      layeredLabel: "The statechart, layered: {{count}} states; the machine is in {{state}}",
-      ringLabel: "The statechart as a ring: {{count}} states; the machine is in {{state}}",
-      ringLegend: "{{count}} generated transitions (every state to every other, guarded “T is f(F)”)",
-      parents: "parents: {{parents}}",
-    },
     /** The Linear view (`views/machines/linear/`): the machine along its main path, branches and substates under it. */
     linear: {
       label: "The machine's main path: {{count}} steps",
@@ -216,57 +114,19 @@ const en = {
       links_two: "{{count}} other transitions (dashed)",
       links_other: "{{count}} other transitions (dashed)",
     },
-    decision: {
-      title: "Decision",
-      state: "State",
-      action: "Action",
-      who: "Who",
-      code: "Code",
-      rule: "Rule",
-      reason: "Reason",
-    },
-    player: {
-      title: "Player",
-      trace: "Trace",
-      noTrace: "None (pick one of the shadow driver's traces)",
-      traceOption: "{{id}} ({{count}} snapshots)",
-      first: "First snapshot",
-      back: "Previous snapshot",
-      play: "Play",
-      pause: "Pause",
-      forward: "Next snapshot",
-      position: "Snapshot {{step}} of {{count}}",
-    },
-    log: {
-      title: "Move log",
-      newestFirst: "Newest first.",
-      empty: "No move yet.",
-      stays: "stays in",
-      rule: "rule",
-      action: "action",
-      firstSnapshot: "first snapshot: {{count}} facts set",
-      sourceCase: "case {{n}}",
-      sourceFact: "fact {{fact}} set to {{value}}",
-      sourceTrace: "{{trace}}, snapshot {{snapshot}}",
-    },
     /** The Playground (`views/machines/playground/`): an XState machine written, drawn and run, after Stately's editor. */
     playground: {
-      subtitle: "Write an XState machine — TypeScript as Stately's Code tab exports it, or a JSON config — and run it: the statechart in the middle, the simulation at the side.",
-      splitStart: "Resize the code",
-      splitEnd: "Resize the simulation",
       code: {
         title: "Code",
         label: "The machine's code",
         examples: "Examples",
         exampleStarter: "Starter: states, a guard, a parent",
         exampleOrchestrator: "Orchestrator: invoke, timeout, retries, parallel",
-        exampleSettle: "Settle: {{title}}",
         compiledModule: "TypeScript module: {{count}} states",
         compiledJson: "JSON config: {{count}} states",
         errorTitle: "The code doesn't compile",
         place: "Line {{line}}, column {{column}}",
         placeLine: "Line {{line}}",
-        goTo: "Go to line {{line}}",
         lastGood: "The chart shows the last machine that compiled.",
       },
       errors: {
@@ -281,8 +141,6 @@ const en = {
         layingOut: "Laying out the chart…",
         layoutFailed: "The chart could not be laid out: {{error}}",
         send: "Send {{event}}",
-        showPanel: "Show the simulation",
-        fit: "Fit the chart to the pane",
         view: "Chart view",
         statechart: "Statechart",
         linear: "Linear",
@@ -297,16 +155,7 @@ const en = {
         },
       },
       panel: {
-        label: "Simulation",
-        tabsLabel: "Simulation sections",
-        hide: "Hide the simulation",
-        currentState: "Current state",
         noState: "Not running",
-        tabs: {
-          simulate: "Simulate",
-          context: "Context",
-          snapshot: "Snapshot",
-        },
         status: {
           active: "Active",
           done: "Done",
@@ -342,8 +191,6 @@ const en = {
     },
     /** The tabbed Playground (`views/machines/playground-tabs/`): the same machine, a tab per view, the controls and the examples in a sidebar beside them. */
     playgroundTabs: {
-      subtitle: "The Playground in tabs: the code, the graph, the actor's status, its context and its snapshot, with the controls and the examples always at hand beside them.",
-      tabsLabel: "Playground views",
       tabs: {
         code: "Code",
         graph: "Graph",
@@ -387,7 +234,6 @@ const en = {
     },
     /** Runtime v1 (`views/machines/runtime-v1/`): the tabbed Playground, seen from any actor of the machine. */
     runtimeV1: {
-      subtitle: "The issue flow as a statechart whose states invoke actors: agent sessions, scripts and a permission broker. Pick an actor to see its chart and drive it.",
       tabsLabel: "Runtime views",
       actor: {
         label: "Actor",
@@ -418,104 +264,6 @@ const en = {
         other: "Other events",
       },
     },
-  },
-
-  /** The Examples section (`views/items/`): a list, a record's page and a form, over sample data. */
-  items: {
-    intro: "Sample data, to show a list, a record's own page and a form. Nothing here is saved.",
-    columns: {
-      name: "Name",
-      status: "Status",
-      updated: "Updated",
-    },
-    status: {
-      draft: "Draft",
-      active: "Active",
-      archived: "Archived",
-    },
-    back: "Back to the items",
-    notFound: "There is no item with this id.",
-    details: {
-      description: "Description",
-      status: "Status",
-      updated: "Updated",
-    },
-    form: {
-      intro: "A form that holds unsaved work: leaving the page or switching the language asks first.",
-      name: "Name",
-      description: "Description",
-      save: "Save",
-      reset: "Clear",
-      saved: "“{{name}}” would be saved now — this example keeps nothing.",
-    },
-  },
-  /** The Blog (`views/blog/`): its chrome — the articles' own words are in their files. */
-  blog: {
-    title: "Blog",
-    breadcrumbs: "Where this is in the Blog",
-    folders: "Folders",
-    articlesHeading: "Articles",
-    articles_one: "{{count}} article",
-    /** Hebrew's dual; English never picks it, but the catalogs keep the same keys. */
-    articles_two: "{{count}} articles",
-    articles_other: "{{count}} articles",
-    openFolder: "Open {{name}}",
-    noArticles: "No articles here yet",
-    loading: "Loading the article…",
-    missingTitle: "Not found",
-    missingArticle: "There is no article at this address.",
-    missingFolder: "There is no Blog folder at this address.",
-    draft: "Draft",
-    sections: "Sections",
-    /** The article page's Edit, only under `yarn mdx-editor`. */
-    editInEditor: "Edit in the MDX editor",
-    onThisPage: "On this page",
-    closeSections: "Close sections",
-    expandSection: "Expand {{name}}",
-    collapseSection: "Collapse {{name}}",
-    published: "Published {{date}}",
-    updated: "Updated {{date}}",
-    view: { label: "View", list: "List", cards: "Cards" },
-    lobby: {
-      caption: "Every folder and article",
-      hint: "Sort by a column from its header; open or close a folder with its arrow or its row.",
-      columns: { title: "Title", tags: "Tags", languages: "Languages", date: "Published", updated: "Updated" },
-      search: "Search the articles",
-      clear: "Clear the search",
-      noMatch: "No article matches the search",
-      expandAll: "Expand all",
-      collapseAll: "Collapse all",
-      expand: "Expand {{name}}",
-      collapse: "Collapse {{name}}",
-      rowsPerPage: "Rows per page",
-    },
-    /** The words an article's document is drawn with (`mdxComponents.tsx`). */
-    mdx: {
-      code: "Code",
-      table: "Table",
-      taskDone: "Done:",
-      taskOpen: "To do:",
-      diagram: "Diagram",
-      diagramSource: "Show the diagram's source",
-      diagramError: "This diagram can't be drawn",
-    },
-  },
-  about: {
-    intro: "Built with React, TypeScript, Vite, MUI, react-router and i18next.",
-    features: {
-      title: "What is included",
-      shell: "A header, a sidebar of folders that follows the route, and a drawer on narrow windows",
-      languages: "English and Hebrew, with the language in the address and right-to-left mirroring",
-      themes: "Three themes, each light and dark, checked for WCAG AA contrast",
-      accessibility: "A skip link, page titles and headings, focus on navigation, and axe checks in the tests",
-      tests: "Vitest with Testing Library: unit tests and rendered UI tests",
-    },
-    /** The heading over the legal pages' links — shown only in a build that has them (`views/legal/legalPages.ts`). */
-    legal: "Privacy and cookies",
-  },
-  /** The footer (when `SHELL_OPTIONS.footer` is on): the name of its links' navigation. */
-  footer: {
-    legal: "Legal",
   },
   settings: {
     appearance: {

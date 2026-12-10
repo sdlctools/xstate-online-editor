@@ -108,28 +108,28 @@ describe("folderContents and allFolderIds", () => {
   });
 });
 
-describe("data labels, drafts and destination folders", () => {
+describe("data labels and destination folders", () => {
   /* A Blog-like tree: a folder that is a page of its own, holding a sub-folder (a page too) with one article. */
   const blogFolders = [
     {
       id: "blog",
-      labelKey: "nav.folders.blog",
+      labelKey: "docs",
       icon,
       to: "/blog",
-      children: [{ id: "blog/guides", labelKey: "nav.folders.blog", label: { en: "Guides", he: "מדריכים" }, icon, to: "/blog/guides" }],
+      children: [{ id: "blog/guides", labelKey: "docs", label: { en: "Guides", he: "מדריכים" }, icon, to: "/blog/guides" }],
     },
   ];
-  const blogScreens: Record<string, { to: string; labelKey: string; label?: { en: string; he?: string }; draft?: boolean; icon: typeof icon }[]> = {
-    "blog/guides": [{ to: "/blog/guides/one", labelKey: "nav.blogArticle", label: { en: "One" }, draft: true, icon }],
+  const blogScreens: Record<string, { to: string; labelKey: string; label?: { en: string; he?: string }; icon: typeof icon }[]> = {
+    "blog/guides": [{ to: "/blog/guides/one", labelKey: "article", label: { en: "One" }, icon }],
   };
   const blogTree = () => collapseLeafCategories(foldSingleEntryFolders(buildNavTree(blogFolders, (id) => blogScreens[id] ?? [])));
 
-  it("carries a node's data label, its draft flag and a folder's own route", () => {
+  it("carries a node's data label and a folder's own route", () => {
     const [blog] = blogTree();
     expect(blog).toMatchObject({ kind: "folder", id: "blog", to: "/blog" });
     const [guides] = blog.children!;
     expect(guides).toMatchObject({ kind: "folder", label: { en: "Guides", he: "מדריכים" }, to: "/blog/guides" });
-    expect(guides.children![0]).toMatchObject({ kind: "screen", label: { en: "One" }, draft: true });
+    expect(guides.children![0]).toMatchObject({ kind: "screen", label: { en: "One" } });
   });
 
   it("never folds a destination folder into its one screen", () => {
@@ -167,53 +167,10 @@ describe("the shipped tree", () => {
     expect(new Set(routes).size).toBe(routes.length);
   });
 
-  it("is Machines, Examples, the Blog, About as one row, then Development (dev-only); Settings is not in it", () => {
+  it("is one row, Runtime v2, the home page; Settings is not in it", () => {
     const shipped = navTree();
-    // Vitest runs with `import.meta.env.DEV` on, so the dev-only folder is there.
-    expect(ids(shipped)).toEqual(["folder:machines", "folder:examples", "folder:blog", "screen:/about", "folder:development"]);
-    expect(folderPath("/dev/design")).toEqual(["development"]);
-    expect(folderPath("/dev/theme-editor")).toEqual(["development"]);
-    expect(folderPath("/items/new")).toEqual(["examples"]);
-  });
-
-  it("files the Playground, its tabbed copy, Runtime v1 and v2, then a screen per machine under Machines, itself a page, each named by its title (data)", () => {
-    const machines = navTree().find((node) => node.id === "machines")!;
-    expect(machines).toMatchObject({ kind: "folder", to: "/machines" });
-    expect(ids(machines.children)).toEqual([
-      "screen:/machines/playground",
-      "screen:/machines/playground-tabs",
-      "screen:/machines/runtime-v1",
-      "screen:/machines/runtime-v2",
-      "screen:/machines/issue-layer1",
-    ]);
-    expect(machines.children![0]).toMatchObject({ labelKey: "nav.machinesPlayground" });
-    expect(machines.children![1]).toMatchObject({ labelKey: "nav.machinesPlaygroundTabs" });
-    expect(machines.children![2]).toMatchObject({ labelKey: "nav.machinesRuntimeV1" });
-    expect(machines.children![3]).toMatchObject({ labelKey: "nav.machinesRuntimeV2" });
-    expect(machines.children![4]).toMatchObject({ labelKey: "nav.machine", label: { en: "Issue lifecycle (layer 1: one branch's PR set)" } });
-    expect(folderPath("/machines/playground")).toEqual(["machines"]);
-    expect(folderPath("/machines/playground-tabs")).toEqual(["machines"]);
-    expect(folderPath("/machines/runtime-v1")).toEqual(["machines"]);
-    expect(folderPath("/machines/runtime-v2")).toEqual(["machines"]);
-    expect(folderPath("/machines/issue-layer1")).toEqual(["machines"]);
-    expect(folderPath("/machines")).toEqual(["machines"]);
-  });
-
-  it("files the Blog's articles in its folders, read off the articles: each folder a page, the draft marked", () => {
-    const blog = navTree().find((node) => node.id === "blog")!;
-    expect(blog.to).toBe("/blog");
-    expect(ids(blog.children)).toEqual(["folder:blog/getting-started", "folder:blog/writing-an-article"]);
-    const [gettingStarted, writing] = blog.children!;
-    expect(gettingStarted).toMatchObject({ to: "/blog/getting-started", label: { en: "Getting started", he: "תחילת העבודה" } });
-    expect(ids(gettingStarted.children)).toEqual(["screen:/blog/getting-started/first-steps"]);
-    expect(ids(writing.children)).toEqual([
-      "screen:/blog/writing-an-article/the-blog-and-its-tools",
-      "screen:/blog/writing-an-article/guide",
-      "screen:/blog/writing-an-article/a-draft",
-      "screen:/blog/writing-an-article/agent-guide",
-    ]);
-    expect(writing.children!.filter((node) => node.draft).map((node) => node.id)).toEqual(["/blog/writing-an-article/a-draft"]);
-    expect(folderPath("/blog/writing-an-article/guide")).toEqual(["blog", "blog/writing-an-article"]);
-    expect(folderPath("/blog")).toEqual(["blog"]);
+    expect(ids(shipped)).toEqual(["screen:/"]);
+    expect(shipped[0]).toMatchObject({ labelKey: "nav.machinesRuntimeV2", to: "/" });
+    expect(folderPath("/")).toEqual([]);
   });
 });

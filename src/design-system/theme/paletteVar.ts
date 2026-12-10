@@ -17,7 +17,7 @@ const paletteValue = (theme: Theme, key: string): string | undefined => {
  * cannot reach — an SVG's `style`, a canvas-less chart's stroke. Under the
  * app's CSS-variable theme `theme.palette` always holds the *light* values,
  * so this reads `theme.vars` (`var(--mui-palette-text-secondary)`); under a
- * one-scheme theme (the gallery's preview) it is the colour itself. A `var()`
+ * one-scheme theme (a preview) it is the colour itself. A `var()`
  * resolves in `style`, never in an SVG presentation attribute (`fill="…"`).
  * An unknown path comes back as itself, so a typo shows rather than vanishes.
  */

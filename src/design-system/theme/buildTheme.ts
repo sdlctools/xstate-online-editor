@@ -16,8 +16,8 @@ import { MONOSPACE_FONT_FAMILY } from "./typography";
  *   node — which is what keeps the toggle instant.
  * - **`"light"` / `"dark"`** — one fixed scheme and **no variables**, so every
  *   palette value is a colour: a theme that can sit *inside* the app's
- *   without fighting it over the page's variables (the design gallery's
- *   preview), and what `themes/contrast.ts` measures.
+ *   without fighting it over the page's variables (a preview), and what
+ *   `themes/contrast.ts` measures.
  */
 export type ThemeMode = "both" | "light" | "dark";
 

@@ -41,7 +41,7 @@ export type PanelTabsProps = {
   fullWidth?: boolean;
   /**
    * A strip across the top (the default) or a **sidebar of sections** down
-   * the start edge (the theme editor's): the tabs stacked, their
+   * the start edge: the tabs stacked, their
    * words at the start, the up and down arrows moving between them, the
    * divider along the inline end. Absent, today's strip.
    */

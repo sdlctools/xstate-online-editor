@@ -232,8 +232,8 @@ function TreeRow({ node, depth, ...context }: RowProps) {
  * are told in a required `hint`, read with the tree.
  *
  * Every piece of state is the caller's: which branches are open, which node
- * is on screen. It knows no route and no record — the gallery's menu builds
- * its nodes from the tiers, a folder tree block from a store's folders.
+ * is on screen. It knows no route and no record — Runtime v2's examples
+ * tree builds its nodes from the examples' folders.
  */
 function TreeView({ nodes, ariaLabel, hint, testId, ...rest }: TreeViewProps) {
   const { open, onToggle, activeId } = rest;

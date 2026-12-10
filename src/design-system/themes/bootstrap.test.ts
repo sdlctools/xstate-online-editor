@@ -65,7 +65,7 @@ describe("bootstrapTheme", () => {
     expect(file.created).toBe(true);
     expect(file.content).toContain("export const scaffoldProbeTheme: ThemeDefinition = {");
     expect(file.content).toContain('scaffolded by `yarn theme:bootstrap` as a copy of the "console" theme');
-    expect(file.content).toContain("`/dev/theme-editor?theme=scaffold-probe`");
+    expect(file.content).toContain("pick it in Settings → Appearance");
     const loaded = await loadThemeSource(file.content, "scaffoldProbeTheme");
     expect(loaded).toEqual(theme);
     expect(loaded).toEqual({ ...consoleTheme, id: "scaffold-probe", labelKey: "settings.appearance.themes.scaffold-probe" });

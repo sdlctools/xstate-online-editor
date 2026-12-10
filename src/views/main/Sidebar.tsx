@@ -15,7 +15,6 @@ import { Link as RouterLink, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { NavRail, type NavRailItem } from "../../design-system/components/navigation";
-import { LabelChip } from "../../design-system/components/tables";
 import { IconAction } from "../../design-system/components/toolbars";
 import { asAppLanguage, type AppLanguage } from "../../i18n";
 import { InLanguage } from "../shared/InLanguage";
@@ -38,7 +37,7 @@ function TreeRow({ node, depth, expanded, pathname, onToggle }: RowProps) {
   const { t, i18n } = useTranslation();
   const Icon = node.icon;
   /*
-    Chrome comes out of the catalogs; a node named by data (a Blog article)
+    Chrome comes out of the catalogs; a node named by data
     carries its own `{ en, he }` instead, and is marked as English where it
     falls back to it (`InLanguage`).
   */
@@ -84,7 +83,6 @@ function TreeRow({ node, depth, expanded, pathname, onToggle }: RowProps) {
               },
             }}
           />
-          {node.draft === true && <LabelChip label={t("blog.draft")} tone="warning" testId={`nav-draft-${node.id}`} />}
         </ListItemButton>
       </ListItem>
     );
@@ -120,7 +118,7 @@ function TreeRow({ node, depth, expanded, pathname, onToggle }: RowProps) {
 
   if (node.to !== undefined) {
     /*
-      A destination folder (the Blog's): a page of its own as well as a
+      A destination folder: a page of its own as well as a
       grouping. Its name is a link to that page — being there opens the folder
       — and the chevron beside it is its own toggle, named with the folder.
     */
@@ -200,7 +198,7 @@ const railItemsOf = (nodes: readonly NavTreeNode[], pathname: string, t: TFuncti
       return { ...base, link: { component: RouterLink, to: node.to ?? "" }, current: pathname === node.to };
     }
     const screens = screensUnder(node);
-    // A destination folder (the Blog) is a page of its own: its menu starts with it.
+    // A destination folder is a page of its own: its menu starts with it.
     const own =
       node.to === undefined ? [] : [{ id: `folder:${node.id}`, label: name(node), link: { component: RouterLink, to: node.to }, selected: pathname === node.to }];
     return {

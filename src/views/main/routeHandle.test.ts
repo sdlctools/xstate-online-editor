@@ -1,7 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { UIMatch } from "react-router";
 
-import { asksExpandedSidebar, descriptionKeyOf, pageMetaOf, pageTitleOf, preloadMatches, screenIdOf, sidebarScopeOf, titleKeyOf } from "./routeHandle";
+import { asksExpandedSidebar, descriptionKeyOf, pageTitleOf, screenIdOf, sidebarScopeOf, titleKeyOf } from "./routeHandle";
 
 const match = (pathname: string, handle?: object) => ({ pathname, handle }) as UIMatch;
 
@@ -40,17 +40,6 @@ describe("pageTitleOf", () => {
   });
 });
 
-describe("pageMetaOf", () => {
-  it("is the deepest matched route's meta, for its match and the language", () => {
-    const meta = vi.fn((m: UIMatch, language: string) => ({ title: `${m.pathname} in ${language}` }));
-    expect(pageMetaOf([match("/", { meta: () => ({ title: "root" }) }), match("/blog/x", { meta })], "he")).toEqual({ title: "/blog/x in he" });
-  });
-
-  it("is undefined where no route describes its pages", () => {
-    expect(pageMetaOf([match("/"), match("/about", { title: "pages.about" })], "en")).toBeUndefined();
-  });
-});
-
 describe("descriptionKeyOf", () => {
   it("is the deepest matched route's description key, or undefined", () => {
     expect(descriptionKeyOf([match("/", { description: "a" }), match("/x", { description: "b" })])).toBe("b");
@@ -65,13 +54,5 @@ describe("the sidebar a route asks for", () => {
     expect(asksExpandedSidebar([match("/x", { sidebar: "collapsed" })])).toBe(false);
     expect(sidebarScopeOf([match("/", { sidebarScope: "examples" }), match("/x")])).toBe("examples");
     expect(sidebarScopeOf([match("/")])).toBeUndefined();
-  });
-});
-
-describe("preloadMatches", () => {
-  it("runs every matched route's preload, with its match and the language", async () => {
-    const preload = vi.fn(async () => "loaded");
-    await preloadMatches([match("/"), match("/blog/x", { preload })], "he");
-    expect(preload).toHaveBeenCalledWith(expect.objectContaining({ pathname: "/blog/x" }), "he");
   });
 });

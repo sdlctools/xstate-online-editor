@@ -16,7 +16,7 @@ type InLanguageProps = {
  * voice, and `dir`, so its punctuation stays where it was written inside a
  * mirrored row. The `dir` attribute, not CSS: the RTL stylis plugin would
  * flip a `direction` declaration. In the page's own language it renders the
- * words alone. Ported from the chess app; the sidebar and the Blog use it.
+ * words alone. Ported from the chess app; the sidebar uses it.
  */
 export function InLanguage({ language, children }: InLanguageProps) {
   const { i18n } = useTranslation();

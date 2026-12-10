@@ -1,12 +1,7 @@
 import type { SvgIconComponent } from "@mui/icons-material";
-import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
-import ConstructionRoundedIcon from "@mui/icons-material/ConstructionRounded";
-import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
-import MenuBookRoundedIcon from "@mui/icons-material/MenuBookRounded";
-import WidgetsRoundedIcon from "@mui/icons-material/WidgetsRounded";
+import DeviceHubRoundedIcon from "@mui/icons-material/DeviceHubRounded";
 
 import type { LocalizedText } from "../../lib/localizedText";
-import { BLOG_FOLDERS, blogNavFolderId, blogParentOf } from "../blog/articles";
 
 /**
  * Folders are the groupings in the sidebar. Each screen names exactly one of
@@ -28,12 +23,11 @@ export type NavFolder = {
   id: NavFolderId;
   /** i18n key. */
   labelKey: string;
-  /** A data label (a Blog folder's name) instead of chrome; `labelKey` still names its kind. */
+  /** A data label instead of chrome; `labelKey` still names its kind. */
   label?: LocalizedText;
   icon: SvgIconComponent;
   /**
-   * The folder is a page of its own as well as a grouping (the Blog's
-   * folders, each its index page): its row links there and a chevron beside
+   * The folder is a page of its own as well as a grouping: its row links there and a chevron beside
    * it opens and closes it. Being on that page opens the folder.
    */
   to?: string;
@@ -56,59 +50,18 @@ export type NavFolder = {
   keepFolder?: boolean;
 };
 
-/** The Blog's folders under `parent` (`""` its root), as sidebar folders, nested — each a destination: its index page. */
-const blogNavFolders = (parent: string): NavFolder[] =>
-  BLOG_FOLDERS.filter((folder) => blogParentOf(folder.path) === parent).map((folder) => ({
-    id: blogNavFolderId(folder.path),
-    labelKey: "nav.folders.blog",
-    label: folder.title,
-    icon: MenuBookRoundedIcon,
-    keepFolder: true,
-    to: `/blog/${folder.path}`,
-    children: blogNavFolders(folder.path),
-  }));
-
 /**
  * The folder tree, top to bottom. **A function, not a constant**, so a
  * dev-only folder can be a spread gated on `import.meta.env.DEV`, evaluated
  * when the tree is asked for.
  */
 export const navFolders = (): readonly NavFolder[] => [
-  // Settle's machines (`views/machines/`): a destination of its own (`/machines`, the Machines page), a screen per
-  // machine under it (`navItems`), read off the generated index (`scripts/build-machines.mjs`).
+  // Runtime v2, the home page: a single-entry folder, drawn as one row straight to it.
   {
-    id: "machines",
-    labelKey: "nav.folders.machines",
-    icon: AccountTreeRoundedIcon,
-    keepFolder: true,
-    to: "/machines",
-  },
-  // The example screens (`views/items/`): a folder of two screens.
-  {
-    id: "examples",
-    labelKey: "nav.folders.examples",
-    icon: WidgetsRoundedIcon,
-  },
-  // The Blog (`views/blog/`): a destination of its own (`/blog`), its sub-folders the articles' folders and its
-  // screens the articles (`navItems`), all read off the articles' frontmatter.
-  {
-    id: "blog",
-    labelKey: "nav.folders.blog",
-    icon: MenuBookRoundedIcon,
-    keepFolder: true,
-    to: "/blog",
-    children: blogNavFolders(""),
-  },
-  // A single-entry folder: drawn as one row, straight to its one screen.
-  {
-    id: "about",
-    labelKey: "nav.folders.about",
-    icon: InfoRoundedIcon,
+    id: "runtime",
+    labelKey: "nav.machinesRuntimeV2",
+    icon: DeviceHubRoundedIcon,
     singleEntry: true,
   },
-  // The Development section — dev-only: the design gallery and the theme editor (`routes.tsx`'s `devRoutes`).
-  ...(import.meta.env.DEV
-    ? [{ id: "development", labelKey: "nav.folders.development", icon: ConstructionRoundedIcon }]
-    : []),
   // Settings is not here: it is the app's own chrome, an icon in the header (`Layout.tsx`).
 ];

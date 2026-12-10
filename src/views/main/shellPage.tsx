@@ -3,10 +3,9 @@ import Box from '@mui/material/Box';
 import { useMatches, useNavigationType } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { visuallyHidden } from '../../design-system/components/a11y';
-import { asAppLanguage } from '../../i18n';
 import { DocumentHead } from './DocumentHead';
 import { createPageTitleStore, type PageTitleStore } from './pageTitle';
-import { descriptionKeyOf, pageMetaOf, pageTitleOf, screenIdOf, titleKeyOf } from './routeHandle';
+import { descriptionKeyOf, pageTitleOf, screenIdOf, titleKeyOf } from './routeHandle';
 
 /** The `main` landmark's id — the skip link's target. */
 export const MAIN_ID = 'main-content';
@@ -14,7 +13,7 @@ export const MAIN_ID = 'main-content';
 export type ShellPage = {
     /** For `PageTitleContext.Provider`: what the screen reports (its record's name, its own `h1`). */
     pageStore: PageTitleStore;
-    /** The document's head — `<title>`, description, previews (`DocumentHead.tsx`); render it anywhere. */
+    /** The document's head — `<title>` and description (`DocumentHead.tsx`); render it anywhere. */
     head: ReactNode;
     /** Spread on the `main` landmark: its id, its ref, `tabIndex={-1}` and its name. */
     mainProps: { id: string; ref: RefObject<HTMLElement | null>; tabIndex: -1; 'aria-label': string };
@@ -25,8 +24,7 @@ export type ShellPage = {
 };
 
 /**
- * **The page a layout frames** — what both layouts (`Layout.tsx`, the shell;
- * `FullPageLayout.tsx`, a page with no sidebar) do the same way:
+ * **The page the shell frames** (`Layout.tsx`):
  *
  * - the title from the route's handle and the record a screen reports
  *   (`pageTitle.ts`): the document's `<title>` and head, the `main`
@@ -36,29 +34,20 @@ export type ShellPage = {
  *   new page's heading, which a screen reader then reads. Not on the first
  *   load (the browser announces the page), and not within a screen (its
  *   identity is its route's title key, so a Settings tab leaves it alone). A
- *   layout that mounts *because* of a navigation — from the shell to a full
- *   page and back — counts it as one: the router says it arrived by a link
- *   (`PUSH` / `REPLACE`), not by a load or the history (`POP`).
+ *   layout that mounts *because* of a navigation counts it as one: the router
+ *   says it arrived by a link (`PUSH` / `REPLACE`), not by a load or the
+ *   history (`POP`).
  */
 export const useShellPage = (): ShellPage => {
     const matches = useMatches();
     const navigationType = useNavigationType();
-    const { t, i18n } = useTranslation();
+    const { t } = useTranslation();
     const [pageStore] = useState(createPageTitleStore);
     const detail = useSyncExternalStore(pageStore.subscribe, pageStore.getDetail, pageStore.getDetail);
     const ownHeading = useSyncExternalStore(pageStore.subscribe, pageStore.getOwnHeadings, pageStore.getOwnHeadings) > 0;
     const titleKey = titleKeyOf(matches);
-    /*
-      What the route says of the page at this address (`handle.meta`, the
-      Blog's): its name comes first in the title even before the screen
-      reports it — which it does in an effect, so a page rendered ahead of
-      time (`src/entry-server.tsx`) has it only from here.
-    */
-    const meta = pageMetaOf(matches, asAppLanguage(i18n.language));
     const screenName = titleKey === undefined ? undefined : t(titleKey);
-    const shownDetail = detail ?? meta?.title;
-    const { title, heading } = pageTitleOf(screenName, shownDetail, t('app.brandText'));
-    const atHome = matches[matches.length - 1]?.pathname === '/';
+    const { title, heading } = pageTitleOf(screenName, detail, t('app.brandText'));
 
     const mainRef = useRef<HTMLElement>(null);
     /** The hidden `h1` took the focus, and a screen's own may yet replace it. */
@@ -119,12 +108,7 @@ export const useShellPage = (): ShellPage => {
     return {
         pageStore,
         head: (
-            <DocumentHead
-                title={title}
-                name={atHome ? t('app.brandText') : (shownDetail ?? screenName ?? t('app.brandText'))}
-                meta={meta}
-                descriptionKey={descriptionKeyOf(matches)}
-            />
+            <DocumentHead title={title} descriptionKey={descriptionKeyOf(matches)} />
         ),
         mainProps: { id: MAIN_ID, ref: mainRef, tabIndex: -1, 'aria-label': heading },
         hiddenHeading: ownHeading ? null : (

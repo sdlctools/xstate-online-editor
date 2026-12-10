@@ -2,11 +2,9 @@ import type { ThemeDefinition } from "./types";
 
 /*
   **The theme generator** (ported from chessapp): a theme's data in, the
-  TypeScript source of its file out — the one generator behind both
-  theme-authoring tools, so the file `yarn theme:bootstrap` writes and the
-  file the theme editor (`/dev/theme-editor`, dev-only) downloads have the
-  same shape. Pure: no DOM and no Node API, so the editor runs it in the
-  browser and the script through Vite's module runner.
+  TypeScript source of its file out — what `yarn theme:bootstrap` writes.
+  Pure: no DOM and no Node API, so the script runs it through Vite's module
+  runner.
 
   A theme is data (`types.ts`), so its file is one object literal: every
   token, the eight series colours of each palette as a plain `{ s1 … s8 }`

@@ -1,9 +1,8 @@
-import { createBrowserRouter, type UIMatch } from "react-router";
+import { createBrowserRouter } from "react-router";
 
 import type { AppLanguage } from "./i18n";
 import { routerBasename } from "./lib/languagePath";
 import { appRoutes } from "./routes";
-import { preloadMatches } from "./views/main/routeHandle";
 
 type Router = ReturnType<typeof createBrowserRouter>;
 
@@ -23,29 +22,4 @@ export const routerFor = (language: AppLanguage): Router => {
     current = { language, router: createBrowserRouter(appRoutes, { basename: routerBasename(import.meta.env.BASE_URL, language) }) };
   }
   return current.router;
-};
-
-/**
- * **Ready to replace a page the build rendered ahead of time** (`src/main.tsx`,
- * `.claude/rules/static-pages.md`): the router has loaded the address's lazy
- * route, and what its routes ask to load first (`handle.preload` — the Blog's
- * article body) is in. Then the app's first render draws the page as the
- * static markup had it, with no empty or "Loading…" frame between the two.
- * Never rejects: at worst the app renders as it always does.
- */
-export const readyToReplace = async (language: AppLanguage): Promise<void> => {
-  const router = routerFor(language);
-  if (!router.state.initialized) {
-    await new Promise<void>((resolve) => {
-      const unsubscribe = router.subscribe((state) => {
-        if (!state.initialized) return;
-        unsubscribe();
-        resolve();
-      });
-    });
-  }
-  const matches = router.state.matches.map(
-    (match): UIMatch => ({ id: match.route.id, pathname: match.pathname, params: match.params, loaderData: undefined, handle: match.route.handle }),
-  );
-  await preloadMatches(matches, language).catch(() => undefined);
 };

@@ -37,22 +37,13 @@ Footer                           only when SHELL_OPTIONS.footer (off here): the 
 - The root box is `height: 100vh; overflow: hidden`, and every flex child that must shrink has `minHeight: 0` /
   `minWidth: 0`. Remove one and the row grows past the viewport instead of scrolling inside `<main>`.
 - Under the breakpoint the brand name is `visuallyHidden`, not removed: it stays the home link's accessible name.
-  The brand is `BrandLink.tsx` (the logo icon is there), the skip link `SkipLink.tsx`; both layouts render them.
+  The brand is `BrandLink.tsx` (the logo icon is there), the skip link `SkipLink.tsx`.
 
-### A page with no sidebar — `FullPageLayout.tsx`
-
-The second layout, for pages that stand alone (an app's own sign-in, sign-up, a landing page): a slim `header`
-(the brand, which is the way back home, then the language switch and light/dark; no Settings, no sidebar or drawer)
-and the screen centred in `main`. The **window** scrolls here, not `main`. A route uses it as the children of a
-pathless route beside the shell's in `routes.tsx`; a static path there ranks above the shell's `*`. No shipped
-route uses it today — the templates are in the shell (`appRoutes[1]` is the shell again, for their detail pages,
-its sidebar scoped by the `TemplateFrame` route's handle) — and its test renders it directly.
-
-What both layouts owe a page is one hook, `useShellPage()` (`shellPage.tsx`): the head (`DocumentHead`), the title,
-`main`'s id / ref / name, the hidden `h1` unless the screen renders its own, the skip link's target and the focus on
-a navigation (§2). A layout that **mounts because of a link** — shell → full page and back — counts that as a
+What the shell owes a page is one hook, `useShellPage()` (`shellPage.tsx`): the head (`DocumentHead`: `<title>` and
+the description), the title, `main`'s id / ref / name, the hidden `h1` unless the screen renders its own, the skip
+link's target and the focus on a navigation (§2). A layout that **mounts because of a link** counts that as a
 navigation (the router's `PUSH` / `REPLACE`) and moves the focus; a first load or the history (`POP`) does not. A
-new layout uses the hook too, so none of this is written twice.
+second layout (spike v2 had `FullPageLayout`, for a page with no sidebar) would use the hook too.
 
 ## 2. Routes — `routes.tsx` and `routeHandle.ts`
 
@@ -68,22 +59,17 @@ to the new page's `h1` after a tick (so a screen reader announces it); moving be
 `pageTitle.ts` is a small external store (`useSyncExternalStore`) so a screen can add a record's name
 (`usePageTitle(name)`) without re-rendering the shell. Both hooks are no-ops outside the shell.
 
-A handle may also describe the page for the document's head (`static-pages.md` §1): `description` (a catalog key,
-else `app.description`), `meta: (match, language) => PageMeta` for a route that serves many pages (the Blog's: its
-`title` also leads the page title from the first render), and `preload` (what to load before the app replaces a
-pre-rendered page). The shell renders the head with `<DocumentHead>` (`DocumentHead.tsx`).
+A handle may also give the page's `description` (a catalog key, else `app.description`) for its
+`<meta name="description">`.
 
 A handle may also say `sidebar: "collapsed"`: the screen needs the room, so it opens with the sidebar narrowed
-to its rail (`asksCollapsedSidebar`, §4). Use it for an editor, a canvas, a wide table. On a parent route it
-covers its children. `sidebar: "expanded"` is the opposite (wide whatever the reader's choice, `asksExpandedSidebar`),
-and `sidebarScope: "templates"` fills it with only that folder's contents, every folder open (`folderContents`,
-`Sidebar`'s `expandAll`) — the Templates index and the templates in the shell use both; the stand-alone templates
-keep `FullPageLayout` and their trail.
+to its rail (`asksCollapsedSidebar`, §4) — Runtime v2, the home page, does. On a parent route it covers its children.
+`sidebar: "expanded"` is the opposite (wide whatever the reader's choice, `asksExpandedSidebar`), and
+`sidebarScope: "<folder>"` fills it with only that folder's contents, every folder open (`folderContents`,
+`Sidebar`'s `expandAll`); no shipped route uses either.
 
-The last child is `path: "*"` → `NotFoundMain`, inside the shell so the sidebar is still there. Keep it last.
-A screen on `FullPageLayout` is a child of its route instead (§1), with the same `handle`.
-
-Static segments rank above dynamic ones regardless of order (`/items/new` beats `/items/:itemId`).
+The home page (`index`) is Runtime v2, lazy; its old address, `/machines/runtime-v2`, redirects there with its
+query. The last child is `path: "*"` → `NotFoundMain`, inside the shell so the sidebar is still there. Keep it last.
 
 ## 3. One router per language — `App.tsx`
 
@@ -92,7 +78,7 @@ The language is in the URL (see `theming-and-languages.md`), and a router can't 
 language, so screens **remount** on a language switch. That is why the switch asks first while a screen holds unsaved
 work (`unsavedWork.ts`).
 
-Links inside the app are written without the prefix (`<Link to="/items">`); the basename adds `/he`.
+Links inside the app are written without the prefix (`<Link to="/settings">`); the basename adds `/he`.
 
 ## 4. The sidebar — `navFolders.ts`, `navItems.ts`, `navTree.ts`, `Sidebar.tsx`
 
@@ -101,39 +87,36 @@ A folder tree over the routes. A folder never appears in a URL.
 | Layer | File | Owns |
 | --- | --- | --- |
 | Data | `navFolders()` | Folders: `{ id, labelKey, label?, icon, to?, children?, singleEntry?, pinToBottom?, keepFolder? }` |
-| Data | `navItems()` | Screens: `{ to, labelKey, label?, draft?, icon, folder }`, in display order |
+| Data | `navItems()` | Screens: `{ to, labelKey, icon, folder }`, in display order |
 | Builder | `navTree.ts` | `buildNavTree`, the two folds, `folderPath`, `folderChain`, `navLabelOf` |
 | Renderer | `Sidebar.tsx` | Recursive `TreeRow`: folders are `aria-expanded` toggles, screens are links |
 
-Both registries are **functions**, so a dev-only entry can be a spread gated on `import.meta.env.DEV` (the
-*Development* folder: the design gallery and the theme editor, each a lazy route in `routes.tsx`'s `devRoutes`; the
-MDX editor's two entries are a further spread inside it, gated on `MDX_EDITOR_ENABLED` — `mdx-editor.md`).
+Both registries are **functions**, so a dev-only entry can be a spread gated on `import.meta.env.DEV`. The shipped
+tree is one row: the `runtime` folder, `singleEntry`, holding Runtime v2 (`/`). The rest of the machinery (folders,
+destination folders, data labels, the rail's menus) is kept and tested over fixture trees (`Sidebar.test.tsx`,
+`sidebarCollapse.test.tsx`, `navTree.test.ts`).
 
-- **`singleEntry`** (About): a top-level folder with exactly one screen renders as one row under the *folder's*
+- **`singleEntry`** (Runtime v2's folder): a top-level folder with exactly one screen renders as one row under the *folder's*
   name and icon, straight to the screen. Any other shape and the flag is ignored.
 - **A sub-folder with one screen** is drawn as that screen (`collapseLeafCategory`) unless `keepFolder`. Applied below
   the top level only; the top level is folded only by `singleEntry`.
-- **Data labels** (`label: { en, he? }`, `lib/localizedText.ts`): a node named by data rather than the catalog (a
-  Blog article's or folder's title). `navLabelOf` picks the reader's language, else English, and the row marks an
-  English fallback with `InLanguage` (`lang` + `dir`). `labelKey` stays (it names the kind; `locales.test.ts` checks
-  it). **`draft`** puts a *Draft* chip beside a screen's name.
-- **A destination folder** (`to`, the Blog's folders; *Templates* and its sub-folders with a lobby — Product pages,
-  Libraries, Startups): a page of its own as well as a grouping. Its name is a link to
-  `to` (`aria-current` there), a chevron `IconAction` beside it ("Open/Close <name>", `aria-expanded`) toggles it;
-  being on its page opens it (`folderPath` matches a folder's `to`, the folder included). It is never folded into a
-  single screen, and on the rail its menu starts with its own page. The Blog's are generated from its articles
-  (`blogNavFolders`, `blog.md` §3).
+- **Data labels** (`label: { en, he? }`, `lib/localizedText.ts`): a node named by data rather than the catalog.
+  `navLabelOf` picks the reader's language, else English, and the row marks an English fallback with `InLanguage`
+  (`lang` + `dir`). `labelKey` stays (it names the kind; `locales.test.ts` checks it).
+- **A destination folder** (`to`): a page of its own as well as a grouping. Its name is a link to `to`
+  (`aria-current` there), a chevron `IconAction` beside it ("Open/Close <name>", `aria-expanded`) toggles it; being
+  on its page opens it (`folderPath` matches a folder's `to`, the folder included). It is never folded into a single
+  screen, and on the rail its menu starts with its own page.
 - **`pinToBottom`**: a folder rendered at the sidebar's foot under a divider; the rows above scroll, the foot doesn't.
   No shipped folder uses it now.
 - **Settings is not in the sidebar**: it is the app's own chrome, a gear icon at the header's end
   (`layout-settings-link`, to `/settings`). The header's start is the brand's alone (plus, under the breakpoint, the
   button that opens the drawer).
 - **One chain of folders is open at a time, and the route decides which.** It is re-derived from the pathname during
-  render (not in an effect); a path that is no screen in the tree (`/`, an item's own page) leaves it alone.
+  render (not in an effect); a path that is no screen in the tree (`/settings`) leaves it alone.
   Clicking a folder opens the chain down to it; clicking the open one closes it and everything below. The one
-  exception is a scoped sidebar (`expandAll`, the Templates pages): every folder starts open and each toggles alone.
-- **The active row is an exact pathname match** (`"/"` would prefix everything). A detail page like
-  `/items/:itemId` highlights nothing unless you add that rule deliberately.
+  exception is a scoped sidebar (`expandAll`): every folder starts open and each toggles alone.
+- **The active row is an exact pathname match** (`"/"` would prefix everything).
 - **Depth is `paddingInlineStart`**, so the tree indents correctly in RTL.
 - **Wide or collapsed** (above the breakpoint; under it the sidebar is a drawer, always whole). The sidebar's last row
   (`CollapseToggle`, `layout-nav-toggle`: `«` alone, at the row's end in line with the folders' arrows, mirrored on
@@ -143,17 +126,14 @@ MDX editor's two entries are a further spread inside it, gated on `MDX_EDITOR_EN
   for `sidebar: "collapsed"`. There the reader can still widen it, for that stay only: a screen's request never
   rewrites their choice, and leaving the screen restores it. A new top-level entry needs a distinct icon, since on the
   rail the icon is all there is.
-- The home page builds its cards from `navTree()` too (`views/home/HomeMain.tsx`), so a new top-level section appears
-  there with no edit.
 
 ## 5. Adding a screen
 
 1. The screen component in `src/views/<module>/<Name>Main.tsx` (see `screens.md`).
 2. Its route in `routes.tsx` with `handle: { title: "pages.<name>" }`, before the `*` route; plus
-   `sidebar: "collapsed"` if it needs the width. A page with no sidebar goes on a `FullPageLayout` route instead
-   (§1 — add one beside the shell), and renders its own `h1` (`useOwnPageHeading()`) since it has no `ScreenHeader`.
+   `sidebar: "collapsed"` if it needs the width.
 3. `pages.<name>` in **both** `src/locales/en.ts` and `he.ts`.
 4. If it belongs in the sidebar: an entry in `navItems()` with a `nav.<name>` key (both catalogs), filed under an
-   existing folder or a new one in `navFolders()` (`nav.folders.<id>`, both catalogs).
-   A record's own page (`/items/:itemId`) is a route only, reached from its list screen.
+   existing folder or a new one in `navFolders()` (`nav.folders.<id>`, both catalogs). A second screen beside
+   Runtime v2 makes its folder a group of two rows, or gets a folder of its own; update the shipped-tree tests.
 5. `yarn build && yarn lint`, then check it in a browser in English and Hebrew.

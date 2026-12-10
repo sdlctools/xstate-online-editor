@@ -6,8 +6,7 @@ import type { ThemeDefinition } from "./types";
 
 /*
   The accessibility baseline's contrast, as a pure module (ported from
-  chessapp) that `contrast.test.ts`, the theme editor (`/dev/theme-editor`)
-  and `yarn theme:bootstrap` all measure with: every token a theme's text or
+  chessapp) that `contrast.test.ts` and `yarn theme:bootstrap` both measure with: every token a theme's text or
   controls are drawn in, against what it sits on. jsdom paints nothing, so axe cannot measure a colour in the tests, and
   this does instead.
 

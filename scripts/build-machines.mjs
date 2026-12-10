@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * **The machines' data, at build time** — `yarn machines`, run first by `dev`, `mdx-editor`, `build` and every
+ * **The machines' data, at build time** — `yarn machines`, run first by `dev`, `build` and every
  * `test*` script. Ported from `sim/scripts/build-registry.mjs`, but it needs no registry: every
  * `../machines/<id>/machine.json` in the repo is a machine.
  *
  * It writes, into `src/views/machines/generated/` (git-ignored):
- * - `index.json` — `{ machines: [{ id, title, states, rules, cases, traces }] }`, the counts the sidebar and the
- *   Machines page show (eager: small);
+ * - `index.json` — `{ machines: [{ id, title, states, rules, cases, traces }] }`, what Runtime v2's examples tree
+ *   lists (eager: small);
  * - `<id>.json` — `{ id, title, rules, facts, config, cases, traces }`: the rules, their fact names (read from the
  *   rules' conditions), the generated XState config (`engine/gen-xstate.mjs`, the generator the agreement test uses —
  *   it imports `node:fs`, so it runs here and never in the browser), the recorded cases (named facts, jq's answer and

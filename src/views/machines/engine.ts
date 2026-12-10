@@ -46,7 +46,7 @@ export type MachineDef = {
   traces: MachineTrace[];
 };
 
-/** `generated/index.json`'s entries: what the sidebar and the Machines page show. */
+/** `generated/index.json`'s entries: what Runtime v2's examples tree lists. */
 export type MachineSummary = { id: string; title: string; states: number; rules: number; cases: number; traces: number };
 
 /** Every entry and exit action, as it fires: `hooks.onEntry(state, decision, action)`. */

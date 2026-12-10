@@ -2,7 +2,7 @@
  * **The machines, as the build generated them** (`scripts/build-machines.mjs` → `generated/`, git-ignored; every
  * script that needs it runs `yarn machines` first). Read through `import.meta.glob`, so the type-check never depends
  * on the generated files:
- * - the index is eager (a few counts per machine: the sidebar and the Machines page read it);
+ * - the index is eager (a few counts per machine: Runtime v2's examples tree reads it);
  * - each machine's own file (its rules, config, cases and traces) is a chunk of its own, loaded with its page.
  */
 import type { MachineDef, MachineSummary } from "./engine";

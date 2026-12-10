@@ -6,40 +6,32 @@ import { describe, expect, it } from "vitest";
   tier's `conventions.test.ts` globs its own files as text and calls this:
 
     - every component is a folder of its files — the component, its test, its
-      gallery, its index (and a block's fixtures) — re-exported from its
-      section's (a family's) `index.ts`;
-    - every section registered is filled, and the tier has components (a
-      family may wait for its first block, and the Blocks tier for its first
-      family's — an empty tier still runs its registry check);
+      index — re-exported from its section's `index.ts`;
+    - every section registered is filled, and the tier has components;
     - it takes a `testId`;
     - it draws no colour literal and uses no physical side, no literal
       `transition`, and a `:focus-visible` it writes spreads the theme's ring;
-    - its gallery shows at least one demo;
-    - it has its entry in the docs — a heading in its section's doc (base,
-      patterns), a row of the Blocks table (blocks);
-    - a block's fixtures are imported by its gallery and its test only.
+    - it has its entry in the docs — a heading in its section's doc.
 
   What nothing here checks is docs/design/adding-a-component.md's "by review".
 */
 
 type TierRules = {
-  /** "base", "patterns", "blocks" — the describe's name. */
+  /** "base", "patterns" — the describe's name. */
   tier: string;
   /** Every source file of the tier, by path relative to the tier's folder (`./tables/DataTable/DataTable.tsx`), as text. */
   sources: Record<string, string>;
   /** The tier's registry. */
   sections: readonly { id: string }[];
-  /** Every registered section must hold a component (the base and patterns tiers; not the families). */
+  /** Every registered section must hold a component. */
   everySectionFilled: boolean;
-  /** The component folder holds a `fixtures.ts`, imported only by its gallery and its test (the blocks). */
-  fixtures: boolean;
   /** Where the tier documents its components (`docs/design/`), as text. */
   docs: {
     /** The doc files by glob path (`../../../docs/design/sections/tabs.md`). */
     sources: Record<string, string>;
     /** The path, from `docs/design/`, of the file a section's components are documented in. */
     file: (section: string) => string;
-    /** A heading per component (`## PanelTabs`), or a row of a table (`| \`FolderTree\` | trees | … |`). */
+    /** A heading per component (`## PanelTabs`), or a row of a table (`| \`TreeView\` | trees | … |`). */
     form: DocEntryForm;
   };
 };
@@ -72,7 +64,7 @@ export const hasOwnFocusStyle = (code: string): boolean => {
   return /focus-visible/.test(text) && !/focusRing/.test(text);
 };
 
-export const describeTierConventions = ({ tier, sources, sections, everySectionFilled, fixtures, docs }: TierRules) => {
+export const describeTierConventions = ({ tier, sources, sections, everySectionFilled, docs }: TierRules) => {
   const files = Object.keys(sources);
   /** `./<section>/<Name>/…` → the component folders. */
   const folders = [
@@ -81,7 +73,6 @@ export const describeTierConventions = ({ tier, sources, sections, everySectionF
   const code = files.filter((path) => !isTest(path) && !path.endsWith("conventions.ts"));
 
   describe(`the ${tier} tier's components`, () => {
-    // Always run, so a tier with nothing in it yet (a new app's blocks) is a suite with a test, not an empty file.
     it("sit in a registry of sections, each registered once", () => {
       const ids = sections.map((section) => section.id);
       expect(ids.length).toBeGreaterThan(0);
@@ -103,14 +94,12 @@ export const describeTierConventions = ({ tier, sources, sections, everySectionF
       expect(sections.map((section) => section.id)).toContain(folder.split("/")[0]);
     });
 
-    it.each(folders)("%s is a folder of its files — the component, its test, its gallery, its index", (folder) => {
+    it.each(folders)("%s is a folder of its files — the component, its test, its index", (folder) => {
       const name = folder.split("/")[1];
       const has = (file: string) => files.includes(`./${folder}/${file}`);
       expect(has(`${name}.tsx`) || has(`${name}.ts`), `${name}.tsx`).toBe(true);
       expect(has(`${name}.test.tsx`) || has(`${name}.test.ts`), `${name}.test.tsx`).toBe(true);
-      expect(has(`${name}.gallery.tsx`), `${name}.gallery.tsx`).toBe(true);
       expect(has("index.ts"), "index.ts").toBe(true);
-      if (fixtures) expect(has("fixtures.ts"), "fixtures.ts").toBe(true);
     });
 
     it.each(folders)("%s is re-exported from its section's index", (folder) => {
@@ -141,11 +130,6 @@ export const describeTierConventions = ({ tier, sources, sections, everySectionF
       expect(hasOwnFocusStyle(sources[path]), "spread theme.mixins.focusRing under &:focus-visible").toBe(false);
     });
 
-    it.each(folders)("%s has a gallery demo", (folder) => {
-      const name = folder.split("/")[1];
-      expect(sources[`./${folder}/${name}.gallery.tsx`]).toMatch(/\bname:\s*["'`]/);
-    });
-
     it.each(folders)("%s has its entry in the docs", (folder) => {
       const [section, name] = folder.split("/");
       const file = docs.file(section);
@@ -156,14 +140,5 @@ export const describeTierConventions = ({ tier, sources, sections, everySectionF
         docs.form === "heading" ? `docs/design/${file} has a heading naming ${name}` : `docs/design/${file} has a table row naming ${name}`,
       ).toBe(true);
     });
-
-    if (fixtures) {
-      it.each(code.filter((path) => !path.endsWith(".gallery.tsx") && !path.endsWith("/fixtures.ts")))(
-        "%s imports no fixtures — only a gallery and a test do",
-        (path) => {
-          expect(withoutComments(sources[path])).not.toMatch(/from\s+["'][^"']*fixtures["']/);
-        },
-      );
-    }
   });
 };

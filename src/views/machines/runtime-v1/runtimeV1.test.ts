@@ -9,7 +9,6 @@ import { actorAt, actorsOf, chartFor, keyOf, pickActor, ROOT_KEY } from "./actor
 import { RUNTIME_V1_DRAFT } from "./draftMachine";
 import { runtimeExampleEntries } from "./examples";
 import { RuntimeSession } from "./session";
-import { CODE_STORAGE_KEY, SNAPSHOT_STORAGE_KEY } from "./storage";
 
 const compiled = (code: string): Compiled => {
   const result = compileMachine(code);
@@ -299,11 +298,6 @@ describe("Runtime v1's session", () => {
     expect(back.at(["executor"])).toBe(back.at(["executor"]));
     expect(back.at(["executor"]).root()).toBe(back);
     back.stop();
-  });
-
-  it("keeps its own keys, apart from the Playground's", () => {
-    expect(CODE_STORAGE_KEY).toBe("app.machines.runtime-v1.code");
-    expect(SNAPSHOT_STORAGE_KEY).toBe("app.machines.runtime-v1.snapshot");
   });
 
   it("lists the draft first, in its own folder named in both catalogs, then the other examples", () => {

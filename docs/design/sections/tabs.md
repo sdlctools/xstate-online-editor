@@ -2,8 +2,6 @@
 
 Tab strips. Import from `components/tabs`.
 
-Gallery: `/dev/design/tabs`.
-
 ## PanelTabs
 
 - **Purpose** — a panel's strip of tabs: words as written (`textTransform:

@@ -23,7 +23,7 @@ export type FloatingActionProps = {
   link?: LinkTarget;
   /**
    * `window` (the default): fixed near the window's foot, at its inline end,
-   * over the page. `inline`: in its place in the flow (a gallery, a narrow pane).
+   * over the page. `inline`: in its place in the flow (a narrow pane).
    */
   placement?: "window" | "inline";
   /**

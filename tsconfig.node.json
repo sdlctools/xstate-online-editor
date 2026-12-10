@@ -19,7 +19,6 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  // The build's own code, and what of `src/` it runs in Node (the Blog's plugin and dist check read the articles'
-  // frontmatter through these): each imports its neighbours with their `.ts` extension, as Node needs.
-  "include": ["vite.config.ts", "plugins/**/*.ts", "src/lib/articleFrontmatter.ts", "src/lib/localizedText.ts", "src/lib/siteOperator.ts", "src/test/siteOperator.ts", "src/languages.ts"]
+  // The build's own code, run in Node.
+  "include": ["vite.config.ts"]
 }

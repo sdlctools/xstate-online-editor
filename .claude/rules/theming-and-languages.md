@@ -10,7 +10,6 @@ paths:
   - "src/main.tsx"
   - "index.html"
   - "scripts/theme-bootstrap.js"
-  - "src/views/dev/themeEditor/**"
 ---
 
 # Theming, light/dark, direction and languages
@@ -74,7 +73,7 @@ enableColorScheme` sits inside the provider so scrollbars and form controls foll
   **3:1 against `background.default`, `paper` and `sunken`** (a graphic, WCAG 1.4.11); high contrast has its own
   deeper/brighter set at 4.5:1, console uses the Tango ANSI colours. Slots repeat past eight — never invent a ninth
   hue at runtime. Draw with `seriesColor(theme, slot)` (`design-system/theme`; slot from 0, wraps), which is the
-  slot's CSS variable under the app's theme (it follows light/dark) and the colour itself in the gallery's preview.
+  slot's CSS variable under the app's theme (it follows light/dark) and the colour itself under a one-scheme theme.
   Pass the same slot for the same thing in every chart, so it keeps its colour.
 - **`paletteVar(theme, "text.secondary")`** (`design-system/theme`): any palette colour as the scheme in use has it,
   for what `sx` cannot reach — an SVG's `style`, a computed gradient. Use it instead of `theme.palette.x` (always
@@ -100,7 +99,7 @@ both.
 
 **Adding a theme** is three edits: a file beside `default.ts` (both palettes in full, including `focusRing`,
 `controlBorder` and `series`), an entry in `registry.ts`, and `settings.appearance.themes.<id>` in both catalogs. No
-component changes. Two tools do them, sharing one generator (`themes/codegen.ts`: a theme's data → its file, one object
+component changes. One tool does them, over the generator `themes/codegen.ts` (a theme's data → its file, one object
 literal, the house order at the top level):
 - **`yarn theme:bootstrap <id>`** (`scripts/theme-bootstrap.js` over the pure `themes/bootstrap.ts`, loaded through
   Vite's module runner): copies a registered theme (`--from`, default `default`) under the new id, registers it and
@@ -108,14 +107,10 @@ literal, the house order at the top level):
   `locales.test.ts` fails until it is translated). It refuses a bad or taken id, an unknown `--from` or a file shape it
   does not recognise, listing every problem and writing nothing; `--dry-run` prints the files. It then measures the
   copy with `contrast.ts` and names every failing token to tune.
-- **The theme editor** (`/dev/theme-editor`, `views/dev/themeEditor/`, dev-only like the gallery): opens a registered
-  theme (`?theme=<id>`, else the reader's own), edits every token by section (each palette, each scheme's eight
-  series colours, typography, shape and knobs, the focus ring) against a live preview (one scheme, its own cache and
-  `dir`; the UI sample, or charts for the series), with the contrast report always in view (a badge per section, a
-  caption per field, "Go to a failure"). Undo, reset, a draft file (JSON) to carry work over. **Save** downloads the
-  theme's file (the same `themeSource`) — replace the theme's file with it; a new id shows the bootstrap command to
-  run first. It writes nothing itself and guards unsaved work. Its words are English and not in the catalogs (only
-  `pages.themeEditor` / `nav.themeEditor` are), like the gallery's.
+- Then tune the tokens in the new file by hand and look at them in Settings → Appearance (`yarn dev`). Spike v2's
+  theme editor (`/dev/theme-editor`, on `spike/settle-app`) was dropped in v3; so was the TypeScript 6 compiler API it
+  and the generator's tests used: `src/test/themeSource.ts` now loads a generated file through Vitest's own transform
+  and type-checks it with the project's `tsc` (TypeScript 7) on a scratch project.
 
 `themes/contrast.test.ts` then measures it in both schemes (`contrast.ts`, `contrastReport` / `contrastSummary`):
 text at 4.5:1, the focus ring, control borders and every series colour at 3:1, on `background.default`, `paper` and
@@ -141,7 +136,7 @@ for another hue. Never rename a theme's `id`: it is the stored choice.
 - `en.ts` is the source; `he.ts` is typed `const he: typeof en`, so a key missing from Hebrew fails `yarn build`.
   (The reverse — a stale key only in Hebrew — is also a type error.)
 - Group by area: `app`, `nav` (+ `nav.folders`), `shell`, `language` (each language's name *in the catalog's
-  language*), `pages` (route titles), then one group per screen (`home`, `settings.appearance`, ...).
+  language*), `pages` (route titles), then one group per screen (`machines`, `settings.appearance`, ...).
 - `t()` is not typed against the catalog: a wrong key renders the key itself. Check new keys in the browser in both
   languages.
 - Hebrew text should be natural Hebrew, not a word-for-word translation; keep product and library names in Latin script.

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
 import { MemoryRouter } from "react-router";
 
 import AppThemeWithLang from "../../theme/AppThemeWithLang";
@@ -8,26 +9,44 @@ import { expectNoAxeViolations } from "../../test/axe";
 import { renderApp } from "../../test/renderApp";
 import { stubNarrowViewport } from "../../test/viewport";
 import SideBar from "./Sidebar";
+import type { NavTreeNode } from "./navTree";
 import { SIDEBAR_STORAGE_KEY } from "./sidebarState";
 
 const container = () => screen.getByTestId("layout-sidebar-container");
 const isCollapsed = () => container().hasAttribute("data-collapsed");
 const nav = () => screen.getByRole("navigation", { name: "Main navigation" });
 
+/* A tree of its own for the rail (`tree` is injectable): a folder, a destination folder and a screen. */
+const icon = FolderRoundedIcon;
+const screenNode = (to: string, labelKey: string): NavTreeNode => ({ kind: "screen", id: to, labelKey, icon, to });
+const fixture: NavTreeNode[] = [
+  { kind: "folder", id: "examples", labelKey: "Examples", icon, children: [screenNode("/items", "Items"), screenNode("/items/new", "New item")] },
+  {
+    kind: "folder",
+    id: "docs",
+    labelKey: "Docs",
+    icon,
+    keepFolder: true,
+    to: "/docs",
+    children: [{ kind: "folder", id: "docs/guides", labelKey: "Guides", icon, keepFolder: true, to: "/docs/guides", children: [screenNode("/docs/guides/one", "First steps")] }],
+  },
+  screenNode("/about", "About"),
+];
+
 describe("the collapsed sidebar", () => {
-  const renderRail = (path: string) =>
+  const renderRail = (path: string, tree?: NavTreeNode[]) =>
     render(
       <AppThemeWithLang>
         <MemoryRouter initialEntries={[path]}>
-          <SideBar collapsed />
+          <SideBar collapsed tree={tree} />
         </MemoryRouter>
       </AppThemeWithLang>,
     );
 
-  it("is a rail of the top level's icons, each named", async () => {
+  it("is a rail of the top level's icons, each named: the shipped one, Runtime v2", async () => {
     renderRail("/");
-    expect(within(nav()).getByRole("link", { name: "About" })).toHaveAttribute("href", "/about");
-    expect(within(nav()).getByRole("button", { name: "Examples" })).toHaveAttribute("aria-haspopup", "menu");
+    expect(within(nav()).getByRole("link", { name: "Runtime v2" })).toHaveAttribute("href", "/");
+    expect(within(nav()).getByRole("link", { name: "Runtime v2" })).toHaveAttribute("aria-current", "page");
     // No words on the rail: the names are the controls' accessible names.
     expect(nav()).toHaveTextContent("");
     // Rendered on its own (the drawer's way), the sidebar has no collapse control.
@@ -35,26 +54,26 @@ describe("the collapsed sidebar", () => {
     await expectNoAxeViolations(nav());
   });
 
-  it("opens the Blog as a menu that starts with its own page, then every article by its folders", async () => {
-    renderRail("/blog/getting-started");
-    const blog = within(nav()).getByRole("button", { name: "Blog" });
-    expect(blog).toHaveClass("Mui-selected");
-    await userEvent.click(blog);
-    const menu = screen.getByTestId("layout-sidebar-rail-menu-blog");
+  it("opens a destination folder as a menu that starts with its own page, then every screen by its folders", async () => {
+    renderRail("/docs/guides", fixture);
+    const docs = within(nav()).getByRole("button", { name: "Docs" });
+    expect(docs).toHaveClass("Mui-selected");
+    await userEvent.click(docs);
+    const menu = screen.getByTestId("layout-sidebar-rail-menu-docs");
     const items = within(menu).getAllByRole("menuitem");
-    expect(items[0]).toHaveAccessibleName("Blog");
-    expect(items[0]).toHaveAttribute("href", "/blog");
-    expect(within(menu).getByRole("menuitem", { name: "Getting started / First steps" })).toHaveAttribute("href", "/blog/getting-started/first-steps");
+    expect(items[0]).toHaveAccessibleName("Docs");
+    expect(items[0]).toHaveAttribute("href", "/docs");
+    expect(within(menu).getByRole("menuitem", { name: "Guides / First steps" })).toHaveAttribute("href", "/docs/guides/one");
   });
 
   it("marks the current screen, and the folder holding it", () => {
-    renderRail("/about");
+    renderRail("/about", fixture);
     expect(within(nav()).getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page");
     expect(within(nav()).getByRole("button", { name: "Examples" })).not.toHaveClass("Mui-selected");
   });
 
   it("opens a folder as a menu of its screens", async () => {
-    renderRail("/items/new");
+    renderRail("/items/new", fixture);
     const folder = within(nav()).getByRole("button", { name: "Examples" });
     expect(folder).toHaveClass("Mui-selected");
     await userEvent.click(folder);
@@ -66,43 +85,43 @@ describe("the collapsed sidebar", () => {
 
 describe("collapsing the sidebar", () => {
   it("is the sidebar's last row: a rail, and back", async () => {
-    renderApp("/items");
+    renderApp("/settings/appearance");
     expect(isCollapsed()).toBe(false);
     const toggle = screen.getByRole("button", { name: "Collapse navigation" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(toggle);
     expect(isCollapsed()).toBe(true);
-    expect(within(nav()).queryByRole("link", { name: "Items" })).toBeNull();
+    expect(nav()).toHaveTextContent("");
     await userEvent.click(screen.getByRole("button", { name: "Expand navigation" }));
     expect(isCollapsed()).toBe(false);
-    expect(within(nav()).getByRole("link", { name: "Items" })).toBeInTheDocument();
+    expect(within(nav()).getByRole("link", { name: "Runtime v2" })).toHaveTextContent("Runtime v2");
   });
 
   it("is remembered for the next visit", async () => {
-    const first = renderApp("/items");
+    const first = renderApp("/settings/appearance");
     await userEvent.click(screen.getByRole("button", { name: "Collapse navigation" }));
     expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("collapsed");
     first.unmount();
-    renderApp("/about");
+    renderApp("/no/such/page");
     expect(isCollapsed()).toBe(true);
   });
 
-  it("navigates from the rail's folder menu and stays collapsed", async () => {
+  it("navigates from the rail and stays collapsed", async () => {
     localStorage.setItem(SIDEBAR_STORAGE_KEY, "collapsed");
-    const { router } = renderApp("/about");
-    await userEvent.click(within(nav()).getByRole("button", { name: "Examples" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Items" }));
-    expect(router.state.location.pathname).toBe("/items");
+    const { router } = renderApp("/settings/appearance");
+    await userEvent.click(within(nav()).getByRole("link", { name: "Runtime v2" }));
+    // Runtime v2 is a lazy route: the router moves once its screen is in.
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"), { timeout: 10000 });
     expect(isCollapsed()).toBe(true);
   });
 
   it("has no toggle under the breakpoint, where the sidebar is a drawer, whole", async () => {
     localStorage.setItem(SIDEBAR_STORAGE_KEY, "collapsed");
     stubNarrowViewport();
-    renderApp("/items");
+    renderApp("/settings/appearance");
     expect(screen.queryByTestId("layout-nav-toggle")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    expect(within(screen.getByTestId("layout-nav-drawer")).getByRole("link", { name: "Items" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("layout-nav-drawer")).getByRole("link", { name: "Runtime v2" })).toHaveTextContent("Runtime v2");
   });
 });
 
@@ -110,7 +129,7 @@ const findExpand = () => screen.findByRole("button", { name: "Expand navigation"
 
 describe("settings", () => {
   it("is an icon in the header, not a sidebar entry", async () => {
-    const { router } = renderApp("/items");
+    const { router } = renderApp("/no/such/page");
     expect(within(nav()).queryByText("Settings")).toBeNull();
     await userEvent.click(within(screen.getByRole("banner")).getByRole("link", { name: "Settings" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
@@ -120,25 +139,26 @@ describe("settings", () => {
 
 describe("a screen that asks for the collapsed sidebar", () => {
   it("opens with the rail, whatever the reader's choice, and does not change that choice", async () => {
-    const { router } = renderApp("/dev/design");
+    // Runtime v2, the home page, asks for it.
+    const { router } = renderApp("/");
     expect(await findExpand()).toBeInTheDocument();
     expect(isCollapsed()).toBe(true);
     expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBeNull();
     // Leaving it gives the sidebar back as the reader likes it.
-    await router.navigate("/items");
+    await router.navigate("/settings/appearance");
     expect(await screen.findByRole("button", { name: "Collapse navigation" })).toBeInTheDocument();
     expect(isCollapsed()).toBe(false);
   });
 
   it("can be widened there, until the reader leaves it", async () => {
-    const { router } = renderApp("/items");
-    await router.navigate("/dev/design");
+    const { router } = renderApp("/settings/appearance");
+    await router.navigate("/");
     await userEvent.click(await findExpand());
     expect(isCollapsed()).toBe(false);
     expect(localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBeNull();
-    await router.navigate("/items");
-    expect(await screen.findByRole("heading", { level: 1, name: "Items" })).toBeInTheDocument();
-    await router.navigate("/dev/design");
+    await router.navigate("/settings/appearance");
+    expect(await screen.findByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
+    await router.navigate("/");
     expect(await findExpand()).toBeInTheDocument();
     expect(isCollapsed()).toBe(true);
   });

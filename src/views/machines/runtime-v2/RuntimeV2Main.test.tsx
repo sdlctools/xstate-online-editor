@@ -5,9 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { expectNoAxeViolations } from "../../../test/axe";
 import { appRoutes } from "../../../routes";
 import { renderApp } from "../../../test/renderApp";
-import { CODE_STORAGE_KEY as PLAYGROUND_CODE_KEY } from "../playground/PlaygroundMain";
-import { CODE_STORAGE_KEY as V1_CODE_KEY } from "../runtime-v1/storage";
-import { CODE_STORAGE_KEY, SNAPSHOT_STORAGE_KEY } from "./storage";
+import { SNAPSHOT_STORAGE_KEY } from "./storage";
 
 // CodeMirror measures text ranges, which jsdom lays out no more than anything else.
 beforeAll(() => {
@@ -16,9 +14,9 @@ beforeAll(() => {
   Range.prototype.getBoundingClientRect = empty;
 });
 
-/** Runtime v2 at `search`, once its lazy screen is in. */
-const openPage = async (search = "") => {
-  const view = renderApp(`/machines/runtime-v2${search}`);
+/** Runtime v2, the home page, at `search`, once its lazy screen is in. */
+const openPage = async (search = "", path = "/") => {
+  const view = renderApp(`${path}${search}`);
   await screen.findByRole("tablist", { name: "Runtime views" }, { timeout: 10000 });
   expect(screen.getByRole("heading", { level: 1, name: "Runtime v2" })).toBeInTheDocument();
   return view;
@@ -36,14 +34,21 @@ const pickActor = async (user: ReturnType<typeof userEvent.setup>, name: string)
 };
 
 describe("Runtime v2", () => {
-  it("asks for the sidebar's rail and names its page", () => {
-    const route = appRoutes[0].children!.find((r) => r.path === "/machines/runtime-v2")!;
+  it("is the home page: asks for the sidebar's rail and names its page", () => {
+    const route = appRoutes[0].children!.find((r) => r.index === true)!;
     expect(route.handle).toEqual({ title: "pages.machinesRuntimeV2", sidebar: "collapsed" });
+  });
+
+  it("is still there at its old address, redirected home with its query", async () => {
+    const { router } = await openPage("?tab=snapshot", "/machines/runtime-v2");
+    expect(router.state.location.pathname).toBe("/");
+    expect(router.state.location.search).toBe("?tab=snapshot");
+    expect(screen.getByRole("tab", { name: "Snapshot" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("opens on the v2 draft, in its own folder, under its own key, its controls grouped by namespace", async () => {
     await openPage();
-    await waitFor(() => expect(document.title).toBe("Runtime v2 — My App"));
+    await waitFor(() => expect(document.title).toBe("Runtime v2 — Settle"));
     expect(await screen.findByRole("textbox", { name: "The machine's code" })).toHaveTextContent("Runtime v2: Runtime v1's issue flow, reworked");
     // The station was up at once: the issue has left connecting.
     expect(state()).toHaveTextContent("planned");
@@ -60,9 +65,6 @@ describe("Runtime v2", () => {
     const internal = within(controls()).getByRole("switch", { name: "Show internal events" });
     expect(internal).not.toBeChecked();
 
-    expect(localStorage.getItem(PLAYGROUND_CODE_KEY)).toBeNull();
-    expect(localStorage.getItem(V1_CODE_KEY)).toBeNull();
-    expect(CODE_STORAGE_KEY).not.toBe(V1_CODE_KEY);
     await expectNoAxeViolations(screen.getByRole("main"));
   });
 

@@ -58,7 +58,7 @@ describe("yarn theme:bootstrap", () => {
     const { code, out } = run("--id", "scaffold-probe", "--name", "Scaffold probe", "--from", "console");
     expect(code, out).toBe(0);
     expect(out).toContain("wrote      src/design-system/themes/scaffoldProbe.ts");
-    expect(out).toContain("/dev/theme-editor?theme=scaffold-probe");
+    expect(out).toContain("Tune the tokens in src/design-system/themes/scaffoldProbe.ts");
     expect(out).toMatch(/Contrast \(WCAG 2\.2 AA, as contrast\.test\.ts measures it\): \d+ pass, 0 fail\./);
 
     const source = read("src/design-system/themes/scaffoldProbe.ts");

@@ -10,6 +10,9 @@
  * persisted snapshot and `startError` are the whole session's, whichever actor it is seen from. The log is kept per
  * actor (XState's inspection API reports every actor's snapshots), so a child's Status tab shows its own steps.
  *
+ * The root may be registered under a `systemId` (Runtime v2 gives its machine's id), so its children can address it
+ * by `system.get(id)`; Back, Reset and Restore keep it.
+ *
  * It **extends** `PlaygroundSession` only so the tabbed Playground's components (`../playground-tabs/`), typed by
  * that class, take it unchanged; it shares none of its state — every member they read is overridden here.
  */
@@ -32,6 +35,7 @@ class Core {
   readonly machine: AnyStateMachine;
   readonly base: unknown;
   readonly sent: SentEvent[];
+  readonly systemId: string | undefined;
   actor: ReturnType<typeof createActor<AnyStateMachine>> | null = null;
   /** Each actor's log, by its `sessionId`. */
   logs = new Map<string, LogEntry[]>();
@@ -42,10 +46,11 @@ class Core {
   root!: RuntimeSession;
   readonly views = new Map<string, RuntimeSession>();
 
-  constructor(machine: AnyStateMachine, base: unknown, sent: readonly SentEvent[]) {
+  constructor(machine: AnyStateMachine, base: unknown, sent: readonly SentEvent[], systemId: string | undefined) {
     this.machine = machine;
     this.base = base;
     this.sent = [...sent];
+    this.systemId = systemId;
   }
 
   bump() {
@@ -87,7 +92,11 @@ class Core {
     this.logs = new Map();
     this.failure = null;
     try {
-      const actor = createActor(this.machine, { ...(this.base !== undefined ? { snapshot: this.base as never } : {}), inspect: this.inspect });
+      const actor = createActor(this.machine, {
+        ...(this.base !== undefined ? { snapshot: this.base as never } : {}),
+        ...(this.systemId !== undefined ? { systemId: this.systemId } : {}),
+        inspect: this.inspect,
+      });
       // An error (an action throwing, a failed restore) becomes the snapshot's `error` status — never unhandled.
       actor.subscribe({ next: () => this.bump(), error: () => this.bump() });
       this.actor = actor;
@@ -118,9 +127,12 @@ export class RuntimeSession extends PlaygroundSession {
     this.path = path;
   }
 
-  /** A new session of `machine`, from a saved snapshot (`base`) if given, replaying `sent`. Seen from the root. */
-  static of(machine: AnyStateMachine, { base, sent = [] }: { base?: unknown; sent?: readonly SentEvent[] } = {}): RuntimeSession {
-    const core = new Core(machine, base, sent);
+  /**
+   * A new session of `machine`, from a saved snapshot (`base`) if given, replaying `sent`, its root registered as
+   * `systemId` if given. Seen from the root.
+   */
+  static of(machine: AnyStateMachine, { base, sent = [], systemId }: { base?: unknown; sent?: readonly SentEvent[]; systemId?: string } = {}): RuntimeSession {
+    const core = new Core(machine, base, sent, systemId);
     core.root = new RuntimeSession(core, [], machine);
     return core.root;
   }
@@ -231,14 +243,14 @@ export class RuntimeSession extends PlaygroundSession {
   }
 
   override back(): RuntimeSession {
-    return RuntimeSession.of(this.core.machine, { base: this.core.base, sent: this.core.sent.slice(0, -1) });
+    return RuntimeSession.of(this.core.machine, { base: this.core.base, sent: this.core.sent.slice(0, -1), systemId: this.core.systemId });
   }
 
   override reset(): RuntimeSession {
-    return RuntimeSession.of(this.core.machine);
+    return RuntimeSession.of(this.core.machine, { systemId: this.core.systemId });
   }
 
   override restore(snapshot: unknown): RuntimeSession {
-    return RuntimeSession.of(this.core.machine, { base: snapshot });
+    return RuntimeSession.of(this.core.machine, { base: snapshot, systemId: this.core.systemId });
   }
 }

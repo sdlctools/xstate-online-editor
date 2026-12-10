@@ -2,6 +2,7 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import AddCircleOutlineRoundedIcon from "@mui/icons-material/AddCircleOutlineRounded";
 import DashboardCustomizeRoundedIcon from "@mui/icons-material/DashboardCustomizeRounded";
 import EditNoteRoundedIcon from "@mui/icons-material/EditNoteRounded";
+import DeviceHubRoundedIcon from "@mui/icons-material/DeviceHubRounded";
 import HubRoundedIcon from "@mui/icons-material/HubRounded";
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import PaletteRoundedIcon from "@mui/icons-material/PaletteRounded";
@@ -50,6 +51,7 @@ export const navItems = (): readonly NavItem[] => [
   { to: "/machines/playground", labelKey: "nav.machinesPlayground", icon: ScienceRoundedIcon, folder: "machines" },
   { to: "/machines/playground-tabs", labelKey: "nav.machinesPlaygroundTabs", icon: TabRoundedIcon, folder: "machines" },
   { to: "/machines/runtime-v1", labelKey: "nav.machinesRuntimeV1", icon: HubRoundedIcon, folder: "machines" },
+  { to: "/machines/runtime-v2", labelKey: "nav.machinesRuntimeV2", icon: DeviceHubRoundedIcon, folder: "machines" },
   ...MACHINES.map(
     (machine): NavItem => ({
       to: `/machines/${machine.id}`,

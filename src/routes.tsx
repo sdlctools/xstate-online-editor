@@ -131,6 +131,14 @@ export const appRoutes: RouteObject[] = [
         hydrateFallbackElement: <></>,
         handle: { title: "pages.machinesRuntimeV1", sidebar: "collapsed" },
       },
+      // Runtime v2 (`views/machines/runtime-v2/`): Runtime v1 opening on a reworked draft (namespaced events, one
+      // station at the root, gates as parallel prerequisites), its controls grouped by namespace.
+      {
+        path: "/machines/runtime-v2",
+        lazy: async () => ({ Component: (await import("./views/machines/runtime-v2/RuntimeV2Main")).default }),
+        hydrateFallbackElement: <></>,
+        handle: { title: "pages.machinesRuntimeV2", sidebar: "collapsed" },
+      },
       {
         path: "/machines/:machineId",
         loader: ({ params }) => loadMachine(params.machineId),

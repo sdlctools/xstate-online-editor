@@ -16,7 +16,7 @@ import { NavRail } from "../../../design-system/components/navigation";
 import { IconAction, PopoverIconAction } from "../../../design-system/components/toolbars";
 import { TreeView, type TreeNode } from "../../../design-system/patterns/trees";
 import type { ControlsInput } from "./controlsModel";
-import ControlsSection, { ControlsEvents, ControlsHistory, ControlsState, ControlsSummary } from "./ControlsSection";
+import ControlsSection, { ControlsEvents, ControlsHistory, ControlsState, ControlsSummary, type RenderEvents } from "./ControlsSection";
 import {
   EXAMPLE_FOLDERS,
   exampleTitleOf,
@@ -104,7 +104,8 @@ function SidebarSection({
  * with the events, Back and Reset, so the machine can still be driven) and an Examples icon (a menu of every example,
  * `NavRail`), above the toggle that widens it again — the last row, `»` pointing at the edge it folds to. The
  * sections' folds and the open folders are its own state, kept while it is a rail; whether it is a rail is the
- * caller's (the address), and so is its width: it fills the pane it is given (`RAIL_WIDTH_PX` as a rail).
+ * caller's (the address), and so is its width: it fills the pane it is given (`RAIL_WIDTH_PX` as a rail). A page may
+ * draw the controls' events its own way, in both places (`renderEvents`, Runtime v2's groups).
  */
 export default function PlaygroundSidebar({
   controls,
@@ -113,6 +114,7 @@ export default function PlaygroundSidebar({
   onPick,
   collapsed,
   onToggleCollapsed,
+  renderEvents,
 }: {
   controls: ControlsInput;
   entries: readonly ExampleEntry[];
@@ -121,6 +123,8 @@ export default function PlaygroundSidebar({
   onPick: (entry: ExampleEntry) => void;
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  /** The events part of the controls, open and in the rail's popover; `ControlsEvents` when not given. */
+  renderEvents?: RenderEvents;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -185,7 +189,7 @@ export default function PlaygroundSidebar({
                     {controlsLabel}
                   </Typography>
                   <ControlsState controls={controls} />
-                  <ControlsEvents controls={controls} testId="playground-tabs-rail-events" />
+                  {renderEvents === undefined ? <ControlsEvents controls={controls} testId="playground-tabs-rail-events" /> : renderEvents("playground-tabs-rail-events")}
                   <ControlsHistory controls={controls} />
                 </Box>
               )}
@@ -217,7 +221,7 @@ export default function PlaygroundSidebar({
             // Its natural height, scrolling only past half the sidebar while Examples is open under it.
             sx={{ flex: "0 1 auto", maxHeight: examplesOpen ? "50%" : "none" }}
           >
-            <ControlsSection controls={controls} />
+            <ControlsSection controls={controls} renderEvents={renderEvents} />
           </SidebarSection>
           <Divider sx={{ my: 0.5 }} />
           <SidebarSection

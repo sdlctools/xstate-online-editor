@@ -33,6 +33,7 @@ const he: typeof en = {
     machinesPlayground: "מגרש משחקים",
     machinesPlaygroundTabs: "מגרש משחקים (לשוניות)",
     machinesRuntimeV1: "סביבת ריצה v1",
+    machinesRuntimeV2: "סביבת ריצה v2",
     blogArticle: "מאמר",
     items: "פריטים",
     newItem: "פריט חדש",
@@ -60,6 +61,7 @@ const he: typeof en = {
     machinesPlayground: "מגרש משחקים",
     machinesPlaygroundTabs: "מגרש משחקים (לשוניות)",
     machinesRuntimeV1: "סביבת ריצה v1",
+    machinesRuntimeV2: "סביבת ריצה v2",
     home: "דף הבית",
     items: "פריטים",
     item: "פריט",
@@ -348,6 +350,7 @@ const he: typeof en = {
           orchestration: "תזמור",
           settle: "המכונות של Settle",
           runtime: "סביבת ריצה v1",
+          runtimeV2: "סביבת ריצה v2",
         },
       },
       status: {
@@ -365,6 +368,19 @@ const he: typeof en = {
       },
       examples: {
         draft: "טיוטה: המשימה, הסוכנים שלה ומתווך ההרשאות",
+      },
+    },
+    runtimeV2: {
+      subtitle: "תהליך העבודה על משימה בעיבוד חדש: אירועים לפי מרחבי שמות, תחנה אחת בשורש שכל ריצה עוברת דרכה, ושערים כתנאים מקבילים. בחרו את התחנה כדי להזיז את העולם.",
+      examples: {
+        draft: "טיוטה: התחנה, השערים וריצות לפי בקשה",
+      },
+      controls: {
+        showInternal: "הצגת אירועים פנימיים",
+        internalHidden_one: "אירוע אחד שמכונות שולחות זו לזו מוסתר",
+        internalHidden_two: "שני אירועים שמכונות שולחות זו לזו מוסתרים",
+        internalHidden_other: "{{count}} אירועים שמכונות שולחות זו לזו מוסתרים",
+        other: "אירועים אחרים",
       },
     },
   },

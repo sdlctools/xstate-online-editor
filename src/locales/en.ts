@@ -46,6 +46,8 @@ const en = {
     machinesPlaygroundTabs: "Playground (tabs)",
     /** Its third: the agentic runtime's design page. */
     machinesRuntimeV1: "Runtime v1",
+    /** Its fourth: the same, its draft reworked. */
+    machinesRuntimeV2: "Runtime v2",
     blogArticle: "Article",
     items: "Items",
     newItem: "New item",
@@ -75,6 +77,7 @@ const en = {
     machinesPlayground: "Playground",
     machinesPlaygroundTabs: "Playground (tabs)",
     machinesRuntimeV1: "Runtime v1",
+    machinesRuntimeV2: "Runtime v2",
     home: "Home",
     items: "Items",
     item: "Item",
@@ -365,6 +368,7 @@ const en = {
           orchestration: "Orchestration",
           settle: "Settle machines",
           runtime: "Runtime v1",
+          runtimeV2: "Runtime v2",
         },
       },
       status: {
@@ -384,6 +388,25 @@ const en = {
       },
       examples: {
         draft: "Draft: the issue, its agents and the permission broker",
+      },
+    },
+    /**
+     * Runtime v2 (`views/machines/runtime-v2/`): Runtime v1 with a reworked draft, its controls grouped by the events'
+     * namespaces. The actor picker and the tabs' label are Runtime v1's strings.
+     */
+    runtimeV2: {
+      subtitle: "The issue flow reworked: namespaced events, one station at the root that every run goes through, gates as parallel prerequisites. Pick the station to move the world.",
+      examples: {
+        draft: "Draft: the station, gates and runs by request",
+      },
+      controls: {
+        showInternal: "Show internal events",
+        /** Under the switch while it is off. */
+        internalHidden_one: "{{count}} event machines send each other is hidden",
+        internalHidden_two: "{{count}} events machines send each other are hidden",
+        internalHidden_other: "{{count}} events machines send each other are hidden",
+        /** The heading over the events outside the EVENTS.* convention. */
+        other: "Other events",
       },
     },
   },

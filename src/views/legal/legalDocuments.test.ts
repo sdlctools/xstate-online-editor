@@ -8,6 +8,7 @@ import { VIEW_KEY } from "../blog/BlogIndex";
 import { CODE_STORAGE_KEY, PANES_STORAGE_KEY, VIEW_STORAGE_KEY } from "../machines/playground/PlaygroundMain";
 import { SNAPSHOT_STORAGE_KEY } from "../machines/playground/SimulationPanel";
 import { CODE_STORAGE_KEY as RUNTIME_CODE_KEY, SNAPSHOT_STORAGE_KEY as RUNTIME_SNAPSHOT_KEY } from "../machines/runtime-v1/storage";
+import { CODE_STORAGE_KEY as RUNTIME_V2_CODE_KEY, SNAPSHOT_STORAGE_KEY as RUNTIME_V2_SNAPSHOT_KEY } from "../machines/runtime-v2/storage";
 import { legalDocument, legalLanguages } from "./legalDocuments";
 import { LEGAL_PAGES, LEGAL_PAGES_SHOWN, LEGAL_ROUTES } from "./legalPages";
 
@@ -45,6 +46,8 @@ const STORING_FILES: Record<string, readonly string[]> = {
   "../machines/playground-tabs/storage.ts": [CODE_STORAGE_KEY, SNAPSHOT_STORAGE_KEY],
   // Runtime v1: its own code and saved snapshot, apart from the Playground's.
   "../machines/runtime-v1/storage.ts": [RUNTIME_CODE_KEY, RUNTIME_SNAPSHOT_KEY],
+  // Runtime v2: its own two, apart from the Playground's and Runtime v1's.
+  "../machines/runtime-v2/storage.ts": [RUNTIME_V2_CODE_KEY, RUNTIME_V2_SNAPSHOT_KEY],
 };
 const STORED = Object.values(STORING_FILES).flat();
 

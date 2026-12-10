@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
@@ -113,12 +114,16 @@ export function ControlsHistory({ controls }: { controls: ControlsInput }) {
   );
 }
 
+/** Draws the events part of the controls in place of `ControlsEvents` (Runtime v2 groups them); `testId` is the one `ControlsEvents` would take. */
+export type RenderEvents = (testId: string) => ReactNode;
+
 /**
  * **The controls**, laid out for the sidebar's narrow column: the state and the actor's status at the top, a button
  * per event (wrapping), the JSON payload for the next event (full width, a few lines), Back and Reset on one row.
- * Its frame — the heading and the fold — is the sidebar's (`PlaygroundSidebar`).
+ * Its frame — the heading and the fold — is the sidebar's (`PlaygroundSidebar`). A page may draw the events its own
+ * way (`renderEvents`); without it they are `ControlsEvents`.
  */
-export default function ControlsSection({ controls }: { controls: ControlsInput }) {
+export default function ControlsSection({ controls, renderEvents }: { controls: ControlsInput; renderEvents?: RenderEvents }) {
   const { t } = useTranslation();
   const { payload } = controlsOf(controls);
   return (
@@ -126,7 +131,7 @@ export default function ControlsSection({ controls }: { controls: ControlsInput 
       <ControlsState controls={controls} />
       {controls.session !== null && (
         <>
-          <ControlsEvents controls={controls} testId="playground-tabs-events" />
+          {renderEvents === undefined ? <ControlsEvents controls={controls} testId="playground-tabs-events" /> : renderEvents("playground-tabs-events")}
           <TextInputField
             label={t("machines.playground.panel.payload")}
             value={controls.payloadText}

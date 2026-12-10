@@ -50,7 +50,7 @@ describe("Runtime v2's draft machine", () => {
     expect(Object.keys(machine.root.states)).toEqual(["connecting", "planned", "approved", "executing", "qa", "reviewing", "merging", "landing", "landed", "waitingOnLead", "done"]);
     // The gates are parallel states of finals.
     expect(chart.nodes.find((n) => n.id === "issue.approved")?.kind).toBe("parallel");
-    expect(chart.nodes.filter((n) => n.id.startsWith("issue.approved.") && n.region).map((n) => n.key)).toEqual(["slot", "dependencies", "start"]);
+    expect(chart.nodes.filter((n) => n.id.startsWith("issue.approved.") && n.region).map((n) => n.key)).toEqual(["dependencies", "start"]);
     expect(chart.nodes.find((n) => n.id === "issue.merging.gate")?.kind).toBe("parallel");
     expect(chart.userEvents).toEqual(expect.arrayContaining(["EVENTS.USER.APPROVE", "EVENTS.USER.EXECUTE", "EVENTS.USER.MERGE", "EVENTS.USER.DONE", "EVENTS.USER.RETRY", "EVENTS.FACTS.UPDATE"]));
     // The root's two services: the station and the broker (its id unlike its source's).
@@ -83,9 +83,9 @@ describe("Runtime v2's draft machine", () => {
     expect(snap(station).value).toBe("ready");
     expect(snap(issue).value).toBe("planned");
 
-    // Approved: the slot granted, no dependencies, auto start off — the gate waits on start alone.
+    // Approved: no dependencies (met), auto start off — the gate waits on start alone.
     user("APPROVE");
-    expect(snap(issue).value).toEqual({ approved: { slot: "granted", dependencies: "landed", start: "waiting" } });
+    expect(snap(issue).value).toEqual({ approved: { dependencies: "met", start: "waiting" } });
     user("EXECUTE");
     expect(snap(issue).value).toBe("executing");
     const executor = child("executor");
@@ -156,7 +156,7 @@ describe("Runtime v2's draft machine", () => {
     const { issue, child, runs, sim, user } = start();
     issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_AUTO_START" });
     user("APPROVE");
-    // Auto start: the gate opens as soon as the slot is granted.
+    // Auto start, no dependencies: the gate opens at once.
     expect(snap(issue).value).toBe("executing");
     expect(snap(child("executor")).value).toBe("working");
     sim("PR.MERGED_BY_HAND");
@@ -200,16 +200,13 @@ describe("Runtime v2's draft machine", () => {
     second.issue.stop();
   });
 
-  it("holds the slot while the station is busy, and the dependencies until the facts say they landed", () => {
+  it("holds the dependencies until the facts say they landed", () => {
     const { issue, sim, user } = start();
-    sim("TOGGLE.STATION_BUSY");
     sim("DEPENDENCY.ADD");
     expect(snap(issue).context.facts).toMatchObject({ dependencies: ["JSW-119"] });
     issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_AUTO_START" });
     user("APPROVE");
-    expect(snap(issue).value).toEqual({ approved: { slot: "requesting", dependencies: "waiting", start: "started" } });
-    sim("SLOT.FREE");
-    expect(snap(issue).value).toEqual({ approved: { slot: "granted", dependencies: "waiting", start: "started" } });
+    expect(snap(issue).value).toEqual({ approved: { dependencies: "waiting", start: "started" } });
     sim("DEPENDENCY.LAND");
     expect(snap(issue).value).toBe("executing");
     issue.stop();

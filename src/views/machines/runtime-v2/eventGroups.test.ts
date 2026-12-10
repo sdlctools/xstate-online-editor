@@ -31,13 +31,13 @@ describe("the controls' event groups", () => {
       "EVENTS.CUSTOM.PING",
       "retry",
       "EVENTS.USER.SETTINGS.TOGGLE_QA",
-      "EVENTS.SIM.SLOT.FREE",
+      "EVENTS.SIM.CHECKS.GREEN",
       "EVENTS.USER.APPROVE",
     ];
     expect(summary(events, false)).toEqual({
       groups: [
         ["EVENTS.USER", false, ["USER.SETTINGS.TOGGLE_QA", "USER.APPROVE"]],
-        ["EVENTS.SIM", false, ["SIM.SLOT.FREE"]],
+        ["EVENTS.SIM", false, ["SIM.CHECKS.GREEN"]],
         ["EVENTS.FACTS", false, ["FACTS.UPDATE"]],
         ["EVENTS.CUSTOM", false, ["CUSTOM.PING"]],
         [null, false, ["retry"]],

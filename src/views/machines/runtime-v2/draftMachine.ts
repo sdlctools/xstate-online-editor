@@ -81,7 +81,6 @@ type RunEvent =
 
 /** Every request names its caller; CANCEL, RESUME and ANSWER are commands: no RESULT, their effect comes back as the run's own report. */
 type ApiRequest =
-  | { type: "EVENTS.API.SLOT.REQUEST"; caller: Caller }
   | { type: "EVENTS.API.RUN.START"; caller: Caller; role: Role; state: string; round: number }
   | { type: "EVENTS.API.RUN.CANCEL"; caller: Caller }
   | { type: "EVENTS.API.RUN.RESUME"; caller: Caller; runId: number }
@@ -90,7 +89,6 @@ type ApiRequest =
   | { type: "EVENTS.API.LAND"; caller: Caller };
 type ApiReply =
   | { type: "EVENTS.API.READY" }
-  | { type: "EVENTS.API.SLOT.REQUEST.RESULT"; granted: true }
   | { type: "EVENTS.API.RUN.START.RESULT"; runId: number }
   | { type: "EVENTS.API.MERGE.RESULT"; ok: boolean; reason?: string }
   | { type: "EVENTS.API.LAND.RESULT"; ok: boolean; reason?: string };
@@ -114,12 +112,10 @@ type SimEvent =
   | { type: "EVENTS.SIM.RUN.FINISH"; runId?: number; verdict?: Verdict }
   | { type: "EVENTS.SIM.RUN.FAIL"; runId?: number; reason?: string }
   | { type: "EVENTS.SIM.RUN.HIT_LIMIT"; runId?: number }
-  | { type: "EVENTS.SIM.SLOT.FREE" }
   | { type: "EVENTS.SIM.CHECKS.GREEN" }
   | { type: "EVENTS.SIM.PR.MERGED_BY_HAND" }
   | { type: "EVENTS.SIM.DEPENDENCY.ADD" }
   | { type: "EVENTS.SIM.DEPENDENCY.LAND" }
-  | { type: "EVENTS.SIM.TOGGLE.STATION_BUSY" }
   | { type: "EVENTS.SIM.TOGGLE.SCRIPT_FAILS" };
 
 type Ev<U, T> = Extract<U, { type: T }>;
@@ -369,9 +365,11 @@ const permissionBroker = setup({
 });
 
 // ─── The station (technique 2: one gateway at the root) ─────────────────────────────────────────────────────────
-// The only machine that touches the app: it queues and cancels runs, grants run slots, merges, lands, and sends the
-// facts. In the app it is jsw holding the token. In the simulator it is THE fake: every way the world can move is
-// one of its EVENTS.SIM.* buttons, so swapping this one machine is all the app would change.
+// The only machine that touches the app: it queues and cancels runs, merges, lands, and sends the facts. In the app
+// it is jsw holding the token. In the simulator it is THE fake: every way the world can move is one of its
+// EVENTS.SIM.* buttons, so swapping this one machine is all the app would change.
+// The capacity is the backend's (idea 29 Q7): its queue holds a run until a slot is free, and the machine only
+// waits. A run waiting for a slot and a running run look the same here; the UI shows "queued" from the run's row.
 
 type RunStatus = "running" | "asking" | "limitStopped" | "finished" | "failed" | "cancelled";
 type StationRun = { runId: number; role: Role; caller: Caller; round: number; status: RunStatus };
@@ -380,9 +378,6 @@ type StationContext = {
   issue: Caller;
   runs: StationRun[];
   nextRunId: number;
-  /** No run slot free: slot requests wait in the queue. */
-  busy: boolean;
-  slotQueue: Caller[];
   scriptFails: boolean;
   /** What the next sync reports. */
   world: Facts;
@@ -404,25 +399,12 @@ const station = setup({
     events: {} as StationEvent,
   },
   guards: {
-    slotFree: ({ context }) => !context.busy,
-    someoneWaits: ({ context }) => context.slotQueue.length > 0,
     hasRun: ({ context, event }, params: { status: RunStatus }) => runOf(context, event as { runId?: number }, params.status) !== undefined,
     dependencyPending: ({ context }) => context.world.dependencies.length > 0,
   },
   actions: {
     // Tells the issue the gateway is up (apiSvc's EVENTS.API.READY).
     tellReady: sendTo(({ context, system }) => system.get(context.issue), { type: "EVENTS.API.READY" }),
-    grantSlot: enqueueActions(({ event, system, enqueue }) => {
-      const caller = system.get((event as Ev<ApiRequest, "EVENTS.API.SLOT.REQUEST">).caller);
-      if (caller) enqueue.sendTo(caller, { type: "EVENTS.API.SLOT.REQUEST.RESULT", granted: true });
-    }),
-    queueSlot: assign({ slotQueue: ({ context, event }) => [...context.slotQueue, (event as Ev<ApiRequest, "EVENTS.API.SLOT.REQUEST">).caller] }),
-    grantNextSlot: enqueueActions(({ context, system, enqueue }) => {
-      const [next, ...rest] = context.slotQueue;
-      enqueue.assign({ slotQueue: rest });
-      const caller = system.get(next);
-      if (caller) enqueue.sendTo(caller, { type: "EVENTS.API.SLOT.REQUEST.RESULT", granted: true });
-    }),
     startRun: enqueueActions(({ context, event, system, enqueue }) => {
       const e = event as Ev<ApiRequest, "EVENTS.API.RUN.START">;
       const runId = context.nextRunId;
@@ -481,8 +463,6 @@ const station = setup({
     issue: input.issue,
     runs: [],
     nextRunId: 1,
-    busy: false,
-    slotQueue: [],
     scriptFails: false,
     world: { checksGreen: false, merged: false, dependencies: [] },
   }),
@@ -495,7 +475,6 @@ const station = setup({
     ready: {
       entry: "tellReady",
       on: {
-        "EVENTS.API.SLOT.REQUEST": [{ guard: "slotFree", actions: "grantSlot" }, { actions: "queueSlot" }],
         "EVENTS.API.RUN.START": { actions: "startRun" },
         "EVENTS.API.RUN.CANCEL": { actions: "cancelRun" },
         "EVENTS.API.RUN.ANSWER": { actions: "answerRun" },
@@ -523,12 +502,10 @@ const station = setup({
           guard: { type: "hasRun", params: { status: "running" } },
           actions: { type: "report", params: { status: "running", next: "limitStopped", report: "EVENTS.RUN.LIMIT.REACHED" } },
         },
-        "EVENTS.SIM.SLOT.FREE": { guard: "someoneWaits", actions: "grantNextSlot" },
         "EVENTS.SIM.CHECKS.GREEN": { actions: [{ type: "setWorld", params: { checksGreen: true } }, "sync"] },
         "EVENTS.SIM.PR.MERGED_BY_HAND": { actions: [{ type: "setWorld", params: { merged: true } }, "sync"] },
         "EVENTS.SIM.DEPENDENCY.ADD": { actions: ["addDependency", "sync"] },
         "EVENTS.SIM.DEPENDENCY.LAND": { guard: "dependencyPending", actions: ["landDependency", "sync"] },
-        "EVENTS.SIM.TOGGLE.STATION_BUSY": { actions: assign({ busy: ({ context }) => !context.busy }) },
         "EVENTS.SIM.TOGGLE.SCRIPT_FAILS": { actions: assign({ scriptFails: ({ context }) => !context.scriptFails }) },
       },
     },
@@ -654,32 +631,23 @@ export const machine = setup({
     planned: {
       on: { "EVENTS.USER.APPROVE": "approved" },
     },
-    // A gate (technique 5): three prerequisites, each final once its own event arrives; all done → executing. Each
+    // A gate (technique 5): two prerequisites, each final once its own event arrives; all done → executing. Each
     // region's "checking" is read once on entry; after that only its event moves it.
+    // No run slot here: the capacity is the backend's (idea 29 Q7). Its queue holds a run until a slot is free, and
+    // the agent session only waits for RUN.START's RESULT; the UI shows "queued" from the run's row, not a state.
     approved: {
       type: "parallel",
       onDone: "executing",
       states: {
-        // A run slot on the station: granted at once unless it is busy.
-        slot: {
-          initial: "requesting",
-          states: {
-            requesting: {
-              entry: { type: "askStation", params: { request: "EVENTS.API.SLOT.REQUEST" } },
-              on: { "EVENTS.API.SLOT.REQUEST.RESULT": "granted" },
-            },
-            granted: { type: "final" },
-          },
-        },
-        // The issues this one waits for: none by default, else until the facts say they landed.
+        // The issues this one waits for: none by default, else until the facts say they landed (then: met).
         dependencies: {
           initial: "checking",
           states: {
-            checking: { always: [{ guard: "noDependencies", target: "landed" }, { target: "waiting" }] },
+            checking: { always: [{ guard: "noDependencies", target: "met" }, { target: "waiting" }] },
             waiting: {
-              on: { "EVENTS.FACTS.UPDATE": { guard: "factsSayDependenciesLanded", target: "landed", actions: "takeFacts" } },
+              on: { "EVENTS.FACTS.UPDATE": { guard: "factsSayDependenciesLanded", target: "met", actions: "takeFacts" } },
             },
-            landed: { type: "final" },
+            met: { type: "final" },
           },
         },
         // Started by itself when the execution setting is auto (idea 13 Q5, idea 29 Q6), else by EXECUTE (today's

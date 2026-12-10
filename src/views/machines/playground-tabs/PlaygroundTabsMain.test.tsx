@@ -50,7 +50,7 @@ describe("the tabbed Playground", () => {
     await openPage();
     await waitFor(() => expect(document.title).toBe("Playground (tabs) — My App"));
     const tabs = within(screen.getByRole("tablist", { name: "Playground views" })).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Code", "Graph", "Status", "Context", "Snapshot"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Code", "Graph", "Map", "Status", "Context", "Snapshot"]);
     expect(tabButton("Code")).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: "Code" })).toBeInTheDocument();
     expect(await screen.findByRole("textbox", { name: "The machine's code" })).toHaveTextContent('import { setup, assign } from "xstate"');
@@ -132,6 +132,52 @@ describe("the tabbed Playground", () => {
     await user.click(screen.getByRole("button", { name: "Send next" }));
     expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent("Another state");
     expect(screen.getByTestId("playground-tabs-linear-step-Another state")).toHaveAttribute("data-status", "current");
+  });
+
+  it("draws the machine as a map on its tab: the starter's states, the marker following the controls, a label sending its event", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage();
+    await user.click(tabButton("Map"));
+    expect(router.state.location.search).toBe("?tab=map");
+    const map = await screen.findByTestId("playground-tabs-map");
+    const drawing = within(map).getByRole("group", { name: /^The machine as a tree/ });
+    // The main line on one row, Parent state's children on a second.
+    expect(drawing).toHaveAttribute("data-rows", "2");
+    expect(drawing).toHaveAttribute("data-columns", "4");
+    expect(screen.getByTestId("playground-tabs-map-summary")).toHaveTextContent("5 states · 2 other transitions (dashed)");
+    const here = () => screen.getByTestId("playground-tabs-map-here");
+    expect(here()).toHaveAttribute("data-state-id", "starter.Initial state");
+    // Readable at the opening scale, centred on the current state: its label centres, the next one's sends.
+    expect(screen.getByTestId("playground-tabs-map-zoom")).toHaveTextContent("250%");
+    expect(within(map).getByRole("button", { name: "Centre on Initial state" })).toBeInTheDocument();
+    expect(within(map).getByRole("button", { name: "Send next to go to Another state" })).toBeInTheDocument();
+
+    // The controls move the marker; out of view, the view follows it.
+    await user.click(within(controls()).getByRole("button", { name: "next" }));
+    expect(here()).toHaveAttribute("data-state-id", "starter.Another state");
+    const before = screen.getByTestId("playground-tabs-map-view").getAttribute("data-x");
+    await user.click(within(controls()).getByRole("button", { name: "next" }));
+    expect(here()).toHaveAttribute("data-state-id", "starter.Parent state.Child state");
+    expect(screen.getByTestId("playground-tabs-map-view").getAttribute("data-x")).not.toBe(before);
+    expect(screen.getByTestId("playground-tabs-map-trail").getAttribute("d")).not.toBe("");
+
+    // A label sends the event that leads to its state.
+    await user.click(within(map).getByRole("button", { name: "Send next to go to Another child state" }));
+    expect(screen.getByTestId("playground-tabs-state")).toHaveTextContent('{"Parent state":"Another child state"}');
+    expect(here()).toHaveAttribute("data-state-id", "starter.Parent state.Another child state");
+
+    // Zoomed further in, the transitions' events are written too; fitted, the hint asks to zoom in.
+    expect(screen.queryByTestId("playground-tabs-map-edge-starter.Parent state.Another child state")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByTestId("playground-tabs-map-zoom")).toHaveTextContent("313%");
+    expect(screen.getByTestId("playground-tabs-map-edge-starter.Parent state.Another child state")).toHaveTextContent("next");
+    await user.click(screen.getByRole("button", { name: "Fit the whole machine" }));
+    expect(screen.getByTestId("playground-tabs-map-hint")).toHaveTextContent("Zoom in to read the states");
+    expect(screen.queryByTestId("playground-tabs-map-labels")).not.toBeInTheDocument();
+
+    await expectNoAxeViolations(map);
+    await user.click(screen.getByRole("button", { name: "Open the map full screen" }));
+    expect(await screen.findByRole("dialog", { name: "Map" })).toBeInTheDocument();
   });
 
   it("folds the Controls section to its header and a summary — the state, the status, the events it can take — and unfolds it", async () => {

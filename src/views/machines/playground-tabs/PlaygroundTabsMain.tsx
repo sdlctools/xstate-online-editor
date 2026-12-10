@@ -6,9 +6,12 @@ import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
+import { EmptyState } from "../../../design-system/components/states";
 import { SplitPanes } from "../../../design-system/patterns/layout";
 import ScreenHeader from "../../shared/ScreenHeader";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
+import MachineMap from "../map/MachineMap";
+import { machineTreeOf } from "../map/machineTree";
 import { MACHINES } from "../machineData";
 import { activeIds, eventsOf } from "../playground/chartModel";
 import CodePane, { type Example } from "../playground/CodePane";
@@ -25,7 +28,7 @@ import PlaygroundSidebar, { RAIL_WIDTH_PX } from "./PlaygroundSidebar";
 import { readCode, readSaved, storeCode } from "./storage";
 
 /** The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). */
-const PLAYGROUND_TABS = ["code", "graph", "status", "context", "snapshot"] as const;
+const PLAYGROUND_TABS = ["code", "graph", "map", "status", "context", "snapshot"] as const;
 type PlaygroundTab = (typeof PLAYGROUND_TABS)[number];
 
 const tabOf = (value: string | null): PlaygroundTab => (PLAYGROUND_TABS as readonly string[]).includes(value ?? "") ? (value as PlaygroundTab) : "code";
@@ -50,7 +53,8 @@ const noVersion = () => 0;
 /**
  * **The Playground, tabbed** (`/machines/playground-tabs`): the Playground's machine — the same code, kept under
  * the same key, so both pages open on the same machine — seen a tab at a time, each across the page: *Code* (the
- * Playground's `CodePane`), *Graph* (the Linear view or the statechart), *Status* (the state, the actor's status, the
+ * Playground's `CodePane`), *Graph* (the Linear view or the statechart), *Map* (the machine as a tree, after the chess
+ * app's map: `../map/MachineMap.tsx`), *Status* (the state, the actor's status, the
  * event log, child actors), *Context* and *Snapshot*. The tab and the graph's view are in the address
  * (`?tab=graph&view=linear`), so nothing new is stored.
  *
@@ -162,6 +166,7 @@ export default function PlaygroundTabsMain() {
   const activeSet = useMemo(() => new Set(active), [active]);
   const events = machine !== null && snapshot?.status === "active" ? eventsOf(machine, active) : [];
   const linear = useMemo(() => (compiled === null ? null : linearModel(compiled.chart, { mainPath: mainPathMeta(compiled.machine) })), [compiled]);
+  const mapTree = useMemo(() => (compiled === null ? null : machineTreeOf(compiled.chart, { mainPath: mainPathMeta(compiled.machine) })), [compiled]);
   const entries = session?.entries;
   const visited = useMemo(() => {
     const out = new Set<string>();
@@ -192,6 +197,20 @@ export default function PlaygroundTabsMain() {
             sampleEvent={sampleEvent}
           />
         );
+      case "map":
+        return compiled === null || session === null || mapTree === null ? (
+          <EmptyState testId="playground-tabs-map-none">{t("machines.playground.chart.none")}</EmptyState>
+        ) : (
+          <MachineMap
+            chart={compiled.chart}
+            tree={mapTree}
+            active={activeSet}
+            visited={visited}
+            canSend={(type) => session.can(sampleEvent(type))}
+            onSend={(type) => session.send(sampleEvent(type))}
+            testId="playground-tabs-map"
+          />
+        );
       default:
         if (session === null) return null;
         if (tab === "status") return <StatusTab session={session} />;
@@ -217,7 +236,7 @@ export default function PlaygroundTabsMain() {
                 idPrefix={ID_PREFIX}
                 testId="playground-tabs-strip"
               />
-              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`playground-tabs-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" ? "hidden" : "auto" }}>
+              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`playground-tabs-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" ? "hidden" : "auto" }}>
                 {content}
               </Box>
             </Box>

@@ -3,6 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   MAP_DX,
   MAP_DY,
+  MAP_EDGE_LABEL_FONT,
+  MAP_EDGE_LABEL_MIN_K,
+  MAP_INITIAL_K,
   MAP_PAD_X,
   MAP_PAD_Y,
   MAP_VIEW_MAX_K,
@@ -13,6 +16,8 @@ import {
   mapEdgePaths,
   mapLabelsIn,
   mapLayoutOf,
+  mapLinkLabelAt,
+  mapLinkLabelsIn,
   mapLinkPaths,
   mapPathIds,
   mapSize,
@@ -79,6 +84,47 @@ describe("the map's layout", () => {
     expect(controlY(back)).toBeGreaterThan(py(0));
     // A link to itself or to a node off the map draws nothing.
     expect(mapLinkPaths(layout, [{ source: "e4", target: "e4" }, { source: "e4", target: "nowhere" }])).toBe("");
+  });
+
+  it("writes a link's event at its arc's apex: above an arc that bows up, below one that bows down", () => {
+    const layout = mapLayoutOf(tree);
+    // start → e5 runs two columns along the top row: a chord of 2 × MAP_DX, bulging MAP_DX / 2 (a quarter of it).
+    const bulge = MAP_DX / 2;
+    expect(mapLinkLabelAt(layout, { source: "start", target: "e5" })).toEqual({
+      x: px(1),
+      y: py(0) - bulge / 2 - MAP_EDGE_LABEL_FONT * 0.5,
+      below: false,
+    });
+    expect(mapLinkLabelAt(layout, { source: "e5", target: "start" })).toEqual({
+      x: px(1),
+      y: py(0) + bulge / 2 + MAP_EDGE_LABEL_FONT * 1.2,
+      below: true,
+    });
+    // The apex is the curve's own midpoint: halfway from the chord's middle to the control point mapLinkPaths draws.
+    const [, cy] = /Q[-\d.]+ ([-\d.]+)/.exec(mapLinkPaths(layout, [{ source: "start", target: "e5" }]))!.map(Number);
+    expect(py(0) - bulge / 2).toBe((py(0) + cy) / 2);
+    expect(mapLinkLabelAt(layout, { source: "e4", target: "e4" })).toBeNull();
+    expect(mapLinkLabelAt(layout, { source: "e4", target: "nowhere" })).toBeNull();
+  });
+
+  it("labels only the links whose label point is in view, up to a limit", () => {
+    const layout = mapLayoutOf(tree);
+    const links = [
+      { id: "skip", source: "start", target: "e5" },
+      { id: "back", source: "c5nf3", target: "e4" },
+      { id: "self", source: "e4", target: "e4" },
+    ];
+    const everything = { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+    const all = mapLinkLabelsIn(layout, links, everything);
+    expect(all.map((label) => label.link.id)).toEqual(["skip", "back"]);
+    expect(all[0]).toMatchObject({ x: px(1), below: false });
+    // Only the left half: the skip's apex (column 1) is in it, the return's (column 2) is not.
+    expect(mapLinkLabelsIn(layout, links, { ...everything, right: px(1.5) }).map((label) => label.link.id)).toEqual(["skip"]);
+    expect(mapLinkLabelsIn(layout, links, everything, 1)).toHaveLength(1);
+  });
+
+  it("writes the events at the scale the map opens at", () => {
+    expect(MAP_EDGE_LABEL_MIN_K).toBeLessThanOrEqual(MAP_INITIAL_K);
   });
 
   it("zooms a map view about the pointer, fits and centres it", () => {

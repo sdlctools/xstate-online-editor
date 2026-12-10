@@ -146,21 +146,44 @@ export type MapLink = { source: string; target: string };
 export function mapLinkPaths(layout: MapLayout, links: readonly MapLink[]): string {
   const out: string[] = [];
   for (const link of links) {
-    const a = layout.points.get(link.source);
-    const b = layout.points.get(link.target);
-    if (a === undefined || b === undefined) continue;
-    const from = mapPixel(a);
-    const to = mapPixel(b);
-    const dx = to.px - from.px;
-    const dy = to.py - from.py;
-    const length = Math.hypot(dx, dy);
-    if (length === 0) continue;
-    const bulge = Math.min(length * 0.25, MAP_DY * 1.5);
-    const cx = (from.px + to.px) / 2 + (dy / length) * bulge;
-    const cy = (from.py + to.py) / 2 - (dx / length) * bulge;
-    out.push(`M${from.px} ${from.py}Q${round(cx)} ${round(cy)} ${to.px} ${to.py}`);
+    const arc = linkArc(layout, link);
+    if (arc === null) continue;
+    out.push(`M${arc.from.px} ${arc.from.py}Q${round(arc.cx)} ${round(arc.cy)} ${arc.to.px} ${arc.to.py}`);
   }
   return out.join("");
+}
+
+/** A link's arc: its ends and its control point (see {@link mapLinkPaths}); `null` when it can't be drawn. */
+function linkArc(layout: MapLayout, link: MapLink) {
+  const a = layout.points.get(link.source);
+  const b = layout.points.get(link.target);
+  if (a === undefined || b === undefined) return null;
+  const from = mapPixel(a);
+  const to = mapPixel(b);
+  const dx = to.px - from.px;
+  const dy = to.py - from.py;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return null;
+  const bulge = Math.min(length * 0.25, MAP_DY * 1.5);
+  const cx = (from.px + to.px) / 2 + (dy / length) * bulge;
+  const cy = (from.py + to.py) / 2 - (dx / length) * bulge;
+  return { from, to, cx, cy };
+}
+
+/**
+ * Where a link's event is written: at the arc's apex — its midpoint, halfway from the chord's middle to the control
+ * point — **above** the arc when it bows up (runs forward), **below** it when it bows down (runs back), so the text
+ * sits outside the curve rather than on the lines inside it. `x`, `y` are the text's anchor (its middle, on its
+ * baseline); `null` for a link {@link mapLinkPaths} does not draw.
+ */
+export function mapLinkLabelAt(layout: MapLayout, link: MapLink): { x: number; y: number; below: boolean } | null {
+  const arc = linkArc(layout, link);
+  if (arc === null) return null;
+  const x = (arc.from.px + arc.to.px) / 4 + arc.cx / 2;
+  const apexY = (arc.from.py + arc.to.py) / 4 + arc.cy / 2;
+  const below = arc.cy > (arc.from.py + arc.to.py) / 2;
+  const y = below ? apexY + MAP_EDGE_LABEL_FONT * 1.2 : apexY - MAP_EDGE_LABEL_FONT * 0.5;
+  return { x: round(x), y: round(y), below };
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -203,13 +226,17 @@ export const centerView = (px: number, py: number, k: number, vw: number, vh: nu
 
 /**
  * The map's labels: each state's name just above its dot, in the drawing's own units, so it scales with the view —
- * at 100% too small to read, from about 2.5× comfortable. Below {@link MAP_LABEL_MIN_K} none are drawn. The edge's
- * event, smaller, under the line into the state, from {@link MAP_EDGE_LABEL_MIN_K}.
+ * at 100% too small to read, from about 2.5× comfortable. Below {@link MAP_LABEL_MIN_K} none are drawn.
+ *
+ * The events, smaller and in monospace, under the line into each state and at each dashed arc's apex, from
+ * {@link MAP_EDGE_LABEL_MIN_K}: 2, where their 3 units are 6 screen pixels, about the smallest monospace that still
+ * reads — below the opening scale ({@link MAP_INITIAL_K}, 2.5: 7.5 px), so a reader sees them as the map opens and
+ * keeps them for one step of the zoom-out button (÷ 1.25).
  */
 export const MAP_LABEL_FONT = 4.5;
 export const MAP_LABEL_MIN_K = 1.5;
 export const MAP_EDGE_LABEL_FONT = 3;
-export const MAP_EDGE_LABEL_MIN_K = 3;
+export const MAP_EDGE_LABEL_MIN_K = 2;
 /** The longest name and event written whole; longer ones end in an ellipsis (the whole one in the label's title). */
 export const MAP_LABEL_CHARS = 16;
 export const MAP_EDGE_LABEL_CHARS = 24;
@@ -236,6 +263,29 @@ export function mapLabelsIn<T extends MapTreeNode>(
     const { px, py } = mapPixel(layout.points.get(node.id)!);
     if (px < rect.left || px > rect.right || py < rect.top || py > rect.bottom) continue;
     labels.push({ node, px, py });
+    if (labels.length >= limit) break;
+  }
+  return labels;
+}
+
+/** One link's label: the link, and where its text goes ({@link mapLinkLabelAt}). */
+export type MapLinkLabel<L extends MapLink = MapLink> = { link: L; x: number; y: number; below: boolean };
+
+/**
+ * The links whose label point falls inside `rect` (drawing coordinates), in their order, at most `limit` of them —
+ * an arc is on screen, for its label, when the place its text goes is ({@link mapLabelsIn}'s rule for the dots).
+ */
+export function mapLinkLabelsIn<L extends MapLink>(
+  layout: MapLayout,
+  links: readonly L[],
+  rect: { left: number; top: number; right: number; bottom: number },
+  limit = MAP_LABEL_LIMIT,
+): MapLinkLabel<L>[] {
+  const labels: MapLinkLabel<L>[] = [];
+  for (const link of links) {
+    const at = mapLinkLabelAt(layout, link);
+    if (at === null || at.x < rect.left || at.x > rect.right || at.y < rect.top || at.y > rect.bottom) continue;
+    labels.push({ link, ...at });
     if (labels.length >= limit) break;
   }
   return labels;

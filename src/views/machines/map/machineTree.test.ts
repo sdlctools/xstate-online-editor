@@ -6,7 +6,7 @@ import { chartOf } from "../playground/chartModel";
 import { compileMachine } from "../playground/compile";
 import { ORCHESTRATOR_CODE, settleMachineCode, STARTER_CODE } from "../playground/examples";
 import { mapLayoutOf } from "./machineMap";
-import { edgeText, eventLeadingTo, machineTreeOf, type MachineTree } from "./machineTree";
+import { edgeText, eventLeadingTo, linkTexts, machineTreeOf, type MachineLink, type MachineTree } from "./machineTree";
 
 const compiled = (code: string) => {
   const result = compileMachine(code);
@@ -54,6 +54,22 @@ describe("a machine as a tree", () => {
   it("draws the starter's returns as links, not tree edges", () => {
     const { tree } = treeOf(STARTER_CODE);
     expect(linksOf(tree)).toEqual(["Another state → Initial state: next ELSE", "Parent state → Initial state: back"]);
+  });
+
+  it("writes one event per dashed arc: the first transition's, +N for the others between the same two states", () => {
+    const { tree } = treeOf(STARTER_CODE);
+    expect(linkTexts(tree.links).map(({ text }) => text)).toEqual(["next ELSE", "back"]);
+    const link = (id: string, source: string, target: string, label: string[]): MachineLink => ({ id, source, target, label });
+    const texts = linkTexts([
+      link("a", "x", "y", ["go"]),
+      link("b", "y", "x", ["back"]),
+      link("c", "x", "y", ["again", "IF", "ready"]),
+      link("d", "x", "y", ["more"]),
+    ]);
+    expect(texts.map(({ link: l, text }) => [l.id, text])).toEqual([
+      ["a", "go +2"],
+      ["b", "back"],
+    ]);
   });
 
   it("nests the orchestrator's parallel regions a line each, and hangs failed from the state whose transition reaches it", () => {

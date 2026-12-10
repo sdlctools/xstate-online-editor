@@ -172,6 +172,25 @@ export function edgeText(node: MachineTreeNode): string | null {
 }
 
 /**
+ * The dashed arcs' events, written as {@link edgeText} writes a tree edge's: **one per source → target pair** (the
+ * transitions between the same two states share one arc), the first transition's event and condition, `+N` for the
+ * others. Each entry is the pair's first link, in the order the links come.
+ */
+export function linkTexts(links: readonly MachineLink[]): { link: MachineLink; text: string }[] {
+  const pairs = new Map<string, MachineLink[]>();
+  for (const link of links) {
+    const key = JSON.stringify([link.source, link.target]);
+    const pair = pairs.get(key);
+    if (pair === undefined) pairs.set(key, [link]);
+    else pair.push(link);
+  }
+  return [...pairs.values()].map(([first, ...rest]) => ({
+    link: first,
+    text: `${first.label.join(" ")}${rest.length > 0 ? ` +${rest.length}` : ""}`,
+  }));
+}
+
+/**
  * The event that takes the machine to `id` now: a user event of a transition from an active state into `id` (or a
  * state inside it) that the actor would take (`canSend`). `null` when there is none.
  */

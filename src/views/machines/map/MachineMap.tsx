@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import AbcRoundedIcon from "@mui/icons-material/AbcRounded";
+import BoltRoundedIcon from "@mui/icons-material/BoltRounded";
 import FitScreenRoundedIcon from "@mui/icons-material/FitScreenRounded";
 import FullscreenRoundedIcon from "@mui/icons-material/FullscreenRounded";
 import MyLocationRoundedIcon from "@mui/icons-material/MyLocationRounded";
@@ -30,6 +31,7 @@ import {
   mapEdgePaths,
   mapLabelsIn,
   mapLayoutOf,
+  mapLinkLabelsIn,
   mapLinkPaths,
   mapPathIds,
   mapPixel,
@@ -39,7 +41,7 @@ import {
   type MapLayout,
   type MapView,
 } from "./machineMap";
-import { edgeText, eventLeadingTo, type MachineTree, type MachineTreeNode } from "./machineTree";
+import { edgeText, eventLeadingTo, linkTexts, type MachineLink, type MachineTree, type MachineTreeNode } from "./machineTree";
 
 /**
  * **The machine map** — the chess app's tree map (`chessapp-analyze-v1/src/views/explorer/TreeMap.tsx`) drawing a
@@ -56,9 +58,12 @@ import { edgeText, eventLeadingTo, type MachineTree, type MachineTreeNode } from
  *   whole machine and go back to the current state;
  * - they open at a readable scale (`MAP_INITIAL_K`) centred on the current state, and **follow** it: when the machine
  *   moves the marker out of view, the view re-centres on it, keeping its zoom;
- * - **Show the labels** — on by default, one setting for both — writes each state's name above its dot (not drawn
- *   below `MAP_LABEL_MIN_K`, where a hint says to zoom in), and further in (`MAP_EDGE_LABEL_MIN_K`) the transition's
- *   event under the line into it; only for the dots on screen (`mapLabelsIn`);
+ * - two toggles, each on by default and each one setting for both viewports, independent of each other: **Show the
+ *   labels** writes each state's name above its dot (not below `MAP_LABEL_MIN_K`); **Show the events** writes every
+ *   drawn edge's event (not below `MAP_EDGE_LABEL_MIN_K`) — a tree edge's under the line into its state
+ *   (`edgeText`), a dashed arc's at its apex, above it or below as it bows (`mapLinkLabelAt`; one per pair of states,
+ *   `linkTexts`). Under either scale, while its toggle is on, the hint says to zoom in. Only what is on screen is
+ *   written (`mapLabelsIn` for the dots, `mapLinkLabelsIn` for the arcs), up to a cap;
  * - a written state is a **button**: when the actor can take an event that leads there from an active state
  *   (`eventLeadingTo`), it sends it; otherwise it centres the view on the state. A drag that starts on a label still
  *   pans: the pointer is captured, and the click refused, only once it has travelled a few pixels.
@@ -68,7 +73,8 @@ import { edgeText, eventLeadingTo, type MachineTree, type MachineTreeNode } from
  * Every state is a dot: hollow when never visited, filled in the calm text colour once visited in this session's log,
  * in the primary colour while active, a final state's ring wider. The tree's lines are solid; every other transition
  * (a return, a skip ahead, a cycle) is a faint dashed arc — up when it runs forward, down when it runs back — as is the
- * line to a state nothing reaches. The way from the root to the current state is highlighted, its dots ringed in the
+ * line to a state nothing reaches. The events are small monospace text with a halo in the paper colour, cut at
+ * `MAP_EDGE_LABEL_CHARS` (the whole one in its title); they are not buttons. The way from the root to the current state is highlighted, its dots ringed in the
  * primary colour, with a marker on each current state (one per region of a parallel state). Lines keep their width at
  * every scale (`non-scaling-stroke`); dots and labels scale with the drawing. The drawing is a diagram: it stays left
  * to right under Hebrew (`ForceLTR`).
@@ -141,6 +147,8 @@ type Drawing = {
   height: number;
   /** The event a label sends, or `null` when it only centres. */
   eventFor: (id: string) => string | null;
+  /** The dashed arcs to write an event on: one per pair of states, with its text (`linkTexts`). */
+  linkLabels: readonly (MachineLink & { text: string })[];
 };
 
 /** The drawing itself — the same layers in every viewport. */
@@ -219,6 +227,7 @@ export default function MachineMap({ testId, chart, tree, active, visited, canSe
   const [fullScreen, setFullScreen] = useState(false);
   // One setting for both viewports; on by default.
   const [showLabels, setShowLabels] = useState(true);
+  const [showEvents, setShowEvents] = useState(true);
 
   const layout = useMemo(() => mapLayoutOf(tree.root), [tree]);
   const structure = useMemo(() => {
@@ -231,6 +240,7 @@ export default function MachineMap({ testId, chart, tree, active, visited, canSe
       finalRings: mapDots(layout, isFinal),
     };
   }, [layout, tree]);
+  const linkLabels = useMemo(() => linkTexts(tree.links).map(({ link, text }) => ({ ...link, text })), [tree]);
 
   // The current states: the active ones on the map with no active state inside them.
   const parentOf = useMemo(() => new Map(chart.nodes.map((n) => [n.id, n.parent])), [chart]);
@@ -260,6 +270,7 @@ export default function MachineMap({ testId, chart, tree, active, visited, canSe
     width,
     height,
     eventFor: (id) => eventLeadingTo(chart, active, id, canSend),
+    linkLabels,
   };
 
   const summary = [
@@ -284,6 +295,8 @@ export default function MachineMap({ testId, chart, tree, active, visited, canSe
         drawing={drawing}
         showLabels={showLabels}
         onShowLabelsChange={setShowLabels}
+        showEvents={showEvents}
+        onShowEventsChange={setShowEvents}
         onSend={onSend}
         fallbackSize={() => ({ width: 320, height: 360 })}
         extraButtons={fullScreenButton}
@@ -307,6 +320,8 @@ export default function MachineMap({ testId, chart, tree, active, visited, canSe
           drawing={drawing}
           showLabels={showLabels}
           onShowLabelsChange={setShowLabels}
+          showEvents={showEvents}
+          onShowEventsChange={setShowEvents}
           onSend={onSend}
           fallbackSize={() => ({ width: window.innerWidth, height: window.innerHeight - TOOLBAR_ESTIMATE_PX })}
           sx={{ flex: 1, minHeight: 0, px: 2, pb: 2 }}
@@ -322,6 +337,8 @@ function MapViewport({
   drawing,
   showLabels,
   onShowLabelsChange,
+  showEvents,
+  onShowEventsChange,
   onSend,
   fallbackSize,
   extraButtons,
@@ -331,6 +348,8 @@ function MapViewport({
   drawing: Drawing;
   showLabels: boolean;
   onShowLabelsChange: (next: boolean) => void;
+  showEvents: boolean;
+  onShowEventsChange: (next: boolean) => void;
   onSend: (event: string) => void;
   /** The size assumed until the viewport is measured. */
   fallbackSize: () => Size;
@@ -397,13 +416,43 @@ function MapViewport({
     setView((current) => zoomViewAt(current, factor, size.width / 2, size.height / 2));
   };
 
-  /** The labels of the dots on screen, as the view moves. */
-  const readable = view.k >= MAP_LABEL_MIN_K;
-  const withEvents = view.k >= MAP_EDGE_LABEL_MIN_K;
-  const labels = useMemo(
-    () => (showLabels && readable ? mapLabelsIn(drawing.layout, visibleRect(view, size.width, size.height)) : []),
-    [showLabels, readable, drawing.layout, view, size],
+  /** What is written, as the view moves: the names of the dots on screen, and the events of the edges on screen. */
+  const statesReadable = view.k >= MAP_LABEL_MIN_K;
+  const eventsReadable = view.k >= MAP_EDGE_LABEL_MIN_K;
+  const writeStates = showLabels && statesReadable;
+  const writeEvents = showEvents && eventsReadable;
+  const rect = useMemo(() => visibleRect(view, size.width, size.height), [view, size]);
+  const onScreen = useMemo(
+    () => (writeStates || writeEvents ? mapLabelsIn(drawing.layout, rect) : []),
+    [writeStates, writeEvents, drawing.layout, rect],
   );
+  const labels = writeStates ? onScreen : [];
+  const edgeEvents = useMemo(
+    () =>
+      writeEvents
+        ? onScreen.flatMap(({ node, px, py }) => {
+            const text = edgeText(node);
+            return text === null ? [] : [{ id: node.id, text, px, py }];
+          })
+        : [],
+    [writeEvents, onScreen],
+  );
+  const linkEvents = useMemo(
+    () => (writeEvents ? mapLinkLabelsIn(drawing.layout, drawing.linkLabels, rect) : []),
+    [writeEvents, drawing.layout, drawing.linkLabels, rect],
+  );
+
+  // The hint asks to zoom in for whatever is switched on but too small to write.
+  const statesHidden = showLabels && !statesReadable;
+  const eventsHidden = showEvents && !eventsReadable;
+  const hint =
+    statesHidden && eventsHidden
+      ? t("machines.map.zoomToReadAll")
+      : statesHidden
+        ? t("machines.map.zoomToRead")
+        : eventsHidden
+          ? t("machines.map.zoomToReadEvents")
+          : t("machines.map.mouseHint");
 
   /*
     A drag pans: where the pointer went down, and the view it started from. It only becomes a drag — the pointer
@@ -433,13 +482,16 @@ function MapViewport({
       <ActionBar dense ariaLabel={t("machines.map.toolbar")} testId={`${testId}-toolbar`}>
         <Typography
           variant="caption"
-          sx={{ color: showLabels && !readable ? "warning.main" : "text.secondary", flexGrow: 1, minWidth: 0 }}
+          sx={{ color: statesHidden || eventsHidden ? "warning.main" : "text.secondary", flexGrow: 1, minWidth: 0 }}
           data-testid={`${testId}-hint`}
         >
-          {showLabels && !readable ? t("machines.map.zoomToRead") : t("machines.map.mouseHint")}
+          {hint}
         </Typography>
         <IconAction label={t("machines.map.showLabels")} testId={`${testId}-show-labels`} pressed={showLabels} onClick={() => onShowLabelsChange(!showLabels)}>
           <AbcRoundedIcon fontSize="small" />
+        </IconAction>
+        <IconAction label={t("machines.map.showEvents")} testId={`${testId}-show-events`} pressed={showEvents} onClick={() => onShowEventsChange(!showEvents)}>
+          <BoltRoundedIcon fontSize="small" />
         </IconAction>
         <IconAction label={t("machines.map.zoomOut")} testId={`${testId}-zoom-out`} onClick={() => zoomBy(1 / BUTTON_ZOOM)}>
           <ZoomOutRoundedIcon fontSize="small" />
@@ -516,11 +568,33 @@ function MapViewport({
           >
             <g transform={`translate(${view.x} ${view.y}) scale(${view.k})`} data-testid={`${testId}-view`} data-x={view.x} data-y={view.y} data-k={view.k}>
               <MapLayers testId={testId} drawing={drawing} />
+              {(edgeEvents.length > 0 || linkEvents.length > 0) && (
+                <g data-testid={`${testId}-events`} textAnchor="middle" fontSize={MAP_EDGE_LABEL_FONT} fontFamily={MONOSPACE_FONT_FAMILY}>
+                  {/* Each a group, so the whole event is its title and the text holds only what is written. */}
+                  {edgeEvents.map(({ id, text, px, py }) => (
+                    <g key={id}>
+                      <title>{text}</title>
+                      {/* Under the line into the state, halfway along its last column. */}
+                      <text x={px - MAP_DX / 2} y={py + MAP_EDGE_LABEL_FONT * 1.4} className="map-edge-label" data-testid={`${testId}-edge-${id}`}>
+                        {clip(text, MAP_EDGE_LABEL_CHARS)}
+                      </text>
+                    </g>
+                  ))}
+                  {linkEvents.map(({ link, x, y }) => (
+                    <g key={link.id}>
+                      <title>{link.text}</title>
+                      {/* At the arc's apex, outside the curve. */}
+                      <text x={x} y={y} className="map-edge-label" data-testid={`${testId}-link-${link.id}`}>
+                        {clip(link.text, MAP_EDGE_LABEL_CHARS)}
+                      </text>
+                    </g>
+                  ))}
+                </g>
+              )}
               {labels.length > 0 && (
                 <g data-testid={`${testId}-labels`} textAnchor="middle">
                   {labels.map(({ node, px, py }) => {
                     const event = drawing.eventFor(node.id);
-                    const onEdge = withEvents ? edgeText(node) : null;
                     const className = ["map-label", drawing.active.has(node.id) ? "map-label-active" : "", event !== null ? "map-label-live" : ""].filter(Boolean).join(" ");
                     const activate = () => {
                       if (!moved.current) pick(node.id, px, py);
@@ -546,19 +620,6 @@ function MapViewport({
                         <text x={px} y={py - MAP_LABEL_FONT * 0.75} fontSize={MAP_LABEL_FONT} className={className}>
                           {clip(node.key, MAP_LABEL_CHARS)}
                         </text>
-                        {onEdge !== null && (
-                          // Under the line into the state, halfway along its last column.
-                          <text
-                            x={px - MAP_DX / 2}
-                            y={py + MAP_EDGE_LABEL_FONT * 1.4}
-                            fontSize={MAP_EDGE_LABEL_FONT}
-                            fontFamily={MONOSPACE_FONT_FAMILY}
-                            className="map-edge-label"
-                            data-testid={`${testId}-edge-${node.id}`}
-                          >
-                            {clip(onEdge, MAP_EDGE_LABEL_CHARS)}
-                          </text>
-                        )}
                       </g>
                     );
                   })}

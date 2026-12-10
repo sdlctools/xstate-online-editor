@@ -49,8 +49,11 @@ const mount = (entry = "/dev/theme-editor?theme=console") =>
 */
 const userEvent = userEventApi.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
 
-/** A section's tab, by its title — a badged one's name goes on to count its contrast failures. */
-const tab = (title: string) => screen.getByRole("tab", { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(,|$)`) });
+/**
+ * A section's tab, by its title — a badged one's name goes on to count its contrast failures. The count is visually
+ * hidden (position: absolute, so a block), and the name computation puts a space around a block: "light , 3 …".
+ */
+const tab = (title: string) => screen.getByRole("tab", { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} ?(,|$)`) });
 const panel = () => screen.getByRole("tabpanel");
 const openSection = async (title: string) => {
   await userEvent.click(tab(title));
@@ -177,7 +180,7 @@ describe("the theme editor", { timeout: 60_000 }, () => {
     await retype("Text", "#dddddd");
     // On the page, the paper and the rail.
     expect(screen.getByTestId("theme-editor-badge-palette-light")).toHaveTextContent("3");
-    expect(tab("Palette — light")).toHaveAccessibleName("Palette — light, 3 contrast failures");
+    expect(tab("Palette — light")).toHaveAccessibleName(/^Palette — light ?, 3 contrast failures$/);
     expect(summary).toHaveTextContent(/, 3 fail$/);
     expect(screen.getByRole("textbox", { name: "Text" })).toHaveAccessibleDescription(/at worst — text\.primary on [^,]+, needs 4\.5:1\. 3 of 3 checks fail AA\./);
   });

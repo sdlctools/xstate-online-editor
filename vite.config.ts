@@ -117,6 +117,19 @@ export default defineConfig({
     */
     testTimeout: 20000,
     /*
+      Fake timers leave `setImmediate` real: jsdom (31+) queues a <style>
+      element's load task through it, so faking it would count every style
+      emotion inserts as a pending timer and hold those tasks back. Vitest's
+      default list (every timer but nextTick and queueMicrotask) without it,
+      as `toFake` (a test's own `toFake` replaces it; `toNotFake` would clash).
+    */
+    fakeTimers: {
+      toFake: [
+        'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'hrtime', 'performance',
+        'requestAnimationFrame', 'cancelAnimationFrame', 'requestIdleCallback', 'cancelIdleCallback', 'Intl', 'Temporal',
+      ],
+    },
+    /*
       Two groups, split by file name so no test moves to join one:
       - `unit`: every `*.test.ts` — pure logic; none renders (`yarn test:unit`).
       - `ui`: every `*.test.tsx` — components and screens on jsdom (`yarn test:ui`).

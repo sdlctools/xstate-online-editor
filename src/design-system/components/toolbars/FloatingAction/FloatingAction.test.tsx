@@ -14,7 +14,10 @@ describe("FloatingAction", () => {
     const style = getComputedStyle(button);
     expect(style.position).toBe("fixed");
     // Above the footer's height when the shell publishes one, above the foot (0) when it does not.
-    expect(style.insetBlockEnd).toBe(`calc(var(${SHELL_FOOTER_HEIGHT_VAR}, 0px) + ${FLOATING_ACTION_GAP_PX}px)`);
+    expect(style.insetBlockEnd).toBe(`${FLOATING_ACTION_GAP_PX}px`);
+    document.documentElement.style.setProperty(SHELL_FOOTER_HEIGHT_VAR, "40px");
+    expect(getComputedStyle(button).insetBlockEnd).toBe(`${40 + FLOATING_ACTION_GAP_PX}px`);
+    document.documentElement.style.removeProperty(SHELL_FOOTER_HEIGHT_VAR);
     expect(button).toHaveClass("MuiFab-primary");
     await userEvent.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);

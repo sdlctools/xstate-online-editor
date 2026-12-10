@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import ts from "typescript";
+// The TypeScript 6.0 compiler API: TypeScript 7 (the native tsc) ships none.
+import ts from "@typescript/typescript6";
 
 import type { ThemeDefinition } from "../design-system/themes/types";
 

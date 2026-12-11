@@ -18,13 +18,13 @@ import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
 import FolderSpecialRoundedIcon from "@mui/icons-material/FolderSpecialRounded";
-import SmartToyRoundedIcon from "@mui/icons-material/SmartToyRounded";
 import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
 
 import type { LocalizedText } from "../../../lib/localizedText";
 import type { NavBranch } from "../../main/navBranches";
 import type { NavFolder } from "../../main/navFolders";
 import type { NavHint, NavItem } from "../../main/navItems";
+import EntryMachineIcon from "./EntryMachineIcon";
 import type { FileMachines } from "./machineExports";
 import { machineFilesKey, type MachineFilesSnapshot } from "./machineFiles";
 import { ENTRY_FILE, orderedPaths } from "./projectFiles";
@@ -46,10 +46,10 @@ export const projectRoute = (kind: ProjectKind, id: string, path?: string) =>
   `/${kind === "example" ? "examples" : "projects"}/${encodeURIComponent(id)}${path === undefined ? "" : `/${encodePath(path)}`}`;
 
 /**
- * The icons of a project's files: its entry (the root machine: the filled robot), a file that defines a machine (the
- * same robot, outlined: the same kind of thing), any other file (a page).
+ * The icons of a project's files: its entry (the root machine: the robot with a badge, `EntryMachineIcon`), a file
+ * that defines a machine (the same robot: the same kind of thing), any other file (a page).
  */
-export const ENTRY_FILE_ICON: SvgIconComponent = SmartToyRoundedIcon;
+export const ENTRY_FILE_ICON = EntryMachineIcon as unknown as SvgIconComponent;
 export const MACHINE_FILE_ICON: SvgIconComponent = SmartToyOutlinedIcon;
 export const PLAIN_FILE_ICON: SvgIconComponent = DescriptionOutlinedIcon;
 

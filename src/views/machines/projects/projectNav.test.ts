@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
-import SmartToyRoundedIcon from "@mui/icons-material/SmartToyRounded";
 
 import { folderPath, navTree, type NavTreeNode } from "../../main/navTree";
 import {
@@ -51,8 +50,8 @@ describe("the Examples branch", () => {
     // A project is a folder, drawn as the groups are; its entry keeps the icon of the file that runs.
     expect(branch.folder.children?.[0].icon).toBe(FolderRoundedIcon);
     expect(branch.folder.children?.flatMap((folder) => (folder.children ?? [folder]).map((sub) => sub.icon))).toEqual(Array(4).fill(FolderRoundedIcon));
-    expect(branch.items.filter((item) => item.to.endsWith("/main.ts")).every((item) => item.icon === SmartToyRoundedIcon)).toBe(true);
-    expect(branch.items.find((item) => item.to === "/examples/a/x.ts")?.icon).not.toBe(SmartToyRoundedIcon);
+    expect(branch.items.filter((item) => item.to.endsWith("/main.ts")).every((item) => item.icon === ENTRY_FILE_ICON)).toBe(true);
+    expect(branch.items.find((item) => item.to === "/examples/a/x.ts")?.icon).not.toBe(ENTRY_FILE_ICON);
     expect(branch.items.map((item) => [item.to, item.folder, item.label, item.keepSearch])).toEqual([
       ["/examples/a/main.ts", "examples/basics/a", { en: "main.ts" }, true],
       ["/examples/a/x.ts", "examples/basics/a", { en: "x.ts" }, true],

@@ -6,8 +6,8 @@ import type en from "./en";
  */
 const he: typeof en = {
   app: {
-    brandText: "Settle",
-    description: "סביבת הריצה v2 של Settle: מכונת XState שנכתבת, משורטטת ומורצת, ונראית מכל אחד מהשחקנים שלה.",
+    brandText: "agentic-state",
+    description: "agentic-state: סביבת עבודה לפרויקטים של XState, שבה כל מכונה נכתבת, משורטטת ומורצת, ונראית מכל אחד מהשחקנים שלה.",
   },
   nav: {
     ariaLabel: "ניווט ראשי",
@@ -129,7 +129,7 @@ const he: typeof en = {
       errors: {
         empty: "אין מה לקמפל: main.ts ריק. כתבו מכונה, או פתחו דוגמה.",
         noMachine: "main.ts אינו מייצא מכונה: export const machine = setup({ … }).createMachine({ … }).",
-        badImport: "לפי שם אפשר לייבא רק את xstate ואת ‎@settle/evaluator, לא את „{{module}}”; את קובצי הפרויקט עצמו מייבאים בנתיב יחסי (‎./events).",
+        badImport: "לפי שם אפשר לייבא רק את xstate, לא את „{{module}}”; את קובצי הפרויקט עצמו מייבאים בנתיב יחסי (‎./events).",
         notFound: "אין בפרויקט קובץ „{{module}}”.",
         outside: "„{{module}}” נמצא מחוץ לפרויקט: פרויקט מייבא רק את הקבצים שלו.",
         noEntry: "אין בפרויקט main.ts: קובץ הכניסה מייצא את המכונה.",
@@ -240,13 +240,11 @@ const he: typeof en = {
         runtimeV1: "סביבת ריצה v1",
         basics: "יסודות",
         orchestration: "תזמור",
-        settle: "המכונות של Settle",
       },
       readOnly: "דוגמה מובנית: לקריאה בלבד. שכפלו אותה כדי לערוך.",
       clone: "שכפול",
       cloneTitle: "{{title}} (שלך)",
       cloneTitleN: "{{title}} (שלך {{n}})",
-      migratedTitle: "קוד שמור (מלפני הפרויקטים)",
       loading: "טוען את הפרויקט…",
       compiled: "פרויקט TypeScript: ‏{{count}} מצבים",
       saving: "שומר…",
@@ -304,7 +302,7 @@ const he: typeof en = {
         empty: "תנו לקובץ שם.",
         invalid: "השתמשו באותיות לטיניות, ספרות, „.”, „_” ו־„-”, ותיקיות מופרדות ב־„/” (lib/utils.ts).",
         extension: "סיימו את השם ב־‎.ts, ‏‎.mts, ‏‎.js, ‏‎.mjs או ‎.json.",
-        reserved: "settle.json מתאר את הפרויקט בדיסק: בחרו שם אחר.",
+        reserved: "agentic-state.json מתאר את הפרויקט בדיסק: בחרו שם אחר.",
         taken: "כבר יש בפרויקט קובץ בשם הזה.",
         same: "הקלידו את השם החדש של הקובץ.",
       },

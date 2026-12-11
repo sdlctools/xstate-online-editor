@@ -141,10 +141,10 @@ function TransitionLine({ children }: { children: ReactNode }) {
 const plainList = { listStyle: "none", m: 0, p: 0, display: "flex", flexDirection: "column", gap: 0.25 } as const;
 
 /**
- * **The Linear view**: a machine along its success path (`linearModel.ts`) — a line of steps left to right, as the
- * jira-sdlc web app's stage strip draws an issue's stages (a dot each — a check once passed, primary and ringed where
- * the machine is, outlined still to come — the name and a status line under it, joined by a line that turns green as
- * far as the machine has gone), each connector labelled with the events to the next step.
+ * **The Linear view**: a machine along its success path (`linearModel.ts`) — a line of steps left to right, drawn as
+ * a stage strip (a dot each — a check once passed, primary and ringed where the machine is, outlined still to come —
+ * the name and a status line under it, joined by a line that turns green as far as the machine has gone), each
+ * connector labelled with the events to the next step.
  *
  * A grid: a column per step and per connector, a row per level — the main path (each step's dot, name, status, its
  * actions-only events and its other ways out, ↩ back / → ahead), then a row per depth of substates that any step has

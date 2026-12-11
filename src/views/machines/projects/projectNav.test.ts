@@ -14,13 +14,13 @@ import {
   projectRoute,
 } from "./projectNav";
 import type { StoredProject } from "./projectStore";
-import { SHIPPED_PROJECTS, type ShippedProject } from "./shipped";
+import type { ShippedProject } from "./shipped";
 
 /** A node's shape: a folder as `{ id: [children] }`, a screen as its route. */
 const shape = (nodes: readonly NavTreeNode[]): unknown[] =>
   nodes.map((node) => (node.kind === "folder" ? { [node.id]: shape(node.children ?? []) } : node.to));
 
-const project = (id: string, group: ShippedProject["group"], files: string[]): ShippedProject => ({ id, title: { en: id }, group, files, load: async () => null });
+const project = (id: string, group: ShippedProject["group"], files: string[]): ShippedProject => ({ id, title: { en: id }, group, files, load: async () => ({}) });
 
 describe("the projects' addresses", () => {
   it("are the project's own, or a file's, its path's segments encoded", () => {
@@ -70,7 +70,6 @@ describe("the Examples branch", () => {
       "examples/runtimeV1",
       "examples/basics",
       "examples/orchestration",
-      ...(SHIPPED_PROJECTS.some((p) => p.group === "settle") ? ["examples/settle"] : []),
     ]);
     expect(shape(groups.slice(0, 1))).toEqual([
       {

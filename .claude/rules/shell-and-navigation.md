@@ -103,7 +103,7 @@ per group (`keepFolder`), in it a **destination folder** per project (its name l
 **My projects**, joins once the reader has a clone (`/projects/<id>/<file>`): the branches' data changes while the page
 is open, so `Sidebar` subscribes to it (`subscribeNavBranches`) and builds the tree anew (`navTree(data)`); a route
 that had no chain before the data came (a reload at a clone's address) opens its chain then. A new example is a folder
-in `app/examples/`, nothing here.
+in `examples/`, nothing here.
 The rest of the machinery (destination folders, the rail's menus of a destination) is kept and tested over fixture
 trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
 

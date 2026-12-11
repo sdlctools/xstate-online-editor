@@ -1,6 +1,5 @@
 /**
- * **My projects**: the reader's own projects, each a clone of a shipped example (or the code saved before there were
- * projects, `migration.ts`), kept in the browser.
+ * **My projects**: the reader's own projects, each a clone of a shipped example, kept in the browser.
  *
  * - **A stored project** is `{ id, title, files, origin: { exampleId, files }, created, updated }`: `origin` is what it
  *   was made from (the example's id and its files then, or `null` and the imported code), so "Reset changes" brings
@@ -52,23 +51,18 @@ const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 /** What a new project is made of. */
 export type NewProject = { title: string; files: ProjectFiles; origin: { exampleId: string | null; files: ProjectFiles } };
 
-/**
- * The reader's projects, in the order they were made. `afterLoad` runs once, when the list is first in (the
- * migration of the code saved before projects).
- */
+/** The reader's projects, in the order they were made. */
 export class ProjectStore {
   private projects: readonly StoredProject[] = [];
   private listeners = new Set<() => void>();
   private loadedFlag = false;
   /** The list is in: every change waits for it, so the list arriving never overwrites one. */
-  private readonly listed: Promise<void>;
-  /** The list is in, and what follows the load (the migration) is done. */
   readonly ready: Promise<void>;
   private readonly backend: ProjectBackend;
 
-  constructor(backend: ProjectBackend, afterLoad?: (store: ProjectStore) => Promise<void>) {
+  constructor(backend: ProjectBackend) {
     this.backend = backend;
-    this.listed = backend
+    this.ready = backend
       .list()
       .catch(() => [] as StoredProject[])
       .then((list) => {
@@ -76,9 +70,6 @@ export class ProjectStore {
         this.loadedFlag = true;
         this.emit();
       });
-    this.ready = this.listed.then(async () => {
-      if (afterLoad !== undefined) await afterLoad(this).catch(() => undefined);
-    });
   }
 
   /** Has the list come in? Before it has, the store is empty and an unknown id may still arrive. */
@@ -109,7 +100,7 @@ export class ProjectStore {
 
   /** A new project, in the list as soon as the list is in, and written behind. */
   async create(made: NewProject): Promise<StoredProject> {
-    await this.listed;
+    await this.ready;
     const now = Date.now();
     let id = newId();
     while (this.get(id) !== undefined) id = newId();
@@ -128,7 +119,7 @@ export class ProjectStore {
 
   /** A project's title or files changed: in the list at once, written behind. An unknown id is ignored. */
   async update(id: string, change: { title?: string; files?: ProjectFiles }): Promise<void> {
-    await this.listed;
+    await this.ready;
     const current = this.get(id);
     if (current === undefined) return;
     const next: StoredProject = {
@@ -142,7 +133,7 @@ export class ProjectStore {
   }
 
   async remove(id: string): Promise<void> {
-    await this.listed;
+    await this.ready;
     this.replace(this.projects.filter((project) => project.id !== id));
     await this.backend.remove(id);
   }

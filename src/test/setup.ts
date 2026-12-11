@@ -58,7 +58,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
   installMatchMedia();
   localStorage.clear();
-  // The reader's projects: none, and nothing migrated yet (made again, over memory, when the next case reads it).
+  // The reader's projects: none (made again, over memory, when the next case reads it).
   resetProjectStore();
   // Which of the reader's projects' files define a machine: forgotten with them (the shipped examples' answers kept).
   resetMachineFiles();

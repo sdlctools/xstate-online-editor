@@ -8,7 +8,7 @@
  * - **Each file** is TypeScript (or JavaScript) turned into CommonJS by sucrase, its lines kept, and run with a
  *   `require` of its own; a `.json` file is its parsed value.
  * - **Relative imports resolve** as Node's and Vite's do ({@link resolveImport}); `..` may climb to the project's
- *   folder, never above it. **Bare imports** come only from the allow-list given (`xstate`, Settle's evaluator).
+ *   folder, never above it. **Bare imports** come only from the allow-list given (`xstate`).
  * - **Modules are cached**, each run once, and a **cycle** gets the importer's exports as they are at that moment,
  *   as CommonJS does (sucrase reads an import's names off the module object at use, so a name filled in later is
  *   seen once it is).
@@ -108,14 +108,14 @@ export function jsonErrorPlace(message: string, text: string): { line?: number; 
 }
 
 /** The scheme each file runs under (`//# sourceURL`), so a stack names the project's file. */
-const SOURCE_URL_PREFIX = "settle-project:///";
+const SOURCE_URL_PREFIX = "agentic-state-project:///";
 /** `new Function` puts two lines before the body (V8); sucrase keeps the source's lines. */
 const FUNCTION_HEADER_LINES = 2;
 
 /** A throw's place in the project: the first frame of its stack in one of the project's files (V8's and Firefox's). */
 function runtimePlace(error: unknown): { file?: string; line?: number; column?: number } {
   const stack = error instanceof Error ? (error.stack ?? "") : "";
-  const m = /settle-project:\/\/\/([^\s():]+):(\d+):(\d+)/.exec(stack);
+  const m = /agentic-state-project:\/\/\/([^\s():]+):(\d+):(\d+)/.exec(stack);
   if (!m) return {};
   const line = Number(m[2]) - FUNCTION_HEADER_LINES;
   return { file: decodeURI(m[1]), ...(line >= 1 ? { line, column: Number(m[3]) } : {}) };

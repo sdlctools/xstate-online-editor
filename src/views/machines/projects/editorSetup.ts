@@ -14,7 +14,6 @@
  */
 import { decomposeColor, hslToRgb } from "@mui/material/styles";
 
-import { EVALUATOR_MODULE } from "../playground/compile";
 import type { ProjectKind } from "./projectNav";
 import type { ProjectFiles } from "./projectFiles";
 
@@ -75,10 +74,9 @@ const NODE_MODULES = "file:///node_modules";
  * - **`xstate`**: the app's own installed declarations (`xstate`'s `exports` give `dist/xstate.cjs.d.(m)ts` as its types,
  *   which re-export `dist/declarations/src/index.d.ts`; they import nothing outside the package), each at its place
  *   under `file:///node_modules/xstate/`, keyed as read (`/node_modules/xstate/dist/…`), and an `index.d.ts` that is
- *   the package's entry (with no `package.json`, the bundler resolution falls back to it);
- * - **Settle's evaluator** (`@settle/evaluator`): the repo's `engine/evaluator.d.mts` as that package's `index.d.ts`.
+ *   the package's entry (with no `package.json`, the bundler resolution falls back to it).
  */
-export function extraLibsOf(xstate: Readonly<Record<string, string>>, evaluator: string): ExtraLib[] {
+export function extraLibsOf(xstate: Readonly<Record<string, string>>): ExtraLib[] {
   const libs = Object.entries(xstate)
     .filter(([key]) => key.startsWith("/node_modules/xstate/"))
     .map(([key, content]) => ({ filePath: `file://${key}`, content }))
@@ -86,14 +84,13 @@ export function extraLibsOf(xstate: Readonly<Record<string, string>>, evaluator:
   return [
     ...libs,
     { filePath: `${NODE_MODULES}/xstate/index.d.ts`, content: 'export * from "./dist/declarations/src/index";\n' },
-    { filePath: `${NODE_MODULES}/${EVALUATOR_MODULE}/index.d.ts`, content: evaluator },
   ];
 }
 
 // ─── The loader's error ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The owner of the loader's markers, beside TypeScript's own. */
-export const LOADER_MARKER_OWNER = "settle";
+export const LOADER_MARKER_OWNER = "agentic-state";
 
 /** A marker on one of the project's files: 1-based lines and columns, Monaco's `IMarkerData` place and message. */
 export type LoaderMarker = {
@@ -161,7 +158,7 @@ export type EditorThemeData = {
 };
 
 /** The theme's name in Monaco: one, redefined on every change (light/dark, another theme). */
-export const EDITOR_THEME_NAME = "settle";
+export const EDITOR_THEME_NAME = "agentic-state";
 
 const hex2 = (n: number) =>
   Math.round(Math.min(255, Math.max(0, n)))

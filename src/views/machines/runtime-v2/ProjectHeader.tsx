@@ -12,7 +12,7 @@ import type { OpenProjectApi } from "./useOpenProject";
 
 /**
  * **Runtime v2's header: where the project is**, the sidebar's path to it (the design system's `Breadcrumbs`):
- * `Examples › <group> › <project>` for a shipped example (a Settle machine's group is "Settle machines"),
+ * `Examples › <group> › <project>` for a shipped example,
  * `My projects › <project>` for a clone. Examples, My projects and a group have no page of their own, so they are
  * words; the project is where the reader is, and **it is the page's `h1`**: the trail's current item
  * (`aria-current="page"`, its look) rendered as the heading (`currentComponent`), so the shell's hidden one steps

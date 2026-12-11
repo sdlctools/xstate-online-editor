@@ -14,8 +14,8 @@ export const ENTRY_FILE = "main.ts";
 export const SOURCE_EXTENSIONS = [".ts", ".mts", ".js", ".mjs"] as const;
 export const PROJECT_FILE_EXTENSIONS = [...SOURCE_EXTENSIONS, ".json"] as const;
 
-/** A project's own description on disk (`settle.json`): never one of its files. */
-export const META_FILE = "settle.json";
+/** A project's own description on disk (`agentic-state.json`): never one of its files. */
+export const META_FILE = "agentic-state.json";
 
 /** Why a name can't be a file's: worded by the screen (`machines.projects.fileName.<reason>`). */
 export type FileNameProblem = "empty" | "invalid" | "extension" | "reserved" | "taken";
@@ -26,7 +26,7 @@ const SEGMENT = /^[A-Za-z0-9_.-]+$/;
 /**
  * What is wrong with `name` as a new path among `files` (`null`: nothing): empty; not a relative path of plain
  * segments (`lib/utils.ts`, no `..`, no leading `/`, no spaces); not ending in a file type a project holds; the
- * project's `settle.json`; or another file's. `current` is the file being renamed, which may keep its name.
+ * project's `agentic-state.json`; or another file's. `current` is the file being renamed, which may keep its name.
  */
 export function fileNameProblem(name: string, files: ProjectFiles, current?: string): FileNameProblem | null {
   const path = name.trim();

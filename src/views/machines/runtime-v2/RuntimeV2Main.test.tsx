@@ -8,7 +8,6 @@ import { exampleFiles } from "../../../test/exampleFiles";
 import { appRoutes } from "../../../routes";
 import { fakeEditorOf, fakeMonaco } from "../../../test/fakeMonacoHost";
 import { renderApp } from "../../../test/renderApp";
-import { LEGACY_CODE_STORAGE_KEY } from "../projects/migration";
 import { myProjects, projectStore } from "../projects/myProjects";
 import { SHIPPED_PROJECTS } from "../projects/shipped";
 import { SNAPSHOT_STORAGE_KEY } from "./storage";
@@ -95,7 +94,7 @@ describe("Runtime v2", () => {
 
   it("opens on Runtime v2's example, read only, its entry's tab open, its controls grouped by namespace", async () => {
     await openPage();
-    await waitFor(() => expect(document.title).toBe("Draft: the station, gates and runs by request — Settle"));
+    await waitFor(() => expect(document.title).toBe("Draft: the station, gates and runs by request — agentic-state"));
     const code = await editor();
     expect(code).toHaveTextContent("Runtime v2: Runtime v1's issue flow, reworked");
     expect(code).toHaveAttribute("aria-readonly", "true");
@@ -172,7 +171,7 @@ describe("a shipped example's address", () => {
     await openPage("?tab=status", "/examples/starter");
     await waitFor(() => expect(state()).toHaveTextContent("Initial state"));
     expect(screen.getByRole("tab", { name: "Status" })).toHaveAttribute("aria-selected", "true");
-    expect(document.title).toBe(`${STARTER_TITLE} — Settle`);
+    expect(document.title).toBe(`${STARTER_TITLE} — agentic-state`);
     expect(within(nav()).getByRole("link", { name: STARTER_TITLE })).toHaveAttribute("aria-current", "page");
     expect(within(nav()).getByRole("button", { name: "Basics" })).toHaveAttribute("aria-expanded", "true");
     expect(within(nav()).getByRole("link", { name: "Runtime v2" })).not.toHaveAttribute("aria-current");
@@ -243,7 +242,7 @@ describe("a shipped example's address", () => {
     const trail = screen.getByRole("navigation", { name: "איפה הפרויקט" });
     expect(within(trail).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["דוגמאות", "יסודות", "התחלה: מצבים, תנאי, מצב הורה"]);
     expect(screen.getByRole("heading", { level: 1, name: "התחלה: מצבים, תנאי, מצב הורה" })).toHaveAttribute("aria-current", "page");
-    await waitFor(() => expect(document.title).toBe("התחלה: מצבים, תנאי, מצב הורה — Settle"));
+    await waitFor(() => expect(document.title).toBe("התחלה: מצבים, תנאי, מצב הורה — agentic-state"));
     expect(screen.getByRole("button", { name: "שכפלו אותה כדי להוסיף קבצים" })).toBeDisabled();
   });
 });
@@ -381,7 +380,7 @@ describe("a clone", () => {
     await user.click(screen.getByRole("button", { name: "Rename" }));
     expect(within(nav()).getByRole("link", { name: "My machine" })).toHaveAttribute("href", `/projects/${id}?tab=code`);
     expect(within(trail()).getByRole("heading", { level: 1, name: "My machine" })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe("My machine — Settle"));
+    await waitFor(() => expect(document.title).toBe("My machine — agentic-state"));
 
     await fromMenu(user, "Delete project");
     await user.click(await screen.findByRole("button", { name: "Delete" }));
@@ -579,7 +578,7 @@ describe("the editor (Monaco, its stand-in here)", () => {
 });
 
 describe("the header", () => {
-  it("is where the project is, the project its h1 (no file): an example's group, a Settle machine's, a clone's My projects", async () => {
+  it("is where the project is, the project its h1 (no file): an example's group, another group's, a clone's My projects", async () => {
     const user = userEvent.setup();
     const { router } = await openPage("?tab=code", "/examples/runtime-v2/station.ts");
     await editor("station.ts");
@@ -594,16 +593,16 @@ describe("the header", () => {
     // The one h1: the shell's hidden one stepped aside; the main landmark and the page's title say the project.
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("main")).toHaveAccessibleName(draft);
-    await waitFor(() => expect(document.title).toBe(`${draft} — Settle`));
+    await waitFor(() => expect(document.title).toBe(`${draft} — agentic-state`));
     expect(screen.getByTestId("playground-compiled")).toHaveTextContent(/^TypeScript project: \d+ states$/);
     // No subtitle any more.
     expect(screen.queryByText(/The issue flow reworked/)).not.toBeInTheDocument();
 
-    const settle = SHIPPED_PROJECTS.find((project) => project.group === "settle")!;
-    await router.navigate(`/examples/${settle.id}?tab=code`);
-    await waitFor(() => expect(trailText()).toEqual(["Examples", "Settle machines", settle.title.en]));
-    expect(screen.getByRole("heading", { level: 1, name: settle.title.en })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe(`${settle.title.en} — Settle`));
+    const orchestrator = SHIPPED_PROJECTS.find((project) => project.group === "orchestration")!;
+    await router.navigate(`/examples/${orchestrator.id}?tab=code`);
+    await waitFor(() => expect(trailText()).toEqual(["Examples", "Orchestration", orchestrator.title.en]));
+    expect(screen.getByRole("heading", { level: 1, name: orchestrator.title.en })).toBeInTheDocument();
+    await waitFor(() => expect(document.title).toBe(`${orchestrator.title.en} — agentic-state`));
 
     await router.navigate("/examples/starter?tab=code");
     // Its files in (the trail knows the title before): Clone has something to copy.
@@ -611,7 +610,7 @@ describe("the header", () => {
     await cloneIt(user, router);
     expect(trailText()).toEqual(["My projects", `${STARTER_TITLE} (yours)`]);
     expect(screen.getByRole("heading", { level: 1, name: `${STARTER_TITLE} (yours)` })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe(`${STARTER_TITLE} (yours) — Settle`));
+    await waitFor(() => expect(document.title).toBe(`${STARTER_TITLE} (yours) — agentic-state`));
     await expectNoAxeViolations(document.documentElement, { enable: PAGE_STRUCTURE_RULES });
   });
 });
@@ -655,17 +654,5 @@ describe("the Actor select", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByTestId("playground-tabs-rail-actor-popover")).not.toBeInTheDocument());
     expect(screen.getByRole("tabpanel")).toHaveTextContent("ready");
-  });
-});
-
-describe("the code saved before projects", () => {
-  it("is in My projects once the page opens, as its own project", async () => {
-    const saved = STARTER.replace('id: "starter"', 'id: "mine"');
-    localStorage.setItem(LEGACY_CODE_STORAGE_KEY, saved);
-    await openPage();
-    await userEvent.setup().click(await within(nav()).findByRole("button", { name: "My projects" }));
-    const link = within(nav()).getByRole("link", { name: "Saved code (from before projects)" });
-    expect(link.getAttribute("href")).toMatch(/^\/projects\/[a-z0-9]+$/);
-    expect(myProjects()[0].origin).toEqual({ exampleId: null, files: { "main.ts": saved } });
   });
 });

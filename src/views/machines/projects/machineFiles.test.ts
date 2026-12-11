@@ -4,7 +4,6 @@ import { waitFor } from "@testing-library/react";
 import { exampleFiles } from "../../../test/exampleFiles";
 import { DETECT_DELAY_MS, machineFilesKey, machineFilesSnapshot, subscribeMachineFiles } from "./machineFiles";
 import { projectStore } from "./myProjects";
-import { SHIPPED_PROJECTS } from "./shipped";
 
 /** Read the answers as the sidebar does: subscribed (which starts the work), until the test ends. */
 const reading = () => {
@@ -17,7 +16,7 @@ const MACHINE = 'import { createMachine } from "xstate";\nexport const machine =
 const HELPER = 'import { createMachine } from "xstate";\nexport const helper = createMachine({ id: "h" });\n';
 
 describe("which files of every project define a machine", () => {
-  it("reads the shipped examples once the first reader comes: Runtime v2's, and a Settle machine's entry", async () => {
+  it("reads the shipped examples once the first reader comes: Runtime v2's, and the starter's entry", async () => {
     const { off } = reading();
     await waitFor(() =>
       expect(machineFilesSnapshot()[machineFilesKey("example", "runtime-v2")]).toEqual({
@@ -29,8 +28,7 @@ describe("which files of every project define a machine", () => {
         "station.ts": ["station"],
       }),
     );
-    const settle = SHIPPED_PROJECTS.find((project) => project.group === "settle");
-    if (settle !== undefined) await waitFor(() => expect(machineFilesSnapshot()[machineFilesKey("example", settle.id)]).toEqual({ "main.ts": ["machine"] }));
+    await waitFor(() => expect(machineFilesSnapshot()[machineFilesKey("example", "starter")]).toEqual({ "main.ts": ["machine"] }));
     off();
   });
 

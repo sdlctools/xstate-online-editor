@@ -4,7 +4,7 @@
  * A project is a folder of modules as Stately's Code tab exports one (TypeScript, `import { setup } from "xstate"`,
  * `export const machine = setup({...}).createMachine({...})`), importing each other by relative paths: the loader
  * (`../projects/loader.ts`) runs its entry, `main.ts`, and what it imports, with a `require` that knows only the
- * project's files and the modules given (`xstate`, and the repo's evaluator for Settle's machines). The machine is
+ * project's files and the modules given (`xstate`). The machine is
  * the entry's export named `machine`, else the entry's exports themselves when they are one, else its first export
  * that is one. The entry may also export `payloads` — a sample payload per event type, which the simulation sends
  * when its own payload field is empty.
@@ -20,7 +20,6 @@
 import * as xstate from "xstate";
 import type { AnyStateMachine } from "xstate";
 
-import { decide } from "../engine";
 import { loadEveryFile, type LoadError } from "../projects/loader";
 import { isMachine, machinesOfFiles, type FileMachines, type MachineSources } from "../projects/machineExports";
 import { ENTRY_FILE, type ProjectFiles } from "../projects/projectFiles";
@@ -47,14 +46,8 @@ export type Compiled = {
 
 export type CompileResult = { ok: true; value: Compiled } | { ok: false; error: CompileError };
 
-/** The one module name the evaluator is offered under, besides `xstate`. */
-export const EVALUATOR_MODULE = "@settle/evaluator";
-
-/** What a project's bare imports may load: XState (the app's own) and Settle's evaluator. */
-export const PLAYGROUND_MODULES: Readonly<Record<string, unknown>> = {
-  xstate,
-  [EVALUATOR_MODULE]: { decide },
-};
+/** What a project's bare imports may load: XState (the app's own). */
+export const PLAYGROUND_MODULES: Readonly<Record<string, unknown>> = { xstate };
 
 /** An XState machine: the app's XState's `StateMachine`, else one shaped as it (`machineExports.ts`). */
 export { isMachine };

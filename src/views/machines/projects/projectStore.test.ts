@@ -5,16 +5,14 @@ import { memoryBackend, ProjectStore, type StoredProject } from "./projectStore"
 const origin = { exampleId: "starter", files: { "main.ts": "// starter" } };
 
 describe("the project store", () => {
-  it("loads the backend's projects once, oldest first, then runs what follows the load", async () => {
+  it("loads the backend's projects once, oldest first", async () => {
     const stored = (id: string, created: number): StoredProject => ({ id, title: id, files: {}, origin, created, updated: created });
-    const afterLoad = vi.fn(async () => {});
-    const store = new ProjectStore(memoryBackend([stored("b", 2), stored("a", 1)]), afterLoad);
+    const store = new ProjectStore(memoryBackend([stored("b", 2), stored("a", 1)]));
     expect(store.loaded).toBe(false);
     expect(store.list()).toEqual([]);
     await store.ready;
     expect(store.loaded).toBe(true);
     expect(store.list().map((project) => project.id)).toEqual(["a", "b"]);
-    expect(afterLoad).toHaveBeenCalledWith(store);
   });
 
   it("creates, updates and removes a project: in the list at once, written to the backend, listeners told", async () => {

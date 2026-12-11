@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { loadMachine } from "../machineData";
 import { chartOf } from "../playground/chartModel";
 import { compileMachine } from "../playground/compile";
-import { settleMachineCode } from "../playground/examples";
 import { exampleFiles } from "../../../test/exampleFiles";
 
 /** The shipped examples' code, as on disk (`examples/`). */
@@ -159,18 +157,5 @@ describe("the linear view's steps, substates and branches", () => {
     expect(y.transitions.map((t) => t.returnTo)).toEqual(["m.a"]);
     // z is reached by nothing.
     expect(model.unplaced.map((b) => b.key)).toEqual(["z"]);
-  });
-
-  it("draws Settle's issue machine along the rules' states, every other move an exit", async () => {
-    const def = (await loadMachine("issue-layer1"))!;
-    const model = modelOf(settleMachineCode(def));
-    expect(model.source).toBe("explicit");
-    expect(model.steps.map((s) => s.key)).toEqual(def.rules.states.map((s) => s.id));
-    expect(model.steps.slice(0, 4).map((s) => s.key)).toEqual(["ready", "in-progress", "in-review", "approved"]);
-    expect(model.steps[0].next.map((e) => e.label)).toEqual([["always", "IF isTarget(in-progress)"]]);
-    expect(model.steps.every((s) => s.branches.length === 0)).toBe(true);
-    // FACTS on the root applies in any state.
-    expect(model.global).toEqual([]);
-    expect(model.globalActions.map((r) => r.event)).toEqual(["FACTS"]);
   });
 });

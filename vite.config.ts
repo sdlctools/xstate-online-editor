@@ -5,8 +5,6 @@ import { searchForWorkspaceRoot, type Plugin } from 'vite'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 const nodeModules = fileURLToPath(new URL('./node_modules', import.meta.url))
-/** The Settle repository the app sits in: its `engine/` and `machines/`. */
-const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
@@ -18,7 +16,7 @@ const { version } = JSON.parse(readFileSync(new URL('./package.json', import.met
  * only the dev server needs this.
  */
 const examplesAreAddresses = (): Plugin => ({
-  name: 'settle-examples-are-addresses',
+  name: 'examples-are-addresses',
   configureServer(server) {
     server.middlewares.use((req, _res, next) => {
       if (req.method === 'GET' && req.url?.startsWith('/examples/') && (req.headers.accept ?? '').includes('text/html')) req.url = '/index.html'
@@ -45,18 +43,13 @@ export default defineConfig({
     is a link to another checkout's (a git worktree), its real path is
     outside, so it is allowed by name. In a plain clone it adds nothing.
   */
-  /*
-    Settle's app (spike v3) runs on 127.0.0.1:8892, and nowhere else if that is taken (8891 is the v2 spike's app,
-    8890 the old simulator, `sim/`).
-    The machines import the repository's own evaluator (`../engine/evaluator.mjs`, so the browser and the agreement
-    test run the same code): the folder above the app is allowed by name.
-  */
+  /* agentic-state runs on 127.0.0.1:8892, and nowhere else if that is taken (`yarn dev --port <n>` for another). */
   server: {
     host: '127.0.0.1',
     port: 8892,
     strictPort: true,
     fs: {
-      allow: [searchForWorkspaceRoot(process.cwd()), repoRoot, ...(existsSync(nodeModules) ? [realpathSync(nodeModules)] : [])],
+      allow: [searchForWorkspaceRoot(process.cwd()), ...(existsSync(nodeModules) ? [realpathSync(nodeModules)] : [])],
     },
   },
   test: {

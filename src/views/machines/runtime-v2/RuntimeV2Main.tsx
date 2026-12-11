@@ -89,7 +89,7 @@ export default function RuntimeV2Main() {
   // The project the address names, its files, and what may be done with them.
   const project = useOpenProject();
   useUnsavedWorkGuard(project.saving);
-  // The page is the project open: its title is the page's ("<project> — Settle"), as its header's h1 is.
+  // The page is the project open: its title is the page's ("<project> — agentic-state"), as its header's h1 is.
   usePageTitle(project.title, { alone: true });
   const tab = tabOf(params.get("tab"));
   const view = viewOf(params.get("view"));

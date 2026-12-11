@@ -6,9 +6,9 @@
  */
 const en = {
   app: {
-    brandText: "Settle",
+    brandText: "agentic-state",
     /** The site's description — every page's `<meta name="description">` with none of its own (`views/main/DocumentHead.tsx`). */
-    description: "Settle's Runtime v2: an XState machine written, drawn and run, seen from any of its actors.",
+    description: "agentic-state: a studio for XState projects, each machine written, drawn and run, seen from any of its actors.",
   },
   nav: {
     ariaLabel: "Main navigation",
@@ -149,7 +149,7 @@ const en = {
       errors: {
         empty: "Nothing to compile: main.ts is empty. Write a machine, or open an example.",
         noMachine: "main.ts exports no machine: export const machine = setup({ … }).createMachine({ … }).",
-        badImport: "Only xstate and @settle/evaluator can be imported by name, not “{{module}}”; the project's own files are imported by a relative path (./events).",
+        badImport: "Only xstate can be imported by name, not “{{module}}”; the project's own files are imported by a relative path (./events).",
         notFound: "No file of the project is “{{module}}”.",
         outside: "“{{module}}” is outside the project: a project imports only its own files.",
         noEntry: "The project has no main.ts: its entry exports the machine.",
@@ -273,15 +273,12 @@ const en = {
         runtimeV1: "Runtime v1",
         basics: "Basics",
         orchestration: "Orchestration",
-        settle: "Settle machines",
       },
       readOnly: "A shipped example: read-only. Clone it to edit.",
       clone: "Clone",
       /** A clone's first title; `title` is the example's. Then `cloneTitleN`, from 2. */
       cloneTitle: "{{title}} (yours)",
       cloneTitleN: "{{title}} (yours {{n}})",
-      /** The project the code saved before projects becomes (`projects/migration.ts`). */
-      migratedTitle: "Saved code (from before projects)",
       loading: "Loading the project…",
       compiled: "TypeScript project: {{count}} states",
       saving: "Saving…",
@@ -345,7 +342,7 @@ const en = {
         empty: "Give the file a name.",
         invalid: "Use letters, digits, “.”, “_” and “-”, with folders separated by “/” (lib/utils.ts).",
         extension: "End the name with .ts, .mts, .js, .mjs or .json.",
-        reserved: "settle.json describes the project on disk: choose another name.",
+        reserved: "agentic-state.json describes the project on disk: choose another name.",
         taken: "The project already has a file of that name.",
         same: "Type the file's new name.",
       },

@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 import ELK from "elkjs/lib/elk.bundled.js";
 
 import { exampleFiles } from "../../../test/exampleFiles";
-import { loadMachine } from "../machineData";
 import type { ProjectFiles } from "../projects/projectFiles";
 import { activeIds, eventText, eventsOf, valueText } from "./chartModel";
 import { layoutChart, elkGraphOf } from "./chartLayout";
 import { compileMachine, compileProject, type Compiled } from "./compile";
-import { settleMachineCode } from "./examples";
 import { PlaygroundSession } from "./session";
 
 /** The shipped examples' code, as on disk (`examples/`). */
@@ -75,12 +73,8 @@ export const payloads = { flip: { by: "hand" } };`;
     expect(result).toMatchObject({ ok: false, error: { kind: "raw", file: "main.ts" } });
   });
 
-  it("compiles the orchestrator and every Settle machine", async () => {
+  it("compiles the orchestrator", () => {
     expect(compiled(ORCHESTRATOR_CODE).machine.id).toBe("orchestrator");
-    const def = (await loadMachine("issue-layer1"))!;
-    const settle = compiled(settleMachineCode(def));
-    expect(settle.machine.id).toBe(def.config.id);
-    expect(Object.keys(settle.payloads)).toEqual(["FACTS"]);
   });
 });
 
@@ -181,16 +175,6 @@ describe("a simulation session", () => {
     expect(restored.snapshot!.value).toBe("Initial state");
     restored.stop();
   });
-
-  it("runs a Settle machine on FACTS, deciding by the repository's evaluator", async () => {
-    const def = (await loadMachine("issue-layer1"))!;
-    const { machine, payloads } = compiled(settleMachineCode(def));
-    const session = started(new PlaygroundSession(machine));
-    session.send({ type: "FACTS", ...payloads.FACTS });
-    const first = def.cases.find((c) => c.supported)!;
-    expect(session.snapshot!.value).toBe(first.jq.state);
-    session.stop();
-  });
 });
 
 // The smallest chart ELK 0.9.3 threw on, with model order on in its containers: a transition out of a compound state
@@ -199,11 +183,9 @@ const TRIGGER = '{ "id": "x", "initial": "p", "states": { "p": { "initial": "a",
 
 describe("the chart's layout", () => {
   const charts = async () => {
-    const def = (await loadMachine("issue-layer1"))!;
     return {
       starter: compiled(STARTER_CODE).chart,
       orchestrator: compiled(ORCHESTRATOR_CODE).chart,
-      settle: compiled(settleMachineCode(def)).chart,
       // Transitions into a parent's own child, out to the root, and to itself.
       levels: compiled(
         '{ "id": "x", "initial": "p", "states": { "p": { "initial": "a", "on": { "in": ".b", "self": "p", "loop": { "target": "p", "reenter": true } }, "states": { "a": { "on": { "up": "#x.q", "same": "a" } }, "b": {}, "h": { "type": "history" } } }, "q": {} } }',

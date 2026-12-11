@@ -1,6 +1,6 @@
 /**
  * **The projects in the shell's sidebar**: two branches (`views/main/navBranches.ts`), generated from the data.
- * - **Examples**: a folder per group (Runtime v2, Runtime v1, Basics, Orchestration, Settle machines), in it a folder
+ * - **Examples**: a folder per group (Runtime v2, Runtime v1, Basics, Orchestration), in it a folder
  *   per shipped project, in that its files.
  * - **My projects**: a folder per clone, in it its files; drawn only once there is one, and live — a clone added,
  *   renamed or deleted, or a file of one, shows at once (the sidebar subscribes to the store, `navBranches.ts`).

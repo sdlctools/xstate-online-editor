@@ -9,8 +9,8 @@
  *
  * | Hook | Called by | What it tells the shell |
  * | --- | --- | --- |
- * | `usePageTitle(detail)` | a screen with a record or a tab open | its name — "Appearance — Settings — Settle" |
- * | `usePageTitle(detail, { alone: true })` | a screen that is its record (Runtime v2 is the project open) | its name in the screen's place — "Draft — Settle" |
+ * | `usePageTitle(detail)` | a screen with a record or a tab open | its name — "Appearance — Settings — agentic-state" |
+ * | `usePageTitle(detail, { alone: true })` | a screen that is its record (Runtime v2 is the project open) | its name in the screen's place — "Draft — agentic-state" |
  * | `useOwnPageHeading()` | a screen whose design has a visible title | it renders the page's `h1` itself, so the shell's hidden one steps aside |
  *
  * Both are no-ops outside the shell, so a screen test that mounts the screen
@@ -78,8 +78,8 @@ export const PageTitleContext = createContext<PageTitleStore | null>(null);
  * or no record) leaves the screen's own name alone. Call it above a screen's
  * early returns, with whatever it knows so far.
  *
- * `alone`: the name stands in for the screen's rather than before it — "Draft — Settle", not "Draft — Runtime v2 —
- * Settle" — for a screen whose visible `h1` is the record's name, so the title, the `main` landmark's name and the
+ * `alone`: the name stands in for the screen's rather than before it — "Draft — agentic-state", not "Draft — Runtime v2 —
+ * agentic-state" — for a screen whose visible `h1` is the record's name, so the title, the `main` landmark's name and the
  * heading agree. While the name is unknown the screen's own stands, as ever.
  */
 export const usePageTitle = (detail: string | undefined, { alone = false }: { alone?: boolean } = {}): void => {

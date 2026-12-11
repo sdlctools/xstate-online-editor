@@ -18,8 +18,8 @@ export type Reveal = { line: number; column?: number; n: number };
  *
  * - **Every file of the project is a model** (`root`: the project's folder among them), so TypeScript sees the whole
  *   project: types, completion and errors across files, and **go to definition** into another file, which opens it
- *   here as a file tab does (`onOpen`: the page moves the address) and shows the place. XState's and the
- *   evaluator's own types are there too: hovering `setup` shows XState's.
+ *   here as a file tab does (`onOpen`: the page moves the address) and shows the place. XState's own types are
+ *   there too: hovering `setup` shows XState's.
  * - **Edits**: the reader's, in any file (a rename edits several), go to `onEdit` — a clone's autosave and reload.
  *   The page's files are written into the models when they change from outside (`outside`: the project opened, a
  *   file added, Reset changes), never for a keystroke's own change.

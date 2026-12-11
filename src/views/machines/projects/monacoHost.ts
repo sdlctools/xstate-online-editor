@@ -18,7 +18,7 @@
  *   errors across files, go to definition into another file. The models are one project's at a time, kept while
  *   the Code tab is left (undo survives) and disposed when another project's are set.
  * - **The bare modules' types** as extra libraries (`editorTypes.ts`): XState's own declarations under
- *   `file:///node_modules/xstate/`, the evaluator's under `@settle/evaluator`.
+ *   `file:///node_modules/xstate/`.
  * - **Go to definition into another file** goes through the editor opener (`registerEditorOpener`): a file of the
  *   project open is handed to the page (`onOpen`, which moves the address to it, as a file tab would), and the place
  *   is revealed once the page shows it; anything else (XState's declarations) is left to the peek view.
@@ -89,7 +89,7 @@ function applyLoaderMarker() {
     monaco.editor.setModelMarkers(
       model,
       LOADER_MARKER_OWNER,
-      own.map(({ path: _path, ...place }) => ({ ...place, severity: monaco.MarkerSeverity.Error, source: "Settle" })),
+      own.map(({ path: _path, ...place }) => ({ ...place, severity: monaco.MarkerSeverity.Error, source: "agentic-state" })),
     );
   }
 }

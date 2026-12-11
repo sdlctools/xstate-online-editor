@@ -16,7 +16,7 @@ describe("the shell", () => {
     expect(screen.getByRole("banner")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
     expect(screen.getAllByRole("main")).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Settle" })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("link", { name: "agentic-state" })).toHaveAttribute("href", "/");
     expect(SHELL_OPTIONS.footer).toBe(false);
     expect(screen.queryByRole("contentinfo")).toBeNull();
     expect(getComputedStyle(screen.getByTestId("layout-root")).getPropertyValue(SHELL_FOOTER_HEIGHT_VAR)).toBe("");
@@ -40,13 +40,13 @@ describe("the shell", () => {
 
   it("titles the page from the route, and names main by it", async () => {
     renderApp("/no/such/page");
-    await waitFor(() => expect(document.title).toBe("Page not found — Settle"));
+    await waitFor(() => expect(document.title).toBe("Page not found — agentic-state"));
     expect(screen.getByRole("main", { name: "Page not found" })).toBeInTheDocument();
   });
 
   it("adds the record a screen reports: a Settings tab", async () => {
     renderApp("/settings/appearance");
-    await waitFor(() => expect(document.title).toBe("Appearance — Settings — Settle"));
+    await waitFor(() => expect(document.title).toBe("Appearance — Settings — agentic-state"));
   });
 
   it("has exactly one h1: the screen's own when it renders one", () => {
@@ -60,14 +60,14 @@ describe("the shell", () => {
   it("titles the page in Hebrew under Hebrew", async () => {
     await i18n.changeLanguage("he");
     renderApp("/settings/appearance");
-    await waitFor(() => expect(document.title).toBe("מראה — הגדרות — Settle"));
+    await waitFor(() => expect(document.title).toBe("מראה — הגדרות — agentic-state"));
   });
 
   it("answers an unknown address with the not-found page, inside the shell", async () => {
     renderApp("/no/such/page");
     expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Main navigation" })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe("Page not found — Settle"));
+    await waitFor(() => expect(document.title).toBe("Page not found — agentic-state"));
   });
 
   it("moves the focus to the new page's heading after a navigation", async () => {
@@ -119,7 +119,7 @@ describe("under the breakpoint", () => {
   it("keeps the brand name as the home link's accessible name", () => {
     stubNarrowViewport();
     renderApp("/settings/appearance");
-    expect(screen.getByRole("link", { name: "Settle" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "agentic-state" })).toBeInTheDocument();
   });
 });
 

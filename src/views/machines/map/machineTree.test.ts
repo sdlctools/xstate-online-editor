@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { mainPathMeta } from "../linear/linearModel";
-import { loadMachine } from "../machineData";
 import { chartOf } from "../playground/chartModel";
 import { compileMachine } from "../playground/compile";
-import { settleMachineCode } from "../playground/examples";
 import { exampleFiles } from "../../../test/exampleFiles";
 
 /** The shipped examples' code, as on disk (`examples/`). */
@@ -112,20 +110,6 @@ describe("a machine as a tree", () => {
       "retrying → running: always IF canRetry",
       "failed → idle: start over",
     ]);
-  });
-
-  it("draws Settle's issue machine as one row from its initial state, every other move a link", async () => {
-    const def = (await loadMachine("issue-layer1"))!;
-    const { tree } = treeOf(settleMachineCode(def));
-    const keys = def.rules.states.map((s) => s.id);
-    // The initial state (unknown, the rules' last) first, then the rules' states in order.
-    expect(tree.mainLine.map((id) => tree.nodes.get(id)!.key)).toEqual(["unknown", ...keys.filter((k) => k !== "unknown")]);
-    const layout = mapLayoutOf(tree.root);
-    expect(layout.rows).toBe(1);
-    expect(layout.columns).toBe(keys.length - 1);
-    expect(edgeText(tree.nodes.get("layer1.ready")!)).toBe("always IF isTarget(ready)");
-    // Ten states, each with nine transitions: nine on the line, the rest links.
-    expect(tree.links).toHaveLength(10 * 9 - 9);
   });
 
   it("places a state reached only from a branch under that branch, and hangs what nothing reaches from the root", () => {

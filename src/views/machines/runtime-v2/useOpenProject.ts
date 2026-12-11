@@ -121,8 +121,8 @@ export function useOpenProject() {
         // Fetched once for the page's life; going back to an example is a microtask away.
         const cached = shippedFiles.get(id);
         void (cached !== undefined ? Promise.resolve(cached) : example.load()).then((files) => {
-          // Another address since (Back, Forward, another project): its own load wins. Files gone: the page stays.
-          if (!live || files === null) return;
+          // Another address since (Back, Forward, another project): its own load wins.
+          if (!live) return;
           shippedFiles.set(id, files);
           setOpen((prev) => ({ kind, id, files, readOnly: true, revision: (prev?.revision ?? 0) + 1, immediate: true }));
         });
@@ -251,7 +251,7 @@ export function useOpenProject() {
     id,
     /** The project open, once its files are in (`null` while they load). */
     project: current,
-    /** Its title in the reader's words: an example's from its `settle.json`, a clone's as written. */
+    /** Its title in the reader's words: an example's from its `agentic-state.json`, a clone's as written. */
     title: stored?.title ?? (shipped === undefined ? undefined : localizedText(shipped.title, asAppLanguage(i18n.language))),
     /** A shipped example's group, the folder it sits in under Examples (`EXAMPLE_GROUPS`); none for a clone. */
     group: shipped?.group,

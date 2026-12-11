@@ -39,7 +39,7 @@ describe("the models' URIs", () => {
   });
 
   it("read each file in its language", () => {
-    expect(["main.ts", "a.mts", "b.js", "c.mjs", "settle.json", "notes.txt"].map(languageOf)).toEqual([
+    expect(["main.ts", "a.mts", "b.js", "c.mjs", "agentic-state.json", "notes.txt"].map(languageOf)).toEqual([
       "typescript",
       "typescript",
       "javascript",
@@ -69,25 +69,20 @@ describe("the TypeScript settings", () => {
 });
 
 describe("the bare modules' types", () => {
-  it("are XState's declarations at their places under node_modules, its entry, and the evaluator's", () => {
-    const libs = extraLibsOf(
-      { "/node_modules/xstate/dist/declarations/src/index.d.ts": "export * from './setup';", "/node_modules/other/x.d.ts": "nope" },
-      "export declare function decide(): void;",
-    );
+  it("are XState's declarations at their places under node_modules, and its entry", () => {
+    const libs = extraLibsOf({ "/node_modules/xstate/dist/declarations/src/index.d.ts": "export * from './setup';", "/node_modules/other/x.d.ts": "nope" });
     expect(libs).toEqual([
       { filePath: "file:///node_modules/xstate/dist/declarations/src/index.d.ts", content: "export * from './setup';" },
       { filePath: "file:///node_modules/xstate/index.d.ts", content: 'export * from "./dist/declarations/src/index";\n' },
-      { filePath: "file:///node_modules/@settle/evaluator/index.d.ts", content: "export declare function decide(): void;" },
     ]);
   });
 
-  it("are read from the app's installed xstate and the repo's evaluator", () => {
+  it("are read from the app's installed xstate", () => {
     const byPath = new Map(EDITOR_EXTRA_LIBS.map((lib) => [lib.filePath, lib.content]));
     expect(byPath.get("file:///node_modules/xstate/dist/declarations/src/setup.d.ts")).toMatch(/export declare function setup</);
     expect(byPath.get("file:///node_modules/xstate/dist/declarations/src/createMachine.d.ts")).toMatch(/export declare function createMachine</);
     expect(byPath.get("file:///node_modules/xstate/dist/declarations/src/index.d.ts")).toBeDefined();
     expect(byPath.get("file:///node_modules/xstate/index.d.ts")).toBeDefined();
-    expect(byPath.get("file:///node_modules/@settle/evaluator/index.d.ts")).toMatch(/export function decide\(/);
     // Their imports stay in the package: nothing else to feed in.
     for (const [path, content] of byPath) {
       if (path.startsWith("file:///node_modules/xstate/")) expect(content, path).not.toMatch(/^\s*(import|export)[^;]*from\s+["'][^./]/m);

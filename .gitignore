@@ -21,4 +21,10 @@ dist
 *.njsproj
 *.sln
 *.sw?
-src/views/machines/generated/
+
+# Test coverage
+coverage
+
+# Environment files
+.env
+.env.*

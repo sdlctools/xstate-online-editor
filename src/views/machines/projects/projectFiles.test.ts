@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+
+import { cloneTitle, fileNameProblem, filesDiffer, orderedPaths, withFile, without, withRenamed } from "./projectFiles";
+
+const files = { "main.ts": "m", "station.ts": "s", "lib/utils.ts": "u" };
+
+describe("a project's file names", () => {
+  it("takes a relative path of plain segments ending in a file type a project holds", () => {
+    for (const name of ["api.ts", "lib/deep/x.mts", "old.js", "x.mjs", "data.json", "  padded.ts  "]) expect(fileNameProblem(name, files), name).toBeNull();
+    expect(fileNameProblem("", files)).toBe("empty");
+    expect(fileNameProblem("   ", files)).toBe("empty");
+    for (const name of ["/abs.ts", "../up.ts", "a/../b.ts", "./x.ts", "a b.ts", "lib//x.ts", "ü.ts"]) expect(fileNameProblem(name, files), name).toBe("invalid");
+    for (const name of ["notes.md", "x", ".ts", "lib/.ts"]) expect(fileNameProblem(name, files), name).toBe("extension");
+    expect(fileNameProblem("settle.json", files)).toBe("reserved");
+    expect(fileNameProblem("station.ts", files)).toBe("taken");
+    // A file being renamed may keep its own name; another's is still taken.
+    expect(fileNameProblem("station.ts", files, "station.ts")).toBeNull();
+    expect(fileNameProblem("main.ts", files, "station.ts")).toBe("taken");
+  });
+});
+
+describe("a clone's file operations", () => {
+  it("adds, renames and deletes a file, the entry kept whatever is asked", () => {
+    expect(withFile(files, "api.ts")).toEqual({ ...files, "api.ts": "" });
+    expect(withRenamed(files, "station.ts", "gateway.ts")).toEqual({ "main.ts": "m", "gateway.ts": "s", "lib/utils.ts": "u" });
+    expect(withRenamed(files, "main.ts", "index.ts")).toEqual(files);
+    expect(without(files, "lib/utils.ts")).toEqual({ "main.ts": "m", "station.ts": "s" });
+    expect(without(files, "main.ts")).toEqual(files);
+  });
+
+  it("tells files that differ (a text, a file added or gone) from files that don't", () => {
+    expect(filesDiffer(files, { ...files })).toBe(false);
+    expect(filesDiffer(files, { ...files, "main.ts": "changed" })).toBe(true);
+    expect(filesDiffer(files, withFile(files, "x.ts"))).toBe(true);
+    expect(filesDiffer(files, without(files, "station.ts"))).toBe(true);
+    expect(filesDiffer(withRenamed(files, "station.ts", "s.ts"), files)).toBe(true);
+  });
+
+  it("lists the entry first, then the paths in order", () => {
+    expect(orderedPaths(["b.ts", "main.ts", "a/z.ts", "a.ts"])).toEqual(["main.ts", "a.ts", "a/z.ts", "b.ts"]);
+  });
+});
+
+describe("a clone's title", () => {
+  const named = (n: number) => (n === 1 ? "Starter (yours)" : `Starter (yours ${n})`);
+
+  it("is the first of (yours), (yours 2), … that no project has", () => {
+    expect(cloneTitle([], named)).toBe("Starter (yours)");
+    expect(cloneTitle(["Starter (yours)"], named)).toBe("Starter (yours 2)");
+    expect(cloneTitle(["Starter (yours)", "Starter (yours 2)", "Other"], named)).toBe("Starter (yours 3)");
+    // A gap is filled.
+    expect(cloneTitle(["Starter (yours 2)"], named)).toBe("Starter (yours)");
+  });
+});

@@ -1,4 +1,5 @@
-import { examplesNavBranch } from "../machines/runtime-v2/exampleNav";
+import { myProjects, subscribeMyProjects } from "../machines/projects/myProjects";
+import { examplesNavBranch, myProjectsNavBranch } from "../machines/projects/projectNav";
 import type { NavFolder } from "./navFolders";
 import type { NavItem } from "./navItems";
 
@@ -15,7 +16,18 @@ export type NavBranch = { folder: NavFolder; items: readonly NavItem[] };
  * Every branch, in the order they follow the hand-written folders. **A function**, as the registries are: it is
  * evaluated when the tree is asked for.
  */
-export const navBranches = (): readonly NavBranch[] => [
-  // Runtime v2's examples: a route each, `/examples/<id>` (`exampleNav.ts`).
+export const navBranches = (data: NavBranchData = navBranchesSnapshot()): readonly NavBranch[] => [
+  // The shipped examples, a folder per project and a route per file (`/examples/<id>/<file>`, `projectNav.ts`).
   examplesNavBranch(),
+  // The reader's own projects (`/projects/<id>/<file>`), once there is one.
+  ...[myProjectsNavBranch(data)].filter((branch) => branch !== null),
 ];
+
+/**
+ * **What the branches are made of changes while the page is open** (a clone added, renamed, deleted, a file of one):
+ * the sidebar subscribes here (`useSyncExternalStore`) and builds its tree anew when the snapshot changes.
+ */
+export const subscribeNavBranches = subscribeMyProjects;
+export const navBranchesSnapshot = myProjects;
+/** What the branches are made of that changes: the reader's projects. Passed down the registries (`navTree(data)`). */
+export type NavBranchData = ReturnType<typeof myProjects>;

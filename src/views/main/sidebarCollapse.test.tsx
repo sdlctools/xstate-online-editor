@@ -45,7 +45,7 @@ describe("the collapsed sidebar", () => {
     );
 
   it("is a rail of the top level's icons, each named: the shipped ones, Runtime v2 and the Examples folder's menu", async () => {
-    renderRail("/examples/starter?tab=graph");
+    renderRail("/examples/starter/main.ts?tab=graph");
     expect(within(nav()).getByRole("link", { name: "Runtime v2" })).toHaveAttribute("href", "/");
     expect(within(nav()).getByRole("link", { name: "Runtime v2" })).not.toHaveAttribute("aria-current");
     const examples = within(nav()).getByRole("button", { name: "Examples" });
@@ -55,13 +55,13 @@ describe("the collapsed sidebar", () => {
     // Rendered on its own (the drawer's way), the sidebar has no collapse control.
     expect(screen.queryByTestId("layout-nav-toggle")).toBeNull();
     await expectNoAxeViolations(nav());
-    // The folder's menu: every example by its folders, the one on screen current, the page's query kept.
+    // The folder's menu: every example's file by its folders, the one on screen current, the page's query kept.
     await userEvent.click(examples);
     const menu = screen.getByTestId("layout-sidebar-rail-menu-examples");
-    const starter = within(menu).getByRole("menuitem", { name: "Basics / Starter: states, a guard, a parent" });
-    expect(starter).toHaveAttribute("href", "/examples/starter?tab=graph");
+    const starter = within(menu).getByRole("menuitem", { name: "Basics / Starter: states, a guard, a parent / main.ts" });
+    expect(starter).toHaveAttribute("href", "/examples/starter/main.ts?tab=graph");
     expect(starter).toHaveAttribute("aria-current", "page");
-    expect(within(menu).getAllByRole("menuitem")[0]).toHaveAccessibleName("Runtime v2 / Draft: the station, gates and runs by request");
+    expect(within(menu).getAllByRole("menuitem")[0]).toHaveAccessibleName("Runtime v2 / Draft: the station, gates and runs by request / main.ts");
   });
 
   it("opens a destination folder as a menu that starts with its own page, then every screen by its folders", async () => {

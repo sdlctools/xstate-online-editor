@@ -1,0 +1,24 @@
+{
+  // The shipped example projects (`examples/<project>/`), type-checked as the files they are on disk: each folder is
+  // a project whose entry is `main.ts`, its imports relative (`./station`), the bare ones only what the app's loader
+  // offers (`xstate`, from the app's own node_modules). Part of `tsc -b` (`../tsconfig.json`), so a broken example
+  // fails `yarn build`. The app reads the files raw (`src/views/machines/projects/shipped.ts`); nothing here is emitted.
+  "compilerOptions": {
+    "tsBuildInfoFile": "../node_modules/.tmp/tsconfig.examples.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "types": [],
+    "skipLibCheck": true,
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["*/**/*.ts"]
+}

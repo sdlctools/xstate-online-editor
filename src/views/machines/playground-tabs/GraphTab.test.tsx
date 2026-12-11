@@ -4,13 +4,10 @@ import userEvent from "@testing-library/user-event";
 
 import { expectNoAxeViolations } from "../../../test/axe";
 import { renderApp } from "../../../test/renderApp";
-import { STARTER_CODE } from "../playground/examples";
-import { CODE_STORAGE_KEY } from "../runtime-v2/storage";
 
-/** Runtime v2 (the home page) on its Graph tab (Linear by default), over the starter machine, once the diagram is in. */
+/** Runtime v2 on its Graph tab (Linear by default), over the starter example, once the diagram is in. */
 const openGraph = async (search = "") => {
-  localStorage.setItem(CODE_STORAGE_KEY, STARTER_CODE);
-  renderApp(`/?tab=graph${search}`);
+  renderApp(`/examples/starter?tab=graph${search}`);
   await screen.findByRole("tablist", { name: "Runtime views" }, { timeout: 10000 });
 };
 

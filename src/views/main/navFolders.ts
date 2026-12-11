@@ -2,7 +2,7 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import DeviceHubRoundedIcon from "@mui/icons-material/DeviceHubRounded";
 
 import type { LocalizedText } from "../../lib/localizedText";
-import { navBranches } from "./navBranches";
+import { navBranches, type NavBranchData } from "./navBranches";
 
 /**
  * Folders are the groupings in the sidebar. Each screen names exactly one of
@@ -34,6 +34,8 @@ export type NavFolder = {
    * it opens and closes it. Being on that page opens the folder.
    */
   to?: string;
+  /** A destination folder's link carries the address's query along, as a screen's may (`NavItem.keepSearch`). */
+  keepSearch?: boolean;
   /** Sub-folders. A folder may carry these *and* screens of its own. */
   children?: NavFolder[];
   /**
@@ -58,7 +60,7 @@ export type NavFolder = {
  * dev-only folder can be a spread gated on `import.meta.env.DEV`, evaluated
  * when the tree is asked for.
  */
-export const navFolders = (): readonly NavFolder[] => [
+export const navFolders = (data?: NavBranchData): readonly NavFolder[] => [
   // Runtime v2, the home page: a single-entry folder, drawn as one row straight to it.
   {
     id: "runtime",
@@ -67,6 +69,6 @@ export const navFolders = (): readonly NavFolder[] => [
     singleEntry: true,
   },
   // The branches: the Examples folder beside Runtime v2, its sub-folders generated from the examples.
-  ...navBranches().map((branch) => branch.folder),
+  ...navBranches(data).map((branch) => branch.folder),
   // Settings is not here: it is the app's own chrome, an icon in the header (`Layout.tsx`).
 ];

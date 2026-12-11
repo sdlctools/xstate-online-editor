@@ -1,0 +1,149 @@
+/**
+ * **My projects**: the reader's own projects, each a clone of a shipped example (or the code saved before there were
+ * projects, `migration.ts`), kept in the browser.
+ *
+ * - **A stored project** is `{ id, title, files, origin: { exampleId, files }, created, updated }`: `origin` is what it
+ *   was made from (the example's id and its files then, or `null` and the imported code), so "Reset changes" brings
+ *   those files back exactly.
+ * - **Behind an interface** ({@link ProjectBackend}): IndexedDB in the browser (`idbBackend.ts`), memory where there
+ *   is none (jsdom: the tests, `memoryBackend`).
+ * - **One store, read synchronously** ({@link ProjectStore}): it loads the list once (`ready`), then answers from
+ *   memory and writes through to the backend. The sidebar and the page subscribe to it (`useSyncExternalStore`),
+ *   so a clone added, renamed or deleted shows at once.
+ */
+import type { ProjectFiles } from "./projectFiles";
+
+export type StoredProject = {
+  id: string;
+  /** The reader's own words (data, shown as written). */
+  title: string;
+  files: Record<string, string>;
+  /** What it was made from: a shipped example's id (`null`: imported code) and its files then. */
+  origin: { exampleId: string | null; files: Record<string, string> };
+  /** When it was made and last changed, in ms since the epoch. */
+  created: number;
+  updated: number;
+};
+
+/** Where stored projects live: every call may be slow (IndexedDB), none is retried. */
+export interface ProjectBackend {
+  list(): Promise<StoredProject[]>;
+  put(project: StoredProject): Promise<void>;
+  remove(id: string): Promise<void>;
+}
+
+/** Projects kept in memory for the page's life: the tests', and the browser's when it has no IndexedDB. */
+export function memoryBackend(initial: readonly StoredProject[] = []): ProjectBackend {
+  const projects = new Map(initial.map((project) => [project.id, structuredClone(project)]));
+  return {
+    list: async () => [...projects.values()].map((project) => structuredClone(project)),
+    put: async (project) => {
+      projects.set(project.id, structuredClone(project));
+    },
+    remove: async (id) => {
+      projects.delete(id);
+    },
+  };
+}
+
+/** A short random id, unique enough among one reader's projects (`/projects/<id>`). */
+const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+
+/** What a new project is made of. */
+export type NewProject = { title: string; files: ProjectFiles; origin: { exampleId: string | null; files: ProjectFiles } };
+
+/**
+ * The reader's projects, in the order they were made. `afterLoad` runs once, when the list is first in (the
+ * migration of the code saved before projects).
+ */
+export class ProjectStore {
+  private projects: readonly StoredProject[] = [];
+  private listeners = new Set<() => void>();
+  private loadedFlag = false;
+  /** The list is in: every change waits for it, so the list arriving never overwrites one. */
+  private readonly listed: Promise<void>;
+  /** The list is in, and what follows the load (the migration) is done. */
+  readonly ready: Promise<void>;
+  private readonly backend: ProjectBackend;
+
+  constructor(backend: ProjectBackend, afterLoad?: (store: ProjectStore) => Promise<void>) {
+    this.backend = backend;
+    this.listed = backend
+      .list()
+      .catch(() => [] as StoredProject[])
+      .then((list) => {
+        this.projects = [...list].sort((a, b) => a.created - b.created);
+        this.loadedFlag = true;
+        this.emit();
+      });
+    this.ready = this.listed.then(async () => {
+      if (afterLoad !== undefined) await afterLoad(this).catch(() => undefined);
+    });
+  }
+
+  /** Has the list come in? Before it has, the store is empty and an unknown id may still arrive. */
+  get loaded() {
+    return this.loadedFlag;
+  }
+
+  /** Every project; a new array after each change (`useSyncExternalStore`'s snapshot). */
+  list = (): readonly StoredProject[] => this.projects;
+
+  get = (id: string | undefined): StoredProject | undefined => this.projects.find((project) => project.id === id);
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  private emit() {
+    for (const listener of this.listeners) listener();
+  }
+
+  private replace(next: readonly StoredProject[]) {
+    this.projects = next;
+    this.emit();
+  }
+
+  /** A new project, in the list as soon as the list is in, and written behind. */
+  async create(made: NewProject): Promise<StoredProject> {
+    await this.listed;
+    const now = Date.now();
+    let id = newId();
+    while (this.get(id) !== undefined) id = newId();
+    const project: StoredProject = {
+      id,
+      title: made.title,
+      files: { ...made.files },
+      origin: { exampleId: made.origin.exampleId, files: { ...made.origin.files } },
+      created: now,
+      updated: now,
+    };
+    this.replace([...this.projects, project]);
+    await this.backend.put(project);
+    return project;
+  }
+
+  /** A project's title or files changed: in the list at once, written behind. An unknown id is ignored. */
+  async update(id: string, change: { title?: string; files?: ProjectFiles }): Promise<void> {
+    await this.listed;
+    const current = this.get(id);
+    if (current === undefined) return;
+    const next: StoredProject = {
+      ...current,
+      ...(change.title !== undefined ? { title: change.title } : {}),
+      ...(change.files !== undefined ? { files: { ...change.files } } : {}),
+      updated: Date.now(),
+    };
+    this.replace(this.projects.map((project) => (project.id === id ? next : project)));
+    await this.backend.put(next);
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.listed;
+    this.replace(this.projects.filter((project) => project.id !== id));
+    await this.backend.remove(id);
+  }
+}

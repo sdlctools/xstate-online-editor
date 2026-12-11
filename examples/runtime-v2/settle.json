@@ -1,0 +1,8 @@
+{
+  "title": { "en": "Draft: the station, gates and runs by request", "he": "טיוטה: התחנה, השערים וריצות לפי בקשה" },
+  "description": {
+    "en": "The issue flow reworked: namespaced events, one station at the root that every run goes through, gates as parallel prerequisites.",
+    "he": "זרימת המשימה בגרסה מחודשת: אירועים במרחבי שמות, תחנה אחת בשורש שכל ריצה עוברת דרכה, ושערים כתנאים מקדימים מקבילים."
+  },
+  "group": "runtimeV2"
+}

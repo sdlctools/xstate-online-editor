@@ -1,17 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, type AnyActorRef, type AnyStateMachine } from "xstate";
 
-import i18n from "../../../i18n";
+import { exampleFiles } from "../../../test/exampleFiles";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
-import { compileMachine, type Compiled } from "../playground/compile";
-import { EXAMPLE_FOLDERS } from "../playground-tabs/exampleTree";
+import { compileProject, type Compiled } from "../playground/compile";
+import type { ProjectFiles } from "../projects/projectFiles";
 import { actorAt, actorsOf, chartFor, keyOf, pickActor, ROOT_KEY } from "./actors";
-import { RUNTIME_V1_DRAFT } from "./draftMachine";
-import { runtimeExampleEntries } from "./examples";
 import { RuntimeSession } from "./session";
 
-const compiled = (code: string): Compiled => {
-  const result = compileMachine(code);
+/** Runtime v1's example project, as it is on disk (`examples/runtime-v1/`). */
+const RUNTIME_V1 = exampleFiles("runtime-v1");
+
+const compiled = (files: ProjectFiles): Compiled => {
+  const result = compileProject(files);
   if (!result.ok) throw new Error(`expected a machine: ${result.error.message}`);
   return result.value;
 };
@@ -26,10 +27,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Runtime v1's draft machine", () => {
+describe("Runtime v1's example project", () => {
   it("compiles through the Playground's compile step, and its chart and its children's charts build", () => {
-    const { machine, source, chart, payloads } = compiled(RUNTIME_V1_DRAFT);
-    expect(source).toBe("module");
+    const { machine, chart, payloads } = compiled(RUNTIME_V1);
+    // A project of files, as on disk, its entry importing the others.
+    expect(Object.keys(RUNTIME_V1)).toEqual(["agentSession.ts", "main.ts", "permissions.ts", "scripts.ts", "types.ts"]);
     expect(machine.id).toBe("issue");
     expect(Object.keys(machine.root.states)).toEqual([
       "planned",
@@ -60,7 +62,7 @@ describe("Runtime v1's draft machine", () => {
   });
 
   it("runs the issue end to end with a real actor: asks, the decision chain, revisions, the merge and the landing", async () => {
-    const { machine } = compiled(RUNTIME_V1_DRAFT);
+    const { machine } = compiled(RUNTIME_V1);
     const issue = createActor(machine).start();
     const broker = issue.system.get("permissions") as AnyActorRef;
     const child = (id: string) => snap(issue).children[id]!;
@@ -170,7 +172,7 @@ describe("Runtime v1's draft machine", () => {
   });
 
   it("merges by itself when agents may, falls back to the user when the script fails, and waits for the lead on a failed run", async () => {
-    const { machine } = compiled(RUNTIME_V1_DRAFT);
+    const { machine } = compiled(RUNTIME_V1);
     const issue = createActor(machine).start();
     const child = (id: string) => snap(issue).children[id]!;
     issue.send({ type: "toggle qa" });
@@ -212,7 +214,7 @@ describe("Runtime v1's draft machine", () => {
 
 describe("the actor picker's model", () => {
   it("lists the root, then every live machine child, depth first; a promise actor is left out", async () => {
-    const { machine } = compiled(RUNTIME_V1_DRAFT);
+    const { machine } = compiled(RUNTIME_V1);
     const issue = createActor(machine).start();
     const list = () => actorsOf(machine, issue.getSnapshot() as never).map((a) => [a.key, a.src, a.depth]);
     expect(list()).toEqual([
@@ -241,10 +243,10 @@ describe("the actor picker's model", () => {
 
   it("goes on a nested child's path, and falls back to the root when the picked actor is gone", () => {
     // A tree by hand: root → middle → leaf.
-    const { machine } = compiled(`import { setup, createMachine } from "xstate";
+    const { machine } = compiled({ "main.ts": `import { setup, createMachine } from "xstate";
 const leaf = createMachine({ id: "leaf", initial: "a", states: { a: {} } });
 const middle = setup({ actors: { leaf } }).createMachine({ id: "middle", invoke: { id: "deep", src: "leaf" }, initial: "a", states: { a: {} } });
-export const machine = setup({ actors: { middle } }).createMachine({ id: "top", initial: "on", states: { on: { invoke: { id: "mid", src: "middle" }, on: { off: "off" } }, off: {} } });`);
+export const machine = setup({ actors: { middle } }).createMachine({ id: "top", initial: "on", states: { on: { invoke: { id: "mid", src: "middle" }, on: { off: "off" } }, off: {} } });` });
     const actor = createActor(machine).start();
     const entries = actorsOf(machine, actor.getSnapshot() as never);
     expect(entries.map((e) => [e.key, e.depth])).toEqual([
@@ -264,7 +266,7 @@ export const machine = setup({ actors: { middle } }).createMachine({ id: "top", 
 
 describe("Runtime v1's session", () => {
   it("is seen from a child: its state, its log, its events; what it sends is replayed by Back", () => {
-    const { machine } = compiled(RUNTIME_V1_DRAFT);
+    const { machine } = compiled(RUNTIME_V1);
     const root = RuntimeSession.of(machine);
     root.start();
     root.send({ type: "APPROVE" });
@@ -300,17 +302,4 @@ describe("Runtime v1's session", () => {
     back.stop();
   });
 
-  it("lists the draft first, in its own folder named in both catalogs, then the other examples", async () => {
-    const entries = runtimeExampleEntries([]);
-    expect(entries.map((e) => [e.id, e.path])).toEqual([
-      ["runtime-v1-draft", ["runtime"]],
-      ["starter", ["basics"]],
-      ["orchestrator", ["orchestration"]],
-    ]);
-    expect(await entries[0].load()).toBe(RUNTIME_V1_DRAFT);
-    for (const lng of ["en", "he"]) {
-      expect(i18n.exists(EXAMPLE_FOLDERS.runtime, { lng })).toBe(true);
-      expect(i18n.exists("machines.runtimeV1.examples.draft", { lng })).toBe(true);
-    }
-  });
 });

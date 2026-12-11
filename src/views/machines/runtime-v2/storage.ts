@@ -1,25 +1,10 @@
 /**
- * What Runtime v2 keeps in the browser — **its own keys**, apart from the Playground's and Runtime v1's: the draft
- * the user edits here is neither page's machine, and a snapshot saved here is this page's.
+ * What Runtime v2 keeps in `localStorage` — **its own key**, apart from the Playground's and Runtime v1's: the
+ * snapshot saved here (the Snapshot tab), whichever project is open. The projects themselves are in IndexedDB
+ * (`../projects/projectStore.ts`); the code this page kept before them, `app.machines.runtime-v2.code`, is read once
+ * and carried over (`../projects/migration.ts`).
  */
-export const CODE_STORAGE_KEY = "app.machines.runtime-v2.code";
 export const SNAPSHOT_STORAGE_KEY = "app.machines.runtime-v2.snapshot";
-
-export function readCode(fallback: string): string {
-  try {
-    return localStorage.getItem(CODE_STORAGE_KEY) ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-export function storeCode(code: string) {
-  try {
-    localStorage.setItem(CODE_STORAGE_KEY, code);
-  } catch {
-    // Storage unavailable: the code lives as long as the page.
-  }
-}
 
 /** The saved snapshot, `undefined` when none is (or storage is unavailable). */
 export function readSaved(): unknown {

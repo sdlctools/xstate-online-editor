@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+
+import { folderPath, navTree, type NavTreeNode } from "../../main/navTree";
+import { EXAMPLES_FOLDER_ID, examplesNavBranch, MY_PROJECTS_FOLDER_ID, myProjectsNavBranch, projectRoute } from "./projectNav";
+import type { StoredProject } from "./projectStore";
+import { SHIPPED_PROJECTS, type ShippedProject } from "./shipped";
+
+/** A node's shape: a folder as `{ id: [children] }`, a screen as its route. */
+const shape = (nodes: readonly NavTreeNode[]): unknown[] =>
+  nodes.map((node) => (node.kind === "folder" ? { [node.id]: shape(node.children ?? []) } : node.to));
+
+const project = (id: string, group: ShippedProject["group"], files: string[]): ShippedProject => ({ id, title: { en: id }, group, files, load: async () => null });
+
+describe("the projects' addresses", () => {
+  it("are the project's own, or a file's, its path's segments encoded", () => {
+    expect(projectRoute("example", "starter")).toBe("/examples/starter");
+    expect(projectRoute("example", "starter", "main.ts")).toBe("/examples/starter/main.ts");
+    expect(projectRoute("mine", "ab12", "lib/utils.ts")).toBe("/projects/ab12/lib/utils.ts");
+    expect(projectRoute("mine", "a b", "c d.ts")).toBe("/projects/a%20b/c%20d.ts");
+  });
+});
+
+describe("the Examples branch", () => {
+  it("is a folder per group, a destination folder per project in it, a screen per file, in the list's order", () => {
+    const branch = examplesNavBranch([project("a", "basics", ["main.ts", "x.ts"]), project("b", "orchestration", ["main.ts"]), project("c", "basics", ["main.ts"]), project("d", undefined, ["main.ts"])]);
+    expect(branch.folder).toMatchObject({ id: EXAMPLES_FOLDER_ID, labelKey: "nav.folders.examples" });
+    expect(branch.folder.children?.map((folder) => [folder.id, folder.labelKey, folder.children?.map((sub) => [sub.id, sub.to, sub.keepSearch, sub.label])])).toEqual([
+      [
+        "examples/basics",
+        "machines.projects.groups.basics",
+        [
+          ["examples/basics/a", "/examples/a", true, { en: "a" }],
+          ["examples/basics/c", "/examples/c", true, { en: "c" }],
+        ],
+      ],
+      ["examples/orchestration", "machines.projects.groups.orchestration", [["examples/orchestration/b", "/examples/b", true, { en: "b" }]]],
+      ["examples/d", "nav.project", undefined],
+    ]);
+    expect(branch.items.map((item) => [item.to, item.folder, item.label, item.keepSearch])).toEqual([
+      ["/examples/a/main.ts", "examples/basics/a", { en: "main.ts" }, true],
+      ["/examples/a/x.ts", "examples/basics/a", { en: "x.ts" }, true],
+      ["/examples/b/main.ts", "examples/orchestration/b", { en: "main.ts" }, true],
+      ["/examples/c/main.ts", "examples/basics/c", { en: "main.ts" }, true],
+      ["/examples/d/main.ts", "examples/d", { en: "main.ts" }, true],
+    ]);
+  });
+
+  it("is in the shipped tree beside Runtime v2: the groups, their projects and the projects' files", () => {
+    const shipped = navTree();
+    expect(shipped.map((node) => `${node.kind}:${node.id}`)).toEqual(["screen:/", `folder:${EXAMPLES_FOLDER_ID}`]);
+    const groups = shipped[1].children ?? [];
+    expect(groups.map((group) => group.id)).toEqual([
+      "examples/runtimeV2",
+      "examples/runtimeV1",
+      "examples/basics",
+      "examples/orchestration",
+      ...(SHIPPED_PROJECTS.some((p) => p.group === "settle") ? ["examples/settle"] : []),
+    ]);
+    expect(shape(groups.slice(0, 1))).toEqual([
+      {
+        "examples/runtimeV2": [
+          {
+            "examples/runtimeV2/runtime-v2": ["main.ts", "agentSession.ts", "events.ts", "ids.ts", "permissions.ts", "station.ts"].map((file) =>
+              projectRoute("example", "runtime-v2", file),
+            ),
+          },
+        ],
+      },
+    ]);
+    // Being on a project's file, or on the project itself, opens the chain down to it.
+    expect(folderPath("/examples/starter/main.ts")).toEqual(["examples", "examples/basics", "examples/basics/starter"]);
+    expect(folderPath("/examples/starter")).toEqual(["examples", "examples/basics", "examples/basics/starter"]);
+  });
+});
+
+describe("the My projects branch", () => {
+  const stored = (id: string, title: string, files: string[]): StoredProject => ({
+    id,
+    title,
+    files: Object.fromEntries(files.map((file) => [file, ""])),
+    origin: { exampleId: "starter", files: {} },
+    created: 0,
+    updated: 0,
+  });
+
+  it("is none while the reader has no project", () => {
+    expect(myProjectsNavBranch([])).toBeNull();
+  });
+
+  it("is a destination folder per project, named by its title in every language, its files the entry first", () => {
+    const branch = myProjectsNavBranch([stored("p1", "Starter (yours)", ["lib/a.ts", "main.ts"]), stored("p2", "שלי", ["main.ts"])])!;
+    expect(branch.folder).toMatchObject({ id: MY_PROJECTS_FOLDER_ID, labelKey: "nav.folders.myProjects" });
+    expect(branch.folder.children?.map((folder) => [folder.id, folder.to, folder.label])).toEqual([
+      ["projects/p1", "/projects/p1", { en: "Starter (yours)", he: "Starter (yours)" }],
+      ["projects/p2", "/projects/p2", { en: "שלי", he: "שלי" }],
+    ]);
+    expect(branch.items.map((item) => item.to)).toEqual(["/projects/p1/main.ts", "/projects/p1/lib/a.ts", "/projects/p2/main.ts"]);
+  });
+});

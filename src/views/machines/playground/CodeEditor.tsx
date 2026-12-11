@@ -49,19 +49,23 @@ function editorTheme(theme: Theme) {
  * **A code editor** (CodeMirror 6) for the playground's machine: TypeScript highlighting, line numbers, undo,
  * bracket matching, the theme's colours. Controlled loosely: typing reports `onChange`; a new `value` from outside
  * (an example picked) replaces the text. Tab is left to move the focus (no tab trap); left to right whatever the
- * language (`ForceLTR`). `reveal` moves the cursor to a line (an error's) and focuses the editor.
+ * language (`ForceLTR`). `reveal` moves the cursor to a line (an error's) and focuses the editor. `readOnly` (read
+ * when it mounts: a host that switches it gives the editor a new `key`) keeps the text as it is, still focusable,
+ * selectable and searchable, and says so (`aria-readonly`).
  */
 export default function CodeEditor({
   value,
   onChange,
   label,
   reveal,
+  readOnly = false,
   testId,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   reveal?: Reveal;
+  readOnly?: boolean;
   testId: string;
 }) {
   const theme = useTheme();
@@ -91,7 +95,8 @@ export default function CodeEditor({
           javascript({ typescript: true }),
           keymap.of([...defaultKeymap, ...historyKeymap]),
           editorTheme(theme),
-          EditorView.contentAttributes.of({ "aria-label": label }),
+          EditorView.contentAttributes.of({ "aria-label": label, ...(readOnly ? { "aria-readonly": "true" } : {}) }),
+          EditorState.readOnly.of(readOnly),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) onChangeRef.current(update.state.doc.toString());
           }),

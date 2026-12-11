@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
 import { Link, MemoryRouter } from "react-router";
@@ -7,6 +7,8 @@ import { Link, MemoryRouter } from "react-router";
 import i18n from "../../i18n";
 import AppThemeWithLang from "../../theme/AppThemeWithLang";
 import { expectNoAxeViolations } from "../../test/axe";
+import { projectStore, resetProjectStore } from "../machines/projects/myProjects";
+import { memoryBackend } from "../machines/projects/projectStore";
 import SideBar from "./Sidebar";
 import type { NavTreeNode } from "./navTree";
 
@@ -35,20 +37,67 @@ describe("the shipped sidebar", () => {
     await expectNoAxeViolations(nav());
   });
 
-  it("opens the Examples folder down to the example on screen, marks it, and keeps the page's query in the examples' links", async () => {
+  it("opens the Examples folder down to the project on screen and its files, marks them, and keeps the page's query in their links", async () => {
     const user = userEvent.setup();
     renderAt("/examples/starter?tab=graph");
     expect(folder("Examples")).toHaveAttribute("aria-expanded", "true");
     expect(folder("Basics")).toHaveAttribute("aria-expanded", "true");
     expect(folder("Runtime v1")).toHaveAttribute("aria-expanded", "false");
+    // The project is a destination folder: its name opens it (its entry), its chevron opens its files.
     expect(link("Starter: states, a guard, a parent")).toHaveAttribute("aria-current", "page");
     expect(link("Starter: states, a guard, a parent")).toHaveAttribute("href", "/examples/starter?tab=graph");
+    expect(folder("Close Starter: states, a guard, a parent")).toHaveAttribute("aria-expanded", "true");
+    expect(link("main.ts")).toHaveAttribute("href", "/examples/starter/main.ts?tab=graph");
     expect(link("Runtime v2")).not.toHaveAttribute("aria-current");
-    // Runtime v2's own link is the page as it was left, not an example's.
+    // Runtime v2's own link is its example's entry, at the home page.
     expect(link("Runtime v2")).toHaveAttribute("href", "/");
     await user.click(folder("Runtime v2"));
-    expect(link("Draft: the station, gates and runs by request")).toHaveAttribute("href", "/examples/runtime-v2-draft?tab=graph");
+    expect(link("Draft: the station, gates and runs by request")).toHaveAttribute("href", "/examples/runtime-v2?tab=graph");
     await expectNoAxeViolations(nav());
+  });
+
+  it("marks a project's file on screen, the chain down to it open", () => {
+    renderAt("/examples/runtime-v2/station.ts");
+    expect(folder("Runtime v2")).toHaveAttribute("aria-expanded", "true");
+    expect(link("station.ts")).toHaveAttribute("aria-current", "page");
+    expect(link("main.ts")).toHaveAttribute("href", "/examples/runtime-v2/main.ts");
+    expect(link("Draft: the station, gates and runs by request")).not.toHaveAttribute("aria-current");
+    expect(within(nav()).getAllByRole("link").map((a) => a.textContent).filter((name) => name?.endsWith(".ts"))).toEqual([
+      "main.ts",
+      "agentSession.ts",
+      "events.ts",
+      "ids.ts",
+      "permissions.ts",
+      "station.ts",
+    ]);
+  });
+
+  it("holds My projects beside the examples once there is one, live: a clone added, renamed, given a file, deleted", async () => {
+    renderAt("/");
+    expect(within(nav()).queryByRole("button", { name: "My projects" })).not.toBeInTheDocument();
+    const origin = { exampleId: "starter", files: { "main.ts": "// the starter" } };
+    const made = await act(() => projectStore().create({ title: "Starter (yours)", files: origin.files, origin }));
+    expect(within(nav()).getAllByRole("button").map((button) => button.textContent)).toEqual(["Examples", "My projects"]);
+    await act(() => projectStore().update(made.id, { title: "Mine", files: { "main.ts": "", "lib/utils.ts": "" } }));
+    const user = userEvent.setup();
+    await user.click(folder("My projects"));
+    expect(link("Mine")).toHaveAttribute("href", `/projects/${made.id}`);
+    await user.click(folder("Open Mine"));
+    expect(link("lib/utils.ts")).toHaveAttribute("href", `/projects/${made.id}/lib/utils.ts`);
+    await act(() => projectStore().remove(made.id));
+    expect(within(nav()).queryByRole("button", { name: "My projects" })).not.toBeInTheDocument();
+  });
+
+  it("opens the chain down to a project of the reader's once the projects are in (a reload at its address)", async () => {
+    const origin = { exampleId: "starter", files: { "main.ts": "" } };
+    const store = projectStore();
+    const made = await store.create({ title: "Mine", files: origin.files, origin });
+    // The store as a reload finds it: its list still to come when the sidebar first draws.
+    resetProjectStore(memoryBackend([made]));
+    renderAt(`/projects/${made.id}/main.ts`);
+    expect(within(nav()).queryByRole("button", { name: "My projects" })).not.toBeInTheDocument();
+    expect(await within(nav()).findByRole("button", { name: "My projects" })).toHaveAttribute("aria-expanded", "true");
+    expect(link("main.ts")).toHaveAttribute("aria-current", "page");
   });
 
   it("names the examples' folders in Hebrew, and mirrors with the page", async () => {

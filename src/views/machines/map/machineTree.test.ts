@@ -4,12 +4,21 @@ import { mainPathMeta } from "../linear/linearModel";
 import { loadMachine } from "../machineData";
 import { chartOf } from "../playground/chartModel";
 import { compileMachine } from "../playground/compile";
-import { ORCHESTRATOR_CODE, settleMachineCode, STARTER_CODE } from "../playground/examples";
+import { settleMachineCode } from "../playground/examples";
+import { exampleFiles } from "../../../test/exampleFiles";
+
+/** The shipped examples' code, as on disk (`examples/`). */
+const STARTER_CODE = exampleFiles("starter")["main.ts"];
+const ORCHESTRATOR_CODE = exampleFiles("orchestrator")["main.ts"];
 import { mapLayoutOf } from "./machineMap";
 import { edgeText, eventLeadingTo, linkTexts, machineTreeOf, type MachineLink, type MachineTree } from "./machineTree";
 
+/** A module — or a machine config written as JSON, made into one (`createMachine(<config>)`). */
+const moduleOf = (code: string) =>
+  code.trimStart().startsWith("{") ? `import { createMachine } from "xstate";\nexport const machine = createMachine(${code});` : code;
+
 const compiled = (code: string) => {
-  const result = compileMachine(code);
+  const result = compileMachine(moduleOf(code));
   if (!result.ok) throw new Error(`expected a machine: ${result.error.message}`);
   return result.value;
 };

@@ -1,0 +1,8 @@
+{
+  "title": { "en": "Starter: states, a guard, a parent", "he": "התחלה: מצבים, תנאי, מצב הורה" },
+  "description": {
+    "en": "Stately's own starting machine: a transition, a guarded one with its else, a parent with children, a transition out of the parent with an action.",
+    "he": "מכונת ההתחלה של Stately: מעבר, מעבר מותנה עם חלופה, מצב הורה עם ילדים ומעבר החוצה מההורה עם פעולה."
+  },
+  "group": "basics"
+}

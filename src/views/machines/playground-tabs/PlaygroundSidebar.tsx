@@ -86,8 +86,8 @@ function SidebarSection({
  * Back and Reset, so the machine can still be driven) above the toggle that widens it again — the last row, `»`
  * pointing at the edge it folds to. The section's fold is its own state, kept while it is a rail; whether it is a rail
  * is the caller's (the address), and so is its width: it fills the pane it is given (`RAIL_WIDTH_PX` as a rail). A
- * page may draw the controls' events its own way, in both places (`renderEvents`, Runtime v2's groups). The examples
- * are the shell's sidebar's (`runtime-v2/exampleNav.ts`).
+ * page may draw the controls' events its own way, in both places (`renderEvents`, Runtime v2's groups). The projects
+ * are the shell's sidebar's (`projects/projectNav.ts`).
  */
 export default function PlaygroundSidebar({
   controls,

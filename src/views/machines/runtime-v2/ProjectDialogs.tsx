@@ -1,0 +1,185 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { ConfirmDialog } from "../../../design-system/components/dialogs";
+import { TextInputField } from "../../../design-system/components/forms";
+import { fileNameProblem } from "../projects/projectFiles";
+import type { OpenProjectApi } from "./useOpenProject";
+
+/** The question open, if any: a name to give, or an operation to confirm. */
+export type ProjectDialog =
+  | { kind: "newFile" }
+  | { kind: "renameFile"; path: string }
+  | { kind: "deleteFile"; path: string }
+  | { kind: "reset" }
+  | { kind: "renameProject" }
+  | { kind: "deleteProject" };
+
+/**
+ * **A name asked for** — a new file's, a file's new one, the project's — in the design system's confirm dialog: the
+ * field, what is wrong with it (said under it once something is typed), and the confirm off until it is right.
+ */
+function NameDialog({
+  title,
+  label,
+  confirm,
+  initial,
+  problemOf,
+  monospace,
+  onDone,
+  onClose,
+  testId,
+}: {
+  title: string;
+  label: string;
+  confirm: string;
+  initial: string;
+  /** What is wrong with a name, in words, or `null`. */
+  problemOf: (name: string) => string | null;
+  monospace: boolean;
+  onDone: (name: string) => void;
+  onClose: () => void;
+  testId: string;
+}) {
+  const { t } = useTranslation();
+  const [name, setName] = useState(initial);
+  const problem = problemOf(name);
+  return (
+    <ConfirmDialog
+      open
+      onClose={onClose}
+      onConfirm={() => {
+        if (problem !== null) return;
+        onDone(name.trim());
+        onClose();
+      }}
+      title={title}
+      confirmLabel={confirm}
+      cancelLabel={t("machines.projects.cancel")}
+      confirmDisabled={problem !== null}
+      testId={testId}
+    >
+      <TextInputField
+        label={label}
+        value={name}
+        onChange={setName}
+        error={problem !== null && name !== initial}
+        helperText={name !== initial ? (problem ?? undefined) : undefined}
+        dir={monospace ? "ltr" : "auto"}
+        monospace={monospace}
+        required
+        testId={`${testId}-name`}
+      />
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * **The project's questions** (`ProjectCodePane`'s): a file's name (new, renamed), the project's name, and the
+ * confirmations before what can't be undone — Reset changes, a file deleted, the project deleted.
+ */
+export default function ProjectDialogs({ dialog, onClose, project }: { dialog: ProjectDialog | null; onClose: () => void; project: OpenProjectApi }) {
+  const { t } = useTranslation();
+  if (dialog === null || project.project === null) return null;
+  const files = project.project.files;
+  const fileProblem = (current?: string) => (name: string) => {
+    const problem = fileNameProblem(name, files, current);
+    return problem === null ? null : t(`machines.projects.fileName.${problem}`);
+  };
+
+  switch (dialog.kind) {
+    case "newFile":
+      return (
+        <NameDialog
+          title={t("machines.projects.newFile.title")}
+          label={t("machines.projects.fileName.label")}
+          confirm={t("machines.projects.newFile.confirm")}
+          initial=""
+          problemOf={fileProblem()}
+          monospace
+          onDone={project.addFile}
+          onClose={onClose}
+          testId="project-new-file"
+        />
+      );
+    case "renameFile":
+      return (
+        <NameDialog
+          title={t("machines.projects.renameFile.title", { file: dialog.path })}
+          label={t("machines.projects.fileName.label")}
+          confirm={t("machines.projects.renameFile.confirm")}
+          initial={dialog.path}
+          problemOf={(name) => (name.trim() === dialog.path ? t("machines.projects.fileName.same") : fileProblem(dialog.path)(name))}
+          monospace
+          onDone={(name) => project.renameFile(dialog.path, name)}
+          onClose={onClose}
+          testId="project-rename-file"
+        />
+      );
+    case "renameProject":
+      return (
+        <NameDialog
+          title={t("machines.projects.renameProject.title")}
+          label={t("machines.projects.renameProject.label")}
+          confirm={t("machines.projects.renameProject.confirm")}
+          initial={project.title ?? ""}
+          problemOf={(name) => (name.trim() === "" ? t("machines.projects.renameProject.empty") : null)}
+          monospace={false}
+          onDone={project.renameProject}
+          onClose={onClose}
+          testId="project-rename"
+        />
+      );
+    case "deleteFile":
+      return (
+        <ConfirmDialog
+          open
+          onClose={onClose}
+          onConfirm={() => {
+            project.deleteFile(dialog.path);
+            onClose();
+          }}
+          title={t("machines.projects.deleteFile.title", { file: dialog.path })}
+          message={t("machines.projects.deleteFile.message")}
+          confirmLabel={t("machines.projects.deleteFile.confirm")}
+          cancelLabel={t("machines.projects.cancel")}
+          tone="destructive"
+          testId="project-delete-file"
+        />
+      );
+    case "reset":
+      return (
+        <ConfirmDialog
+          open
+          onClose={onClose}
+          onConfirm={() => {
+            project.reset();
+            onClose();
+          }}
+          title={t("machines.projects.reset.title")}
+          message={t("machines.projects.reset.message")}
+          confirmLabel={t("machines.projects.reset.confirm")}
+          cancelLabel={t("machines.projects.cancel")}
+          tone="destructive"
+          testId="project-reset"
+        />
+      );
+    case "deleteProject":
+      return (
+        <ConfirmDialog
+          open
+          onClose={onClose}
+          onConfirm={() => {
+            project.deleteProject();
+            onClose();
+          }}
+          title={t("machines.projects.deleteProject.title", { title: project.title ?? "" })}
+          message={t("machines.projects.deleteProject.message")}
+          confirmLabel={t("machines.projects.deleteProject.confirm")}
+          cancelLabel={t("machines.projects.cancel")}
+          tone="destructive"
+          testId="project-delete"
+        />
+      );
+  }
+}

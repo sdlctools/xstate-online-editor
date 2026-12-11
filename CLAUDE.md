@@ -5,15 +5,21 @@
 (`spike/settle-app`) cut down to that page and what it needs, on the same latest packages (TypeScript 7, Vite 8,
 Vitest 5, MUI 9, react-router 8, XState 5).
 
-- **Runtime v2** (`views/machines/runtime-v2/`): an XState machine written in CodeMirror, compiled by sucrase,
-  drawn (statechart by ELK, the Linear view, the Map) and run, seen from any of its actors; it opens on the reworked
-  issue-flow draft, its controls grouped by the events' namespaces. It is built from modules of the v2 pages it
-  replaced, kept where they were: `runtime-v1/` (actor picker, session, v1's draft), `playground-tabs/` (tabs,
-  the controls' sidebar, the examples' folders, Graph tab with zoom, Status, Context, Snapshot), `playground/` (compile, chart
-  model and layout, `StatechartDiagram`, `CodeEditor`), `linear/`, `map/`.
-- **The examples are in the shell's sidebar**, an Examples folder beside Runtime v2, each example a route,
-  `/examples/<id>` (`runtime-v2/exampleNav.ts`, `views/main/navBranches.ts`).
-- **Settle's machines among the examples**: `yarn machines` (`scripts/build-machines.mjs`) reads every
+- **Runtime v2** (`views/machines/runtime-v2/`): an XState **project** — a folder of TypeScript files whose entry,
+  `main.ts`, exports the machine — written in CodeMirror, loaded by the project loader (sucrase, relative imports
+  resolved as on disk, `views/machines/projects/loader.ts`), drawn (statechart by ELK, the Linear view, the Map) and
+  run, seen from any of its actors; it opens on Runtime v2's example, its controls grouped by the events' namespaces.
+  It is built from modules of the v2 pages it replaced, kept where they were: `runtime-v1/` (actor picker, session),
+  `playground-tabs/` (tabs, the controls' sidebar, Graph tab with zoom, Status, Context, Snapshot), `playground/`
+  (compile, chart model and layout, `StatechartDiagram`, `CodeEditor`), `linear/`, `map/`.
+- **The projects** (`views/machines/projects/`): the **shipped examples** are real folders, `app/examples/<id>/`
+  (`settle.json` + `.ts` files), type-checked by `tsc -b` (`examples/tsconfig.json`), read raw through
+  `import.meta.glob` (`shipped.ts`), read only; **My projects** are their clones, in IndexedDB (`projectStore.ts`,
+  `idbBackend.ts`), edited, autosaved, reset to what they were cloned from. Both are folders of the shell's sidebar,
+  a folder per project and a route per file: `/examples/<id>/<file>`, `/projects/<id>/<file>` (`projectNav.ts`,
+  `views/main/navBranches.ts`; `runtime-v2/useOpenProject.ts` reads the address). The dev server answers a page load
+  under `/examples/` with the app, not the file there (`vite.config.ts`).
+- **Settle's machines among the examples** (each a one-file project, not on disk): `yarn machines` (`scripts/build-machines.mjs`) reads every
   `../machines/*/machine.json` (rules, cases, traces; the config from `engine/gen-xstate.mjs`) into
   `src/views/machines/generated/` (git-ignored); `dev`, `build` and every `test*` script run it first;
   `machineData.ts` reads it through `import.meta.glob`. Decisions come from the repo's own `engine/evaluator.mjs`,
@@ -87,9 +93,10 @@ src/
   views/main/                 the shell: Layout, shellPage, Sidebar, nav registries, route handle, page title, the document's head, unsaved work
   views/shared/               ScreenHeader, InLanguage (words in another language: lang + dir)
   views/settings/             Settings → Appearance
-  views/machines/             runtime-v2/ (the page) and what it is built from: runtime-v1/, playground-tabs/, playground/, linear/, map/,
+  views/machines/             runtime-v2/ (the page), projects/ (loader, shipped, store, sidebar) and what the page is built from: runtime-v1/, playground-tabs/, playground/, linear/, map/,
                               engine.ts, machineData.ts, generated/ (yarn machines; git-ignored)
   test/                       Vitest setup and helpers, tierConventions.ts (the tiers' house rules), importBoundary.ts, themeSource.ts
+examples/                     the shipped example projects (a folder each: settle.json, main.ts, …; examples/tsconfig.json)
 docs/design/                  the design system's docs: README (tiers, sections, rules), a doc per section, adding-a-component
 scripts/build-machines.mjs    yarn machines; scripts/theme-bootstrap.js, yarn theme:bootstrap
 ```

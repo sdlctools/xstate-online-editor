@@ -5,6 +5,7 @@ import { cleanup, configure } from "@testing-library/react";
 // i18next is initialised by importing it, as `main.tsx` does: a component's
 // `useTranslation` finds the catalogs whether or not its test imports it.
 import i18n from "../i18n";
+import { resetProjectStore } from "../views/machines/projects/myProjects";
 
 /*
   How long a `findBy…` / `waitFor` waits: 5 s, not testing-library's 1 s —
@@ -47,7 +48,7 @@ if (!globalThis.ResizeObserver) {
 
 /*
   Every test starts where a first visit does: nothing rendered, nothing stored
-  (the language, the theme, MUI's colour mode), English, at `/`. The language
+  (the language, the theme, MUI's colour mode, the reader's projects), English, at `/`. The language
   switch rewrites the address with `history.replaceState`, so the address is
   put back too.
 */
@@ -56,6 +57,8 @@ afterEach(async () => {
   vi.restoreAllMocks();
   installMatchMedia();
   localStorage.clear();
+  // The reader's projects: none, and nothing migrated yet (made again, over memory, when the next case reads it).
+  resetProjectStore();
   window.history.replaceState(null, "", "/");
   await i18n.changeLanguage("en");
 });

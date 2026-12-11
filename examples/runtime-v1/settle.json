@@ -1,0 +1,8 @@
+{
+  "title": { "en": "Draft: the issue, its agents and the permission broker", "he": "טיוטה: המשימה, הסוכנים שלה ומתווך ההרשאות" },
+  "description": {
+    "en": "The issue flow as a statechart whose states invoke actors: agent sessions, scripts and a permission broker.",
+    "he": "זרימת המשימה כתרשים מצבים שמצביו מפעילים שחקנים: הפעלות של סוכנים, סקריפטים ומתווך הרשאות."
+  },
+  "group": "runtimeV1"
+}

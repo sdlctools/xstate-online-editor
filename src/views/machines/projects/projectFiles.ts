@@ -1,0 +1,81 @@
+/**
+ * **A project's files, as data**: the entry's name, what a file may be called, and the edits a clone takes (a file
+ * added, renamed or deleted, every change reverted). Pure, and free of the compiler, so the shell's sidebar can read
+ * it without pulling sucrase into its chunk; the loader (`loader.ts`) runs the files.
+ */
+
+/** A project's files: its path → its text. Paths are relative to the project's folder, `/`-separated (`lib/utils.ts`). */
+export type ProjectFiles = Readonly<Record<string, string>>;
+
+/** The file a project runs: it exports the machine (`export const machine`) and may export `payloads`. */
+export const ENTRY_FILE = "main.ts";
+
+/** The files a project may hold: code the loader runs, and JSON it parses. */
+export const SOURCE_EXTENSIONS = [".ts", ".mts", ".js", ".mjs"] as const;
+export const PROJECT_FILE_EXTENSIONS = [...SOURCE_EXTENSIONS, ".json"] as const;
+
+/** A project's own description on disk (`settle.json`): never one of its files. */
+export const META_FILE = "settle.json";
+
+/** Why a name can't be a file's: worded by the screen (`machines.projects.fileName.<reason>`). */
+export type FileNameProblem = "empty" | "invalid" | "extension" | "reserved" | "taken";
+
+/** A path segment as a file system takes it everywhere: letters, digits, `.`, `_`, `-`, and not `.` or `..` alone. */
+const SEGMENT = /^[A-Za-z0-9_.-]+$/;
+
+/**
+ * What is wrong with `name` as a new path among `files` (`null`: nothing): empty; not a relative path of plain
+ * segments (`lib/utils.ts`, no `..`, no leading `/`, no spaces); not ending in a file type a project holds; the
+ * project's `settle.json`; or another file's. `current` is the file being renamed, which may keep its name.
+ */
+export function fileNameProblem(name: string, files: ProjectFiles, current?: string): FileNameProblem | null {
+  const path = name.trim();
+  if (path === "") return "empty";
+  const segments = path.split("/");
+  if (segments.some((segment) => !SEGMENT.test(segment) || segment === "." || segment === "..")) return "invalid";
+  const file = segments[segments.length - 1];
+  if (!PROJECT_FILE_EXTENSIONS.some((ext) => file.endsWith(ext) && file.length > ext.length)) return "extension";
+  if (path === META_FILE) return "reserved";
+  if (path !== current && Object.hasOwn(files, path)) return "taken";
+  return null;
+}
+
+/** The files with `path` added, empty. */
+export const withFile = (files: ProjectFiles, path: string, text = ""): Record<string, string> => ({ ...files, [path]: text });
+
+/** The files with `from` renamed `to`, its text kept. The entry keeps its name: renaming it changes nothing. */
+export function withRenamed(files: ProjectFiles, from: string, to: string): Record<string, string> {
+  if (from === ENTRY_FILE || from === to || !Object.hasOwn(files, from)) return { ...files };
+  const out: Record<string, string> = {};
+  for (const [path, text] of Object.entries(files)) out[path === from ? to : path] = text;
+  return out;
+}
+
+/** The files without `path`. The entry stays: deleting it changes nothing. */
+export function without(files: ProjectFiles, path: string): Record<string, string> {
+  if (path === ENTRY_FILE) return { ...files };
+  const { [path]: _gone, ...rest } = files;
+  return rest;
+}
+
+/** Do the two sets of files differ (a file's text, or a file added or gone)? */
+export function filesDiffer(a: ProjectFiles, b: ProjectFiles): boolean {
+  const keys = Object.keys(a);
+  return keys.length !== Object.keys(b).length || keys.some((path) => !Object.hasOwn(b, path) || a[path] !== b[path]);
+}
+
+/** The entry first, then every other path in order. */
+export const orderedPaths = (paths: Iterable<string>): string[] =>
+  [...paths].sort((a, b) => (a === ENTRY_FILE ? -1 : b === ENTRY_FILE ? 1 : a.localeCompare(b)));
+
+/**
+ * **A clone's title**: `named(1)` ("Starter (yours)"), else `named(2)` ("Starter (yours 2)") and on, the first that no
+ * title in `taken` has. `named` is the screen's wording, in the reader's language.
+ */
+export function cloneTitle(taken: Iterable<string>, named: (n: number) => string): string {
+  const titles = new Set(taken);
+  for (let n = 1; ; n++) {
+    const title = named(n);
+    if (!titles.has(title)) return title;
+  }
+}

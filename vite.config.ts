@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
-import { searchForWorkspaceRoot } from 'vite'
+import { searchForWorkspaceRoot, type Plugin } from 'vite'
 import { configDefaults, defineConfig } from 'vitest/config'
 
 const nodeModules = fileURLToPath(new URL('./node_modules', import.meta.url))
@@ -10,9 +10,26 @@ const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }
 
+/**
+ * The app's addresses of the shipped examples, `/examples/<project>/<file>`, are also the files on disk
+ * (`examples/<project>/<file>`), which the dev server would serve as they are when a page is loaded there (a reload, a
+ * link opened in a tab). A page load (`Accept: text/html`) there gets the app instead; the app's own reads of the
+ * files (`import.meta.glob`, `?raw`) ask for no HTML and still get them. The build copies no example into `dist/`, so
+ * only the dev server needs this.
+ */
+const examplesAreAddresses = (): Plugin => ({
+  name: 'settle-examples-are-addresses',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      if (req.method === 'GET' && req.url?.startsWith('/examples/') && (req.headers.accept ?? '').includes('text/html')) req.url = '/index.html'
+      next()
+    })
+  },
+})
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), examplesAreAddresses()],
   // The footer's version (`src/globals.d.ts`). Vitest honours `define` too.
   define: { __APP_VERSION__: JSON.stringify(version) },
   /*

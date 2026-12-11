@@ -1,25 +1,32 @@
 import { describe, expect, it } from "vitest";
 import ELK from "elkjs/lib/elk.bundled.js";
 
+import { exampleFiles } from "../../../test/exampleFiles";
 import { loadMachine } from "../machineData";
+import type { ProjectFiles } from "../projects/projectFiles";
 import { activeIds, eventText, eventsOf, valueText } from "./chartModel";
-import { RUNTIME_V1_DRAFT } from "../runtime-v1/draftMachine";
-import { RUNTIME_V2_DRAFT } from "../runtime-v2/draftMachine";
 import { layoutChart, elkGraphOf } from "./chartLayout";
-import { compileMachine, type Compiled } from "./compile";
-import { ORCHESTRATOR_CODE, settleMachineCode, STARTER_CODE } from "./examples";
+import { compileMachine, compileProject, type Compiled } from "./compile";
+import { settleMachineCode } from "./examples";
 import { PlaygroundSession } from "./session";
 
-const compiled = (code: string): Compiled => {
-  const result = compileMachine(code);
+/** The shipped examples' code, as on disk (`examples/`). */
+const STARTER_CODE = exampleFiles("starter")["main.ts"];
+const ORCHESTRATOR_CODE = exampleFiles("orchestrator")["main.ts"];
+
+/** A module's machine — or a machine config written as JSON, made into one (`createMachine(<config>)`). */
+const compiled = (code: string | ProjectFiles): Compiled => {
+  const result =
+    typeof code !== "string"
+      ? compileProject(code)
+      : compileMachine(code.trimStart().startsWith("{") ? `import { createMachine } from "xstate";\nexport const machine = createMachine(${code});` : code);
   if (!result.ok) throw new Error(`expected a machine: ${result.error.message}`);
   return result.value;
 };
 
 describe("the playground's compile step", () => {
   it("takes a module as Stately exports it: TypeScript, the xstate import, the exported machine", () => {
-    const { machine, source } = compiled(STARTER_CODE);
-    expect(source).toBe("module");
+    const { machine } = compiled(STARTER_CODE);
     expect(machine.id).toBe("starter");
     expect(Object.keys(machine.root.states)).toEqual(["Initial state", "Another state", "Parent state"]);
   });
@@ -34,39 +41,38 @@ export const payloads = { flip: { by: "hand" } };`;
     expect(payloads).toEqual({ flip: { by: "hand" } });
   });
 
-  it("takes a plain JSON config", () => {
-    const { machine, source } = compiled('{ "id": "light", "initial": "green", "states": { "green": { "on": { "TIMER": "yellow" } }, "yellow": {} } }');
-    expect(source).toBe("json");
+  it("takes a project of files: the entry's machine, built from what it imports", () => {
+    const { machine, payloads } = compiled({
+      "main.ts": 'import { createMachine } from "xstate";\nimport { states } from "./states";\nexport const machine = createMachine({ id: "light", initial: "green", states });\nexport { payloads } from "./payloads";',
+      "states.ts": 'export const states = { green: { on: { TIMER: "yellow" } }, yellow: {} };',
+      "payloads.ts": "export const payloads = { TIMER: { ms: 10 } };",
+    });
     expect(machine.id).toBe("light");
+    expect(payloads).toEqual({ TIMER: { ms: 10 } });
   });
 
-  it("reports a TypeScript syntax error with its line and column", () => {
+  it("reports a TypeScript syntax error with its file, line and column", () => {
     const result = compileMachine('import { setup } from "xstate";\n\nexport const machine = setup({}).createMachine({ id: "x" ;\n');
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error.kind).toBe("raw");
+    expect(result.error.file).toBe("main.ts");
     expect(result.error.line).toBe(3);
     expect(result.error.column).toBeGreaterThan(1);
   });
 
-  it("reports a JSON syntax error with its line", () => {
-    const result = compileMachine('{\n  "id": "x",\n  "states": { oops }\n}');
-    expect(result.ok).toBe(false);
-    if (result.ok) return;
-    expect(result.error.line).toBe(3);
-  });
-
   it("reports a run-time error in the module with its line, and names a module it can't import", () => {
     const thrown = compileMachine('import { setup } from "xstate";\nconst x = 1;\nthrow new Error("no");\n');
-    expect(thrown).toMatchObject({ ok: false, error: { kind: "raw", message: "no", line: 3 } });
+    expect(thrown).toMatchObject({ ok: false, error: { kind: "raw", message: "no", file: "main.ts", line: 3 } });
     expect(compileMachine('import lodash from "lodash";\nexport const machine = lodash;')).toMatchObject({ ok: false, error: { kind: "badImport", module: "lodash" } });
-    expect(compileMachine("export const machine = 1;")).toMatchObject({ ok: false, error: { kind: "noMachine" } });
+    expect(compileMachine("export const machine = 1;")).toMatchObject({ ok: false, error: { kind: "noMachine", file: "main.ts" } });
     expect(compileMachine("  ")).toMatchObject({ ok: false, error: { kind: "empty" } });
+    expect(compileProject({ "machine.ts": "" })).toMatchObject({ ok: false, error: { kind: "noEntry", file: "main.ts" } });
   });
 
   it("fails on a transition to a state that isn't there", () => {
-    const result = compileMachine('{ "id": "x", "initial": "a", "states": { "a": { "on": { "go": "nowhere" } } } }');
-    expect(result).toMatchObject({ ok: false, error: { kind: "raw" } });
+    const result = compileMachine('import { createMachine } from "xstate";\nexport const machine = createMachine({ id: "x", initial: "a", states: { a: { on: { go: "nowhere" } } } });');
+    expect(result).toMatchObject({ ok: false, error: { kind: "raw", file: "main.ts" } });
   });
 
   it("compiles the orchestrator and every Settle machine", async () => {
@@ -202,8 +208,8 @@ describe("the chart's layout", () => {
       levels: compiled(
         '{ "id": "x", "initial": "p", "states": { "p": { "initial": "a", "on": { "in": ".b", "self": "p", "loop": { "target": "p", "reenter": true } }, "states": { "a": { "on": { "up": "#x.q", "same": "a" } }, "b": {}, "h": { "type": "history" } } }, "q": {} } }',
       ).chart,
-      runtimeV1: compiled(RUNTIME_V1_DRAFT).chart,
-      runtimeV2: compiled(RUNTIME_V2_DRAFT).chart,
+      runtimeV1: compiled(exampleFiles("runtime-v1")).chart,
+      runtimeV2: compiled(exampleFiles("runtime-v2")).chart,
       trigger: compiled(TRIGGER).chart,
     };
   };

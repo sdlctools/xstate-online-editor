@@ -170,7 +170,8 @@ describe("the shipped tree", () => {
 
   it("is Runtime v2, the home page, as one row, then the Examples folder; Settings is not in it", () => {
     const shipped = navTree();
-    // The Examples folder's contents are generated from the examples (`runtime-v2/exampleNav.test.ts`).
+    // The Examples folder's contents are generated from the projects (`machines/projects/projectNav.test.ts`); My
+    // projects joins it once the reader has one.
     expect(ids(shipped)).toEqual(["screen:/", "folder:examples"]);
     expect(shipped[0]).toMatchObject({ labelKey: "nav.machinesRuntimeV2", to: "/" });
     expect(shipped[1]).toMatchObject({ labelKey: "nav.folders.examples" });

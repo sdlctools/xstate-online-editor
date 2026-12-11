@@ -1,19 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createActor, type AnyActorRef, type AnyStateMachine } from "xstate";
 
-import i18n from "../../../i18n";
+import { exampleFiles } from "../../../test/exampleFiles";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
-import { compileMachine, type Compiled } from "../playground/compile";
-import { EXAMPLE_FOLDERS } from "../playground-tabs/exampleTree";
+import { compileProject, type Compiled } from "../playground/compile";
+import type { ProjectFiles } from "../projects/projectFiles";
 import { chartFor } from "../runtime-v1/actors";
-import { RUNTIME_V1_DRAFT } from "../runtime-v1/draftMachine";
 import { RuntimeSession } from "../runtime-v1/session";
-import { RUNTIME_V2_DRAFT } from "./draftMachine";
-import { runtimeV2ExampleEntries } from "./examples";
-import { CODE_STORAGE_KEY, SNAPSHOT_STORAGE_KEY } from "./storage";
+import { SNAPSHOT_STORAGE_KEY } from "./storage";
 
-const compiled = (code: string): Compiled => {
-  const result = compileMachine(code);
+/** Runtime v2's example project, as it is on disk (`examples/runtime-v2/`). */
+const RUNTIME_V2 = exampleFiles("runtime-v2");
+
+const compiled = (files: ProjectFiles): Compiled => {
+  const result = compileProject(files);
   if (!result.ok) throw new Error(`expected a machine: ${result.error.message}`);
   return result.value;
 };
@@ -24,7 +24,7 @@ const snap = (ref: AnyActorRef) => ref.getSnapshot() as Snap;
 
 /** The issue started as the page starts it (its root registered as "issue"), with its station and broker. */
 function start() {
-  const { machine } = compiled(RUNTIME_V2_DRAFT);
+  const { machine } = compiled(RUNTIME_V2);
   const issue = createActor(machine, { systemId: "issue" }).start();
   const station = issue.system.get("station") as AnyActorRef;
   const broker = issue.system.get("permissions") as AnyActorRef;
@@ -42,10 +42,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("Runtime v2's draft machine", () => {
+describe("Runtime v2's example project", () => {
   it("compiles through the Playground's compile step, and its chart and its children's charts build", () => {
-    const { machine, source, chart, payloads } = compiled(RUNTIME_V2_DRAFT);
-    expect(source).toBe("module");
+    const { machine, chart, payloads } = compiled(RUNTIME_V2);
+    // A project of files, as on disk, its entry importing the others.
+    expect(Object.keys(RUNTIME_V2)).toEqual(["agentSession.ts", "events.ts", "ids.ts", "main.ts", "permissions.ts", "station.ts"]);
     expect(machine.id).toBe("issue");
     expect(Object.keys(machine.root.states)).toEqual(["connecting", "planned", "approved", "executing", "qa", "reviewing", "merging", "landing", "landed", "waitingOnLead", "done"]);
     // The gates are parallel states of finals.
@@ -277,7 +278,7 @@ describe("Runtime v2's draft machine", () => {
 
 describe("Runtime v2's page data", () => {
   it("runs the draft in Runtime v1's session with its root registered by the machine's id, kept by Back and Reset", () => {
-    const { machine } = compiled(RUNTIME_V2_DRAFT);
+    const { machine } = compiled(RUNTIME_V2);
     const root = RuntimeSession.of(machine, { systemId: machine.id });
     root.start();
     expect(root.snapshot?.value).toBe("planned");
@@ -297,24 +298,7 @@ describe("Runtime v2's page data", () => {
     reset.stop();
   });
 
-  it("keeps its own keys, apart from the Playground's and Runtime v1's", () => {
-    expect(CODE_STORAGE_KEY).toBe("app.machines.runtime-v2.code");
+  it("keeps its own snapshot key, apart from the Playground's and Runtime v1's", () => {
     expect(SNAPSHOT_STORAGE_KEY).toBe("app.machines.runtime-v2.snapshot");
-  });
-
-  it("lists the v2 draft first, in its own folder named in both catalogs, then v1's draft and the other examples", async () => {
-    const entries = runtimeV2ExampleEntries([]);
-    expect(entries.map((e) => [e.id, e.path])).toEqual([
-      ["runtime-v2-draft", ["runtimeV2"]],
-      ["runtime-v1-draft", ["runtime"]],
-      ["starter", ["basics"]],
-      ["orchestrator", ["orchestration"]],
-    ]);
-    expect(await entries[0].load()).toBe(RUNTIME_V2_DRAFT);
-    expect(await entries[1].load()).toBe(RUNTIME_V1_DRAFT);
-    for (const lng of ["en", "he"]) {
-      expect(i18n.exists(EXAMPLE_FOLDERS.runtimeV2, { lng })).toBe(true);
-      expect(i18n.exists("machines.runtimeV2.examples.draft", { lng })).toBe(true);
-    }
   });
 });

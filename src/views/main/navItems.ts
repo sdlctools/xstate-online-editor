@@ -2,7 +2,7 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import DeviceHubRoundedIcon from "@mui/icons-material/DeviceHubRounded";
 
 import type { LocalizedText } from "../../lib/localizedText";
-import { navBranches } from "./navBranches";
+import { navBranches, type NavBranchData } from "./navBranches";
 import type { NavFolderId } from "./navFolders";
 
 export type NavItem = {
@@ -31,12 +31,12 @@ export type NavItem = {
  *
  * A **function**, so a dev-only entry can be a spread gated on `import.meta.env.DEV`.
  */
-export const navItems = (): readonly NavItem[] => [
+export const navItems = (data?: NavBranchData): readonly NavItem[] => [
   // Runtime v2, the home page.
   { to: "/", labelKey: "nav.machinesRuntimeV2", icon: DeviceHubRoundedIcon, folder: "runtime" },
-  ...navBranches().flatMap((branch) => branch.items),
+  ...navBranches(data).flatMap((branch) => branch.items),
 ];
 
 /** The screens filed under one folder, in registration order. */
-export const navItemsInFolder = (folder: NavFolderId): readonly NavItem[] =>
-  navItems().filter((item) => item.folder === folder);
+export const navItemsInFolder = (folder: NavFolderId, data?: NavBranchData): readonly NavItem[] =>
+  navItems(data).filter((item) => item.folder === folder);

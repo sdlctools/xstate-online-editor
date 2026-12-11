@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useTheme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Collapse from "@mui/material/Collapse";
@@ -18,6 +18,7 @@ import { NavRail, type NavRailItem } from "../../design-system/components/naviga
 import { IconAction } from "../../design-system/components/toolbars";
 import { asAppLanguage, type AppLanguage } from "../../i18n";
 import { InLanguage } from "../shared/InLanguage";
+import { navBranchesSnapshot, subscribeNavBranches } from "./navBranches";
 import { allFolderIds, folderChain, folderPath, linkTo, navLabelOf, navTree, screensUnder, type NavTreeNode } from "./navTree";
 
 /** Nesting step, in theme spacing units, plus the row's own base padding. */
@@ -131,7 +132,7 @@ function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps
         <Box sx={{ display: "flex", alignItems: "center" }}>
           <ListItemButton
             component={RouterLink}
-            to={node.to}
+            to={linkTo(node, search)}
             selected={isActive}
             aria-current={isActive ? "page" : undefined}
             sx={{ gap: 1, paddingInlineStart, flexGrow: 1, minWidth: 0 }}
@@ -203,7 +204,7 @@ const railItemsOf = (nodes: readonly NavTreeNode[], pathname: string, search: st
     const screens = screensUnder(node);
     // A destination folder is a page of its own: its menu starts with it.
     const own =
-      node.to === undefined ? [] : [{ id: `folder:${node.id}`, label: name(node), link: { component: RouterLink, to: node.to }, selected: pathname === node.to }];
+      node.to === undefined ? [] : [{ id: `folder:${node.id}`, label: name(node), link: { component: RouterLink, to: linkTo(node, search) }, selected: pathname === node.to }];
     return {
       ...base,
       current: screens.some(({ screen }) => screen.to === pathname) || folderPath(pathname, [node]).length > 0,
@@ -239,9 +240,13 @@ function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: Na
 
   /*
     `navTree()` is a walk over a few dozen nodes; memoising it keeps the
-    identity stable — the open-chain state below is seeded from it.
+    identity stable — the open-chain state below is seeded from it. The
+    branches made from data change while the page is open (a project of the
+    reader's added or renamed): their snapshot is a dependency, so the tree is
+    built anew then, and only then.
   */
-  const tree = useMemo(() => given ?? navTree(), [given]);
+  const branches = useSyncExternalStore(subscribeNavBranches, navBranchesSnapshot);
+  const tree = useMemo(() => given ?? navTree(branches), [given, branches]);
 
   /*
     The single open chain, top down — the ancestors of one folder, never two
@@ -253,6 +258,7 @@ function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: Na
     expandAll ? allFolderIds(tree) : folderPath(pathname, tree),
   );
   const [seenPathname, setSeenPathname] = useState(pathname);
+  const [seenTree, setSeenTree] = useState(tree);
 
   /*
     Follow the route: the screen navigated to is what decides which chain is
@@ -273,6 +279,19 @@ function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: Na
       if (ancestors.length > 0 && ancestors.join("\n") !== openPath.join("\n")) {
         setOpenPath(ancestors);
       }
+    }
+  }
+  /*
+    The tree made anew (a branch made from data changed: the reader's projects,
+    which load after the first render): a route that had no chain before and
+    has one now — a reload at one of those projects' addresses — opens it. A
+    route that had one keeps the reader's folders as they are.
+  */
+  if (seenTree !== tree) {
+    setSeenTree(tree);
+    if (!expandAll && folderPath(pathname, seenTree).length === 0) {
+      const ancestors = folderPath(pathname, tree);
+      if (ancestors.length > 0) setOpenPath(ancestors);
     }
   }
 

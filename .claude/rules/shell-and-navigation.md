@@ -95,10 +95,14 @@ A folder tree over the routes. A folder never appears in a URL.
 
 Both registries are **functions**, so a dev-only entry can be a spread gated on `import.meta.env.DEV`. The shipped
 tree is two rows: the `runtime` folder, `singleEntry`, holding Runtime v2 (`/`), and beside it the **Examples** folder,
-a branch (`navBranches.ts`) generated from Runtime v2's examples list by `views/machines/runtime-v2/exampleNav.ts`:
-the examples' folders as sub-folders (`keepFolder`, in the list's order), each example a screen at its own route,
-`/examples/<id>` (Runtime v2 with it loaded, `routes.tsx`), its link keeping the page's query (`keepSearch`: the tab,
-the view), a Settle machine named by its title (a data label). A new example is an entry in that list, nothing here.
+a branch (`navBranches.ts`) generated from the shipped projects by `views/machines/projects/projectNav.ts`: a folder
+per group (`keepFolder`), in it a **destination folder** per project (its name links to the project's entry,
+`/examples/<id>`), in that a screen per file (`/examples/<id>/<file>`), every link keeping the page's query
+(`keepSearch`, on a destination folder too: the tab, the view); titles and file names are data labels. A third row,
+**My projects**, joins once the reader has a clone (`/projects/<id>/<file>`): the branches' data changes while the page
+is open, so `Sidebar` subscribes to it (`subscribeNavBranches`) and builds the tree anew (`navTree(data)`); a route
+that had no chain before the data came (a reload at a clone's address) opens its chain then. A new example is a folder
+in `app/examples/`, nothing here.
 The rest of the machinery (destination folders, the rail's menus of a destination) is kept and tested over fixture
 trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
 

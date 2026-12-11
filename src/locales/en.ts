@@ -30,11 +30,15 @@ const en = {
     closeFolder: "Close {{name}}",
     /** Runtime v2, the home page. */
     machinesRuntimeV2: "Runtime v2",
-    /** The kind of an example named by its own title (a Settle machine's, data): never shown, the title is. */
-    example: "Example",
+    /** The kind of a project named by its own title (data): never shown, the title is. */
+    project: "Project",
+    /** The kind of a project's file named by its path (data): never shown, the path is. */
+    file: "File",
     folders: {
-      /** Runtime v2's examples, a route each, in their folders (`views/machines/runtime-v2/exampleNav.ts`). */
+      /** The shipped example projects, a folder each, in their groups (`views/machines/projects/projectNav.ts`). */
       examples: "Examples",
+      /** The reader's own projects, their clones (`projectNav.ts`). */
+      myProjects: "My projects",
     },
     settingsAppearance: "Appearance",
   },
@@ -124,22 +128,17 @@ const en = {
     playground: {
       code: {
         title: "Code",
-        label: "The machine's code",
-        examples: "Examples",
-        exampleStarter: "Starter: states, a guard, a parent",
-        exampleOrchestrator: "Orchestrator: invoke, timeout, retries, parallel",
-        compiledModule: "TypeScript module: {{count}} states",
-        compiledJson: "JSON config: {{count}} states",
         errorTitle: "The code doesn't compile",
-        place: "Line {{line}}, column {{column}}",
-        placeLine: "Line {{line}}",
         lastGood: "The chart shows the last machine that compiled.",
       },
+      /** The compile step's and the project loader's errors (`playground/compile.ts`, `projects/loader.ts`). */
       errors: {
-        empty: "Nothing to compile: write a machine, or pick an example.",
-        notObject: "A JSON machine is an object with its id, initial state and states.",
-        noMachine: "No machine is exported: export const machine = setup({ … }).createMachine({ … }).",
-        badImport: "Only xstate can be imported here, not “{{module}}”.",
+        empty: "Nothing to compile: main.ts is empty. Write a machine, or open an example.",
+        noMachine: "main.ts exports no machine: export const machine = setup({ … }).createMachine({ … }).",
+        badImport: "Only xstate and @settle/evaluator can be imported by name, not “{{module}}”; the project's own files are imported by a relative path (./events).",
+        notFound: "No file of the project is “{{module}}”.",
+        outside: "“{{module}}” is outside the project: a project imports only its own files.",
+        noEntry: "The project has no main.ts: its entry exports the machine.",
       },
       chart: {
         title: "Statechart",
@@ -219,16 +218,6 @@ const en = {
         eventsCount_two: "{{count}} events available",
         eventsCount_other: "{{count}} events available",
       },
-      /** The examples' folders, in the shell's sidebar under Examples (`exampleTree.ts`). */
-      examples: {
-        folders: {
-          basics: "Basics",
-          orchestration: "Orchestration",
-          settle: "Settle machines",
-          runtime: "Runtime v1",
-          runtimeV2: "Runtime v2",
-        },
-      },
       status: {
         state: "State",
         status: "Status",
@@ -243,9 +232,6 @@ const en = {
         root: "{{id}} (root)",
         hint: "The Graph, Map, Status and Context tabs and the controls show the actor picked here.",
       },
-      examples: {
-        draft: "Draft: the issue, its agents and the permission broker",
-      },
     },
     /**
      * Runtime v2 (`views/machines/runtime-v2/`): Runtime v1 with a reworked draft, its controls grouped by the events'
@@ -253,9 +239,6 @@ const en = {
      */
     runtimeV2: {
       subtitle: "The issue flow reworked: namespaced events, one station at the root that every run goes through, gates as parallel prerequisites. Pick the station to move the world.",
-      examples: {
-        draft: "Draft: the station, gates and runs by request",
-      },
       controls: {
         showInternal: "Show internal events",
         /** Under the switch while it is off. */
@@ -264,6 +247,86 @@ const en = {
         internalHidden_other: "{{count}} events machines send each other are hidden",
         /** The heading over the events outside the EVENTS.* convention. */
         other: "Other events",
+      },
+    },
+    /**
+     * The projects (`views/machines/projects/`, `runtime-v2/ProjectCodePane.tsx`): the shipped examples, read only,
+     * and the reader's own, their clones. A project's title and its files' names are data, shown as written.
+     */
+    projects: {
+      /** The groups of the shipped examples, folders of the sidebar's Examples (`projects/shipped.ts`). */
+      groups: {
+        runtimeV2: "Runtime v2",
+        runtimeV1: "Runtime v1",
+        basics: "Basics",
+        orchestration: "Orchestration",
+        settle: "Settle machines",
+      },
+      readOnly: "A shipped example: read-only. Clone it to edit.",
+      clone: "Clone",
+      /** A clone's first title; `title` is the example's. Then `cloneTitleN`, from 2. */
+      cloneTitle: "{{title}} (yours)",
+      cloneTitleN: "{{title}} (yours {{n}})",
+      /** The project the code saved before projects becomes (`projects/migration.ts`). */
+      migratedTitle: "Saved code (from before projects)",
+      loading: "Loading the project…",
+      compiled: "TypeScript project: {{count}} states",
+      saving: "Saving…",
+      saved: "Saved",
+      menu: "Project actions",
+      filesLabel: "The project's open files",
+      /** After the entry's name in its tab. */
+      entryMark: "(entry)",
+      closeFile: "Close {{file}}",
+      editorLabel: "The code of {{file}}",
+      /** The error's button: it opens the file at that place. */
+      errorPlace: "{{file}}, line {{line}}, column {{column}}",
+      errorPlaceLine: "{{file}}, line {{line}}",
+      errorFile: "Open {{file}}",
+      cancel: "Cancel",
+      reset: {
+        action: "Reset changes",
+        title: "Reset changes?",
+        message: "Every file goes back to what it was when the project was made: changes undone, added files removed, deleted files restored.",
+        confirm: "Reset",
+      },
+      newFile: {
+        action: "New file",
+        title: "New file",
+        confirm: "Create",
+      },
+      renameFile: {
+        action: "Rename {{file}}",
+        title: "Rename {{file}}",
+        confirm: "Rename",
+      },
+      deleteFile: {
+        action: "Delete {{file}}",
+        title: "Delete {{file}}?",
+        message: "The file is removed from the project. Reset changes brings back a file the project was made with.",
+        confirm: "Delete",
+      },
+      renameProject: {
+        action: "Rename project",
+        title: "Rename project",
+        label: "Name",
+        confirm: "Rename",
+        empty: "Give the project a name.",
+      },
+      deleteProject: {
+        action: "Delete project",
+        title: "Delete “{{title}}”?",
+        message: "The project and its files are deleted from this browser. The example it was cloned from stays.",
+        confirm: "Delete",
+      },
+      fileName: {
+        label: "File name",
+        empty: "Give the file a name.",
+        invalid: "Use letters, digits, “.”, “_” and “-”, with folders separated by “/” (lib/utils.ts).",
+        extension: "End the name with .ts, .mts, .js, .mjs or .json.",
+        reserved: "settle.json describes the project on disk: choose another name.",
+        taken: "The project already has a file of that name.",
+        same: "Type the file's new name.",
       },
     },
   },

@@ -13,7 +13,7 @@ vi.mock("./chartLayout", async (importOriginal) => ({
 }));
 
 const chart = () => {
-  const result = compileMachine('{ "id": "light", "initial": "green", "states": { "green": { "on": { "TIMER": "yellow" } }, "yellow": {} } }');
+  const result = compileMachine('import { createMachine } from "xstate";\nexport const machine = createMachine({ id: "light", initial: "green", states: { green: { on: { TIMER: "yellow" } }, yellow: {} } });');
   if (!result.ok) throw new Error(result.error.message);
   return result.value.chart;
 };

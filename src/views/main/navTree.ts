@@ -1,7 +1,8 @@
 import type { SvgIconComponent } from "@mui/icons-material";
 import type { AppLanguage } from "../../languages";
 import { localizedTextOf, type LocalizedText } from "../../lib/localizedText";
-import { navItemsInFolder } from "./navItems";
+import { navBranchesSnapshot, type NavBranchData } from "./navBranches";
+import { navItems } from "./navItems";
 import { navFolders } from "./navFolders";
 
 /**
@@ -27,7 +28,7 @@ export type NavTreeNode = {
   pinToBottom?: boolean;
   /** Carried from a folder never folded into its one screen (`NavFolder.keepFolder`). */
   keepFolder?: boolean;
-  /** A screen whose link carries the address's query along (`NavItem.keepSearch`). */
+  /** A screen (or a destination folder) whose link carries the address's query along (`NavItem.keepSearch`). */
   keepSearch?: boolean;
 };
 
@@ -54,6 +55,7 @@ type FolderLike<Id extends string> = {
   icon: SvgIconComponent;
   /** A destination folder's route. */
   to?: string;
+  keepSearch?: boolean;
   children?: readonly FolderLike<Id>[];
   singleEntry?: boolean;
   pinToBottom?: boolean;
@@ -77,6 +79,7 @@ export const buildNavTree = <Id extends string>(
     ...(folder.label !== undefined ? { label: folder.label } : {}),
     icon: folder.icon,
     ...(folder.to !== undefined ? { to: folder.to } : {}),
+    ...(folder.keepSearch ? { keepSearch: true } : {}),
     ...(folder.singleEntry ? { singleEntry: true } : {}),
     ...(folder.pinToBottom ? { pinToBottom: true } : {}),
     ...(folder.keepFolder ? { keepFolder: true } : {}),
@@ -141,9 +144,14 @@ export const foldSingleEntryFolders = (tree: NavTreeNode[]): NavTreeNode[] =>
       : node;
   });
 
-/** Build the tree fresh from the registries. Cheap — a handful of nodes. */
-export const navTree = (): NavTreeNode[] =>
-  collapseLeafCategories(foldSingleEntryFolders(buildNavTree(navFolders(), navItemsInFolder)));
+/**
+ * Build the tree fresh from the registries. Cheap — a few dozen nodes. `data` is what the branches made from data
+ * are made of (`navBranches.ts`; by default, as it is now): the sidebar passes the snapshot it subscribed to.
+ */
+export const navTree = (data: NavBranchData = navBranchesSnapshot()): NavTreeNode[] => {
+  const items = navItems(data);
+  return collapseLeafCategories(foldSingleEntryFolders(buildNavTree(navFolders(data), (folder) => items.filter((item) => item.folder === folder))));
+};
 
 /**
  * The contents of one folder — its sub-folders and screens, without the

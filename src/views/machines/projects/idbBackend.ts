@@ -1,6 +1,6 @@
 /**
  * **My projects in IndexedDB**: the browser's backend of the project store (`projectStore.ts`), a small wrapper of
- * its own (no library): one database, `agentic-state`, one object store, `projects`, keyed by the project's `id`, each
+ * its own (no library): one database, `xstate-online-editor`, one object store, `projects`, keyed by the project's `id`, each
  * record a `StoredProject` as it is. Each call is one transaction; read-write transactions on one store run in the
  * order they were made, so an autosave and a rename right after it land in that order.
  *
@@ -9,7 +9,7 @@
  */
 import type { ProjectBackend, StoredProject } from "./projectStore";
 
-export const PROJECTS_DATABASE = "agentic-state";
+export const PROJECTS_DATABASE = "xstate-online-editor";
 export const PROJECTS_OBJECT_STORE = "projects";
 
 export function indexedDbBackend(factory: IDBFactory = indexedDB): ProjectBackend {

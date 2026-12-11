@@ -2,10 +2,10 @@
  * **The shipped examples**: read-only projects the app comes with, cloned to be edited (`projectStore.ts`).
  *
  * - **On disk**: each folder of `examples/` is one (`examples/<id>/`): plain TypeScript files importing each
- *   other, `main.ts` the entry, and an `agentic-state.json` saying what it is (`{ "title", "description"?, "group"? }`; a
+ *   other, `main.ts` the entry, and a `project.json` saying what it is (`{ "title", "description"?, "group"? }`; a
  *   text is English as a string, or `{ "en": …, "he": … }`). The repo's `tsc` type-checks them
  *   (`examples/tsconfig.json`, part of `yarn build`), so they are files that work on disk, not strings that look
- *   like them. Read raw through `import.meta.glob`: each `agentic-state.json` at once (the sidebar names them), the
+ *   like them. Read raw through `import.meta.glob`: each `project.json` at once (the sidebar names them), the
  *   files when a project is opened.
  *
  * The list is grouped ({@link EXAMPLE_GROUPS}, named in both catalogs) and ordered by group, then by id.
@@ -45,10 +45,10 @@ export type ShippedProject = {
   load: () => Promise<ProjectFiles>;
 };
 
-/** What an `agentic-state.json` says. */
+/** What a `project.json` says. */
 export type ProjectMeta = Pick<ShippedProject, "title" | "description" | "group">;
 
-/** A text of `agentic-state.json`: a string is English; an object needs its `en`. */
+/** A text of `project.json`: a string is English; an object needs its `en`. */
 const textOf = (value: unknown): LocalizedText | undefined => {
   if (typeof value === "string") return { en: value };
   if (typeof value !== "object" || value === null) return undefined;
@@ -56,7 +56,7 @@ const textOf = (value: unknown): LocalizedText | undefined => {
   return typeof en === "string" ? { en, ...(typeof he === "string" ? { he } : {}) } : undefined;
 };
 
-/** An `agentic-state.json`'s text → its meta; the folder's own name stands in for a title it lacks (or a file that isn't JSON). */
+/** A `project.json`'s text → its meta; the folder's own name stands in for a title it lacks (or a file that isn't JSON). */
 export function parseProjectMeta(text: string, id: string): ProjectMeta {
   let raw: Record<string, unknown> = {};
   try {
@@ -76,8 +76,8 @@ export function parseProjectMeta(text: string, id: string): ProjectMeta {
 const groupRank = (group: ExampleGroupId | undefined) => (group === undefined ? -1 : Object.keys(EXAMPLE_GROUPS).indexOf(group));
 
 /**
- * The projects of a folder tree read raw: `meta` is each `/examples/<id>/agentic-state.json`'s text, `files` the
- * loader of each other file under `/examples/<id>/`. A folder without an `agentic-state.json` is no project.
+ * The projects of a folder tree read raw: `meta` is each `/examples/<id>/project.json`'s text, `files` the
+ * loader of each other file under `/examples/<id>/`. A folder without a `project.json` is no project.
  */
 export function shippedProjectsFrom(meta: Readonly<Record<string, string>>, files: Readonly<Record<string, () => Promise<string>>>): ShippedProject[] {
   const projectOf = (key: string) => /^\/examples\/([^/]+)\/(.+)$/.exec(key);
@@ -107,10 +107,10 @@ export function shippedProjectsFrom(meta: Readonly<Record<string, string>>, file
   return projects.sort((a, b) => groupRank(a.group) - groupRank(b.group) || a.id.localeCompare(b.id));
 }
 
-// The folders, read raw: each project's `agentic-state.json` now, its files when it is opened. `tsconfig.json` sits above
+// The folders, read raw: each project's `project.json` now, its files when it is opened. `tsconfig.json` sits above
 // the projects' folders, so it is none of theirs.
-const META_TEXTS = import.meta.glob<string>("/examples/*/agentic-state.json", { eager: true, query: "?raw", import: "default" });
-const FILE_TEXTS = import.meta.glob<string>(["/examples/*/**/*.{ts,mts,js,mjs,json}", "!/examples/*/agentic-state.json"], { query: "?raw", import: "default" });
+const META_TEXTS = import.meta.glob<string>("/examples/*/project.json", { eager: true, query: "?raw", import: "default" });
+const FILE_TEXTS = import.meta.glob<string>(["/examples/*/**/*.{ts,mts,js,mjs,json}", "!/examples/*/project.json"], { query: "?raw", import: "default" });
 
 /** Every shipped project, in the sidebar's order. */
 export const SHIPPED_PROJECTS: readonly ShippedProject[] = shippedProjectsFrom(META_TEXTS, FILE_TEXTS);

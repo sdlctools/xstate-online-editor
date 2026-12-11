@@ -94,7 +94,7 @@ describe("Runtime v2", () => {
 
   it("opens on Runtime v2's example, read only, its entry's tab open, its controls grouped by namespace", async () => {
     await openPage();
-    await waitFor(() => expect(document.title).toBe("Draft: the station, gates and runs by request — agentic-state"));
+    await waitFor(() => expect(document.title).toBe("Draft: the station, gates and runs by request — xstate-online-editor"));
     const code = await editor();
     expect(code).toHaveTextContent("Runtime v2: Runtime v1's issue flow, reworked");
     expect(code).toHaveAttribute("aria-readonly", "true");
@@ -171,7 +171,7 @@ describe("a shipped example's address", () => {
     await openPage("?tab=status", "/examples/starter");
     await waitFor(() => expect(state()).toHaveTextContent("Initial state"));
     expect(screen.getByRole("tab", { name: "Status" })).toHaveAttribute("aria-selected", "true");
-    expect(document.title).toBe(`${STARTER_TITLE} — agentic-state`);
+    expect(document.title).toBe(`${STARTER_TITLE} — xstate-online-editor`);
     expect(within(nav()).getByRole("link", { name: STARTER_TITLE })).toHaveAttribute("aria-current", "page");
     expect(within(nav()).getByRole("button", { name: "Basics" })).toHaveAttribute("aria-expanded", "true");
     expect(within(nav()).getByRole("link", { name: "Runtime v2" })).not.toHaveAttribute("aria-current");
@@ -242,7 +242,7 @@ describe("a shipped example's address", () => {
     const trail = screen.getByRole("navigation", { name: "איפה הפרויקט" });
     expect(within(trail).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["דוגמאות", "יסודות", "התחלה: מצבים, תנאי, מצב הורה"]);
     expect(screen.getByRole("heading", { level: 1, name: "התחלה: מצבים, תנאי, מצב הורה" })).toHaveAttribute("aria-current", "page");
-    await waitFor(() => expect(document.title).toBe("התחלה: מצבים, תנאי, מצב הורה — agentic-state"));
+    await waitFor(() => expect(document.title).toBe("התחלה: מצבים, תנאי, מצב הורה — xstate-online-editor"));
     expect(screen.getByRole("button", { name: "שכפלו אותה כדי להוסיף קבצים" })).toBeDisabled();
   });
 });
@@ -380,7 +380,7 @@ describe("a clone", () => {
     await user.click(screen.getByRole("button", { name: "Rename" }));
     expect(within(nav()).getByRole("link", { name: "My machine" })).toHaveAttribute("href", `/projects/${id}?tab=code`);
     expect(within(trail()).getByRole("heading", { level: 1, name: "My machine" })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe("My machine — agentic-state"));
+    await waitFor(() => expect(document.title).toBe("My machine — xstate-online-editor"));
 
     await fromMenu(user, "Delete project");
     await user.click(await screen.findByRole("button", { name: "Delete" }));
@@ -593,7 +593,7 @@ describe("the header", () => {
     // The one h1: the shell's hidden one stepped aside; the main landmark and the page's title say the project.
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("main")).toHaveAccessibleName(draft);
-    await waitFor(() => expect(document.title).toBe(`${draft} — agentic-state`));
+    await waitFor(() => expect(document.title).toBe(`${draft} — xstate-online-editor`));
     expect(screen.getByTestId("playground-compiled")).toHaveTextContent(/^TypeScript project: \d+ states$/);
     // No subtitle any more.
     expect(screen.queryByText(/The issue flow reworked/)).not.toBeInTheDocument();
@@ -602,7 +602,7 @@ describe("the header", () => {
     await router.navigate(`/examples/${orchestrator.id}?tab=code`);
     await waitFor(() => expect(trailText()).toEqual(["Examples", "Orchestration", orchestrator.title.en]));
     expect(screen.getByRole("heading", { level: 1, name: orchestrator.title.en })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe(`${orchestrator.title.en} — agentic-state`));
+    await waitFor(() => expect(document.title).toBe(`${orchestrator.title.en} — xstate-online-editor`));
 
     await router.navigate("/examples/starter?tab=code");
     // Its files in (the trail knows the title before): Clone has something to copy.
@@ -610,7 +610,7 @@ describe("the header", () => {
     await cloneIt(user, router);
     expect(trailText()).toEqual(["My projects", `${STARTER_TITLE} (yours)`]);
     expect(screen.getByRole("heading", { level: 1, name: `${STARTER_TITLE} (yours)` })).toBeInTheDocument();
-    await waitFor(() => expect(document.title).toBe(`${STARTER_TITLE} (yours) — agentic-state`));
+    await waitFor(() => expect(document.title).toBe(`${STARTER_TITLE} (yours) — xstate-online-editor`));
     await expectNoAxeViolations(document.documentElement, { enable: PAGE_STRUCTURE_RULES });
   });
 });

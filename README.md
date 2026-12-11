@@ -1,11 +1,17 @@
-# agentic-state
+# xstate-online-editor
 
-**agentic-state** is a browser studio for multi-file XState projects. A project is a folder of TypeScript files whose
-entry, `main.ts`, exports the machine; the studio edits it in Monaco (TypeScript across the project's files, XState's
-own types), draws it (the statechart laid out by ELK in the Graph view, the Map, the Linear view) and runs it in a
-simulator seen from any of its actors (the actor picker), its controls grouped by the events' namespaces. It ships
-example projects (`examples/`: Runtime v2, Runtime v1, a starter, an orchestrator), read only, and keeps the
-reader's own clones of them in the browser (IndexedDB) — or, run locally with `yarn local`, in a folder on disk. Later it is meant to become the agentic runtime itself.
+**xstate-online-editor** is a spike of authoring and simulating XState machines in a browser: how we manage XState
+machines in an online editor. A project is a folder of TypeScript files (multi-file) whose entry, `main.ts`, exports
+the machine; the editor writes it in Monaco (TypeScript across the project's files, XState's own types), draws it (the
+statechart laid out by ELK in the Graph view, the Map, the Linear view) and runs it in a simulator seen from any of its
+actors (the actor picker), its controls grouped by the events' namespaces. It ships example projects (`examples/`:
+Runtime v2, Runtime v1, a starter, an orchestrator), read only, and keeps the reader's own clones of them in the
+browser (IndexedDB) — or, run locally with `yarn local`, in a folder on disk.
+
+Its sibling is **agentic-state**, the coming product that executes such machines on a server: a Django backend, a
+React frontend, and the machines run server-side by XState in a Node service. This editor is its design tool: the
+machines are written and simulated here, and executed there. The npm name `agentic-state` belongs to that project;
+this one is `xstate-online-editor`, and `private` (never published).
 
 React 19 + TypeScript 7 (Vite 8), MUI 9, react-router 8, i18next (English and Hebrew, right to left), XState 5,
 Vitest 5.
@@ -30,23 +36,23 @@ keep them **in a folder on disk**, where any editor (or a coding assistant) can 
 
 ```bash
 yarn local                                  # http://127.0.0.1:8892, projects in ./local-projects/ (gitignored, made when missing)
-AGENTIC_STATE_DIR=~/machines yarn local     # another folder: absolute, or relative to the repo
+XSTATE_EDITOR_DIR=~/machines yarn local     # another folder: absolute, or relative to the repo
 yarn local --port 8893                      # Vite's flags pass on
 ```
 
-`yarn local` is `vite --mode local-folder` (`.env.local-folder` sets `VITE_AGENTIC_STATE_LOCAL=1`; the mode is not
-named `local`, which would collide with Vite's `.env.local`). `AGENTIC_STATE_DIR` can also go in
-`.env.local-folder.local`. The sidebar gets a **Local folder**: each sub-folder holding an `agentic-state.json`
+`yarn local` is `vite --mode local-folder` (`.env.local-folder` sets `VITE_XSTATE_EDITOR_LOCAL=1`; the mode is not
+named `local`, which would collide with Vite's `.env.local`). `XSTATE_EDITOR_DIR` can also go in
+`.env.local-folder.local`. The sidebar gets a **Local folder**: each sub-folder holding a `project.json`
 (`{ "title": "…" }`) or a `main.ts` is a project. **Clone** on an example asks where to put it; a project there is
 edited and saved like one of My projects (no Reset changes), and when one of its files changes on disk, the open
-project reloads. The dev server reads and writes the folder through `/__agentic-state/`, for its own page on this
+project reloads. The dev server reads and writes the folder through `/__xstate-online-editor/`, for its own page on this
 machine only (`.claude/rules/local-folder.md`); `yarn dev` and `yarn build` have none of it.
 
 ## What is where
 
 | Path | What |
 |---|---|
-| `examples/` | The shipped projects: a folder each, `agentic-state.json` (title, description, group) and its `.ts` files, type-checked by `tsc -b` (`examples/tsconfig.json`). |
+| `examples/` | The shipped projects: a folder each, `project.json` (title, description, group) and its `.ts` files, type-checked by `tsc -b` (`examples/tsconfig.json`). |
 | `src/views/machines/runtime-v2/` | The studio's page, at `/`; it builds on `projects/` (loader, editor, shipped examples, the store), `runtime-v1/` (actors, session), `playground-tabs/` (sidebar, controls, Graph / Status / Context / Snapshot tabs), `playground/` (compile, chart model and layout, statechart), `linear/`, `map/`. |
 | `src/views/main/` | The shell: layout, sidebar, page titles and head, focus. |
 | `src/theme/`, `src/design-system/` | The theme provider and switches; the themes, the theme builder, the components and patterns (`docs/design/`). |
@@ -58,10 +64,12 @@ machine only (`.claude/rules/local-folder.md`); `yarn dev` and `yarn build` have
 
 ## Where it came from
 
-agentic-state began as the app spike of **Settle** (the declared state machines of jira-sdlc,
+xstate-online-editor began as the app spike of **Settle** (the declared state machines of jira-sdlc,
 `sdlctools/jira-sdlc-machines`): its `app/` folder on the branches `spike/settle-app` (spike v2) and `spike/settle-v3`
-(spike v3), extracted with its history kept. It no longer depends on Settle; the dependency goes the other way:
-Settle is to use agentic-state, its machines coming back as projects the studio opens.
+(spike v3, which this is), extracted with its history kept. It was first called agentic-state; that name moved to the
+server-side product above, and the repository was renamed (`sdlctools/agentic-state` → `sdlctools/xstate-online-editor`).
+It no longer depends on Settle; the dependency goes the other way: Settle is to use xstate-online-editor, its machines
+coming back as projects the editor opens.
 
 ## License
 

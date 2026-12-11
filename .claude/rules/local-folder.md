@@ -22,47 +22,50 @@ and its files; a project opens at `/local/<id>/<file>` and is edited as a clone 
 file, rename / delete project, the robots, Monaco's models). **Clone** on an example asks where to (My projects or
 the Local folder). A file changed on disk — another editor, a coding assistant — reloads the open project.
 
-A **project** is a sub-folder of the folder with an `agentic-state.json` (`{ "title" }`) or a `main.ts`; its id is the
-folder's name. A clone's folder is named after the example (`starter`, then `starter-2` …).
+A **project** is a sub-folder of the folder with a `project.json` (`{ "title" }`) or a `main.ts`; its id is the
+folder's name. A folder from before the rename (agentic-state → xstate-online-editor) whose description is still
+`agentic-state.json` (`LEGACY_META_FILE`) is read too: its title from it when there is no `project.json`, a rename
+written into it, a delete removing it; it is reserved like `project.json` (the handler and `fileNameProblem`), and
+never made anew. A clone's folder is named after the example (`starter`, then `starter-2` …).
 
 ## 2. Running it — `yarn local`
 
 `yarn local` is `vite --mode local-folder`: Vite reads `.env.local-folder` (committed, un-ignored in `.gitignore`:
-`VITE_AGENTIC_STATE_LOCAL=1`). The mode is **`local-folder`, not `local`**: a mode named `local` would read
+`VITE_XSTATE_EDITOR_LOCAL=1`). The mode is **`local-folder`, not `local`**: a mode named `local` would read
 `.env.local` as its mode file, Vite's per-machine override that every mode reads. Same port (8892) unless
 `--port` (`yarn local --port 8893`); a custom mode skips `.env.development` (the repo has none).
 
-**The folder** is `AGENTIC_STATE_DIR` — absolute, or relative to the repo; from the shell (`AGENTIC_STATE_DIR=~/machines
+**The folder** is `XSTATE_EDITOR_DIR` — absolute, or relative to the repo; from the shell (`XSTATE_EDITOR_DIR=~/machines
 yarn local`), `.env.local-folder` or `.env.local-folder.local` (gitignored) — else **`local-projects/`** in the repo
 (gitignored). Made when missing. Outside the repo, it is added to the dev server's watcher.
 
 The one switch, read twice:
 - **The app**: `LOCAL_FOLDER_ENABLED` (`src/views/machines/projects/localFolder.ts` = `import.meta.env.DEV &&
-  import.meta.env.VITE_AGENTIC_STATE_LOCAL === "1"`, the variable typed in `src/globals.d.ts`). Under it, the store's
+  import.meta.env.VITE_XSTATE_EDITOR_LOCAL === "1"`, the variable typed in `src/globals.d.ts`). Under it, the store's
   chunk (`localFolderStore.ts` + `localFolderClient.ts`, the only code that knows the server's address) is loaded by
   `import()`; `localFolder.ts` (the switch, the types, the store once in) is all the rest of the app imports.
-- **The dev server** mounts the storage only when `server.config.env.VITE_AGENTIC_STATE_LOCAL === "1"`, never under
+- **The dev server** mounts the storage only when `server.config.env.VITE_XSTATE_EDITOR_LOCAL === "1"`, never under
   Vitest (`plugins/localProjectsStorage.ts`, `apply: "serve"`).
 
 Plain `yarn dev`, Vitest (mode `test`) and `vite preview` have neither: no Local folder in the sidebar, Clone goes
 straight to My projects, `/local/…` goes home (the route is always in `routes.tsx`; the page sends it home), and
-`/__agentic-state/*` is Vite's HTML fallback. **A build is front only**: `DEV` is the literal `false`, the `import()` is
+`/__xstate-online-editor/*` is Vite's HTML fallback. **A build is front only**: `DEV` is the literal `false`, the `import()` is
 dropped with its chunk, and `localFolderStaysOut()` (the plugin's `apply: "build"` half, in `vite.config.ts`) **fails
-the build** if any chunk names `/__agentic-state` or `agentic-state:local-changed`. Never set
-`VITE_AGENTIC_STATE_LOCAL=1` globally (`.env`, Vitest's config).
+the build** if any chunk names `/__xstate-online-editor` or `xstate-online-editor:local-changed`. Never set
+`VITE_XSTATE_EDITOR_LOCAL=1` globally (`.env`, Vitest's config).
 
 ## 3. The storage, and its security model — `plugins/localProjectsStorage.ts`
 
-A Vite plugin, not a separate process: `mountLocalFolder` puts `storageMiddleware` under **`/__agentic-state/`** on the
+A Vite plugin, not a separate process: `mountLocalFolder` puts `storageMiddleware` under **`/__xstate-online-editor/`** on the
 dev server itself. The header comment has the shapes:
 
 | Route | Does |
 | --- | --- |
 | `GET /projects` | `{ dir, projects: [{ id, title?, files }] }`: every project, by id, its files' paths |
 | `GET /projects/:id` | `{ id, title?, files: { path: text } }` (a file over 1 MB left out); 404 when it is no project |
-| `POST /projects` `{ id, title, files }` | A new folder, its `agentic-state.json`, its files; 409 when anything of that name is there |
-| `PATCH /projects/:id` `{ title }` | `agentic-state.json`'s title, its other keys kept (made when missing) |
-| `DELETE /projects/:id` `{}` | Its files (the types below) and `agentic-state.json`; the folder when nothing else is left (`left` says what stayed) |
+| `POST /projects` `{ id, title, files }` | A new folder, its `project.json`, its files; 409 when anything of that name is there |
+| `PATCH /projects/:id` `{ title }` | `project.json`'s title, its other keys kept (made when missing) |
+| `DELETE /projects/:id` `{}` | Its files (the types below) and `project.json`; the folder when nothing else is left (`left` says what stayed) |
 | `PUT /files` `{ project, path, content, overwrite? }` | 201 new, 200 over one (with `overwrite`), 409 without |
 | `DELETE /files` `{ project, paths }` | All checked before any goes; folders left empty go too |
 
@@ -80,7 +83,7 @@ listens on loopback, but **any page the developer has open on any site can make 
 | Every method but GET must carry an `Origin` and be `Content-Type: application/json` | A form post or a `no-cors` fetch (JSON forces a preflight, never granted) |
 | Project ids: a letter or digit, then `[A-Za-z0-9_.-]`, 64 at most; a project folder that is a link is refused | Odd or escaping folders |
 | Paths relative to the project only: no absolute path, drive letter, `..`, `.`, empty part, backslash, NUL; no hidden part (`.git`), no `node_modules` | Writing outside the project, into its tooling |
-| Types allow-list: `.ts`, `.tsx`, `.mts`, `.js`, `.mjs`, `.json`, `.md`; `agentic-state.json` only through its routes | Writing config or scripts |
+| Types allow-list: `.ts`, `.tsx`, `.mts`, `.js`, `.mjs`, `.json`, `.md`; `project.json` only through its routes | Writing config or scripts |
 | Symlinks resolved (`realpath`) and kept inside the project; a link to nothing refused; listing never follows a link | Escaping through a link |
 | Body cap `MAX_BODY_BYTES` (5 MB) → 413, read only after the request was accepted | Memory |
 | A delete checks every path before any goes; a write over a file needs `overwrite`; a project delete takes only the studio's files | Accidents |
@@ -91,9 +94,9 @@ Remember the rest of the dev server serves the checkout to loopback anyway; the 
 ## 4. Live reload, and no loops
 
 - **The server**: `changeNotifier` hears the watcher's `add` / `change` / `unlink` under the folder, keeps a project's
-  files (its types, its `agentic-state.json`), drops what the handler wrote itself (`createWriteLog`: the path and its
+  files (its types, its `project.json`), drops what the handler wrote itself (`createWriteLog`: the path and its
   content for 3 s; still the same on disk = its own write), and sends a burst of changes (150 ms) as one
-  `server.ws.send({ type: "custom", event: "agentic-state:local-changed", data: { project, paths } })` per project.
+  `server.ws.send({ type: "custom", event: "xstate-online-editor:local-changed", data: { project, paths } })` per project.
 - **The store** (`localFolderStore.ts`, `wireLiveReload` over `import.meta.hot`): the event reads the project again
   **in its queue** (after the writes under way) and takes it only when it differs from what the store knows is on
   disk (what it read or last wrote: `onDisk`), counting `diskRevision`; a read that ends while a change of the page's

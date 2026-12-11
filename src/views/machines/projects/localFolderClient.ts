@@ -1,6 +1,6 @@
 /**
  * **The studio's side of the Local folder's storage** — the handler `yarn local`'s dev server mounts under
- * `/__agentic-state/` (`plugins/localProjectsStorage.ts`, whose header has the routes' shapes). Same origin as the
+ * `/__xstate-online-editor/` (`plugins/localProjectsStorage.ts`, whose header has the routes' shapes). Same origin as the
  * page, so the browser sends the page's own `Origin` and nothing else is needed. Every call answers in words the
  * store can act on — the dev server gone among them (`down`), the server's refusal with its reason (`refused`) — and
  * none throws. Ported from the MDX editor's `storageClient.ts` (`~/projects/react-mdx-blog`).
@@ -10,7 +10,7 @@
 import type { ProjectFiles } from "./projectFiles";
 
 /** Where the dev server answers — `LOCAL_PREFIX` in `plugins/localProjectsStorage.ts`. */
-export const LOCAL_STORAGE_URL = "/__agentic-state";
+export const LOCAL_STORAGE_URL = "/__xstate-online-editor";
 
 /** A project as the list names it: its id (the folder's name), its title when it says one, its files' paths. */
 export type LocalProjectSummary = { id: string; title?: string; files: string[] };
@@ -103,7 +103,7 @@ export const deleteLocalFiles = async (project: string, paths: readonly string[]
   return response.ok ? { kind: "done" } : { kind: "refused", message: await errorOf(response) };
 };
 
-/** A new project: its folder `id`, its `agentic-state.json` titled `title`, its files. `exists` when the name is taken. */
+/** A new project: its folder `id`, its `project.json` titled `title`, its files. `exists` when the name is taken. */
 export const createLocalProject = async (id: string, title: string, files: ProjectFiles): Promise<CreateResult> => {
   const response = await send("/projects", "POST", { id, title, files });
   if (response === undefined) return { kind: "down" };
@@ -111,7 +111,7 @@ export const createLocalProject = async (id: string, title: string, files: Proje
   return response.ok ? { kind: "created", id } : { kind: "refused", message: await errorOf(response) };
 };
 
-/** A project's title, in its `agentic-state.json`. */
+/** A project's title, in its `project.json`. */
 export const renameLocalProject = async (id: string, title: string): Promise<DoneResult> => {
   const response = await send(projectPath(id), "PATCH", { title });
   if (response === undefined) return { kind: "down" };

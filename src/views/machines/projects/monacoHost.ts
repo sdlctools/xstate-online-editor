@@ -89,7 +89,7 @@ function applyLoaderMarker() {
     monaco.editor.setModelMarkers(
       model,
       LOADER_MARKER_OWNER,
-      own.map(({ path: _path, ...place }) => ({ ...place, severity: monaco.MarkerSeverity.Error, source: "agentic-state" })),
+      own.map(({ path: _path, ...place }) => ({ ...place, severity: monaco.MarkerSeverity.Error, source: "xstate-online-editor" })),
     );
   }
 }

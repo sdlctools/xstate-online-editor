@@ -59,7 +59,7 @@ To render one component rather than the app, wrap it in `<AppThemeWithLang>` (an
 | File | Covers |
 | --- | --- |
 | `lib/languagePath.test.ts`, `i18n.test.ts` | The language prefix maths; `asAppLanguage`; the stored language |
-| `locales/locales.test.ts` | Same keys in both catalogs, nothing left untranslated (bar the brand, "agentic-state") or empty, and every key the sidebar, the routes' titles and the themes' names use exists in both |
+| `locales/locales.test.ts` | Same keys in both catalogs, nothing left untranslated (bar the brand, "xstate-online-editor") or empty, and every key the sidebar, the routes' titles and the themes' names use exists in both |
 | `views/main/navTree.test.ts` | The builder and both folds on a fixture; `folderPath`/`folderChain`; data labels and destination folders; the shipped tree (Runtime v2, then the Examples folder); `keepSearch` |
 | `views/main/routeHandle.test.ts` | Title key, screen identity, page title composition, `descriptionKeyOf`, the sidebar a route asks for |
 | `views/main/DocumentHead.test.tsx` | The document's `<title>` and description, once each, in both languages |

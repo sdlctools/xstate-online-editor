@@ -30,7 +30,7 @@ const examplesAreAddresses = (): Plugin => ({
 export default defineConfig({
   /*
     The Local folder (`yarn local`, `.claude/rules/local-folder.md`): its storage on the dev server, mounted only when
-    `VITE_AGENTIC_STATE_LOCAL=1`; and the build's check that none of its code ships.
+    `VITE_XSTATE_EDITOR_LOCAL=1`; and the build's check that none of its code ships.
   */
   plugins: [react(), examplesAreAddresses(), localProjectsStorage(), localFolderStaysOut()],
   // The footer's version (`src/globals.d.ts`). Vitest honours `define` too.
@@ -48,7 +48,7 @@ export default defineConfig({
     is a link to another checkout's (a git worktree), its real path is
     outside, so it is allowed by name. In a plain clone it adds nothing.
   */
-  /* agentic-state runs on 127.0.0.1:8892, and nowhere else if that is taken (`yarn dev --port <n>` for another). */
+  /* xstate-online-editor runs on 127.0.0.1:8892, and nowhere else if that is taken (`yarn dev --port <n>` for another). */
   server: {
     host: '127.0.0.1',
     port: 8892,

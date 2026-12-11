@@ -1,22 +1,25 @@
-# agentic-state
+# xstate-online-editor
 
-**agentic-state** is a browser studio for multi-file XState projects, and later the agentic runtime itself. One page,
+**xstate-online-editor** is the spike of authoring and simulating XState machines in a browser (Settle's spike v3). Its
+sibling, **agentic-state** (a separate, coming project: Django, React, and the machines executed server-side by XState
+in a Node service), runs such machines; this editor is its design tool. The npm name `agentic-state` is that project's;
+this one is `private`. The display name is `xstate-online-editor` everywhere (header, titles, both languages). One page,
 at `/` (`views/machines/runtime-v2/`, still named Runtime v2; `/machines/runtime-v2` redirects there): a **project** —
 a folder of TypeScript files whose entry, `main.ts`, exports the machine — written in Monaco (a model per file, XState's
 types; `projects/ProjectEditor.tsx`), loaded by the project loader (sucrase, relative imports resolved as on disk, bare
 imports only `xstate`; `projects/loader.ts`), drawn (Graph by ELK, Map, Linear) and run, seen from any of its actors.
 
 - **Projects** (`views/machines/projects/`): the **shipped examples** are folders, `examples/<id>/`
-  (`agentic-state.json` + `.ts` files), type-checked by `tsc -b` (`examples/tsconfig.json`), read raw through
+  (`project.json` + `.ts` files), type-checked by `tsc -b` (`examples/tsconfig.json`), read raw through
   `import.meta.glob` (`shipped.ts`), read only; **My projects** are their clones in IndexedDB (database
-  `agentic-state`; `projectStore.ts`, `idbBackend.ts`), autosaved. Routes: `/examples/<id>/<file>`,
+  `xstate-online-editor`; `projectStore.ts`, `idbBackend.ts`), autosaved. Routes: `/examples/<id>/<file>`,
   `/projects/<id>/<file>`; the dev server answers a page load under `/examples/` with the app (`vite.config.ts`).
-- **The Local folder** (dev only, **`yarn local`**): projects in a folder on disk (`AGENTIC_STATE_DIR`, default
-  `local-projects/`), read and saved through a handler `yarn local`'s dev server mounts under `/__agentic-state/`
+- **The Local folder** (dev only, **`yarn local`**): projects in a folder on disk (`XSTATE_EDITOR_DIR`, default
+  `local-projects/`), read and saved through a handler `yarn local`'s dev server mounts under `/__xstate-online-editor/`
   (`plugins/localProjectsStorage.ts`), live-reloaded when a file changes on disk; a third sidebar folder, routes
   `/local/<id>/<file>`, and Clone asking where to. Never in `yarn dev`, Vitest or a build (the build fails if it is).
   [`local-folder.md`](.claude/rules/local-folder.md) has the switch, the routes and the guards.
-- **localStorage** keys are `agentic-state.*` (the boilerplate's own `app.language`, `app.theme`, `app.sidebar`).
+- **localStorage** keys are `xstate-online-editor.*` (the boilerplate's own `app.language`, `app.theme`, `app.sidebar`).
 - **From the boilerplate** (react-mui-app-boilerplate-2026): the shell, the themes and Settings → Appearance, English
   and Hebrew (RTL, the language in the URL), the design-system parts the page imports (`docs/design/README.md`).
 - **Self-contained**: nothing is imported or served from outside the repo's root. It began as Settle's app spike
@@ -46,7 +49,7 @@ author's machine from `fnm`).
 ```bash
 yarn              # install
 yarn dev          # http://127.0.0.1:8892 (strictPort); restart after a dependency change ("Outdated Optimize Dep")
-yarn local        # the same, with the Local folder on (projects on disk: AGENTIC_STATE_DIR, default local-projects/)
+yarn local        # the same, with the Local folder on (projects on disk: XSTATE_EDITOR_DIR, default local-projects/)
 yarn build        # tsc -b, then vite build into dist/ (the >500 kB chunk warning is MUI / ELK / Monaco; expected)
 yarn lint         # oxlint (.oxlintrc.json)
 yarn test:run     # every test once (`unit` = *.test.ts, `ui` = *.test.tsx); `yarn test` watches; test:unit, test:ui, test:coverage

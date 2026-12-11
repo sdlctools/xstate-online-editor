@@ -108,14 +108,14 @@ export function jsonErrorPlace(message: string, text: string): { line?: number; 
 }
 
 /** The scheme each file runs under (`//# sourceURL`), so a stack names the project's file. */
-const SOURCE_URL_PREFIX = "agentic-state-project:///";
+const SOURCE_URL_PREFIX = "xstate-online-editor-project:///";
 /** `new Function` puts two lines before the body (V8); sucrase keeps the source's lines. */
 const FUNCTION_HEADER_LINES = 2;
 
 /** A throw's place in the project: the first frame of its stack in one of the project's files (V8's and Firefox's). */
 function runtimePlace(error: unknown): { file?: string; line?: number; column?: number } {
   const stack = error instanceof Error ? (error.stack ?? "") : "";
-  const m = /agentic-state-project:\/\/\/([^\s():]+):(\d+):(\d+)/.exec(stack);
+  const m = /xstate-online-editor-project:\/\/\/([^\s():]+):(\d+):(\d+)/.exec(stack);
   if (!m) return {};
   const line = Number(m[2]) - FUNCTION_HEADER_LINES;
   return { file: decodeURI(m[1]), ...(line >= 1 ? { line, column: Number(m[3]) } : {}) };

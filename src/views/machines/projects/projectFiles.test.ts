@@ -11,6 +11,7 @@ describe("a project's file names", () => {
     expect(fileNameProblem("   ", files)).toBe("empty");
     for (const name of ["/abs.ts", "../up.ts", "a/../b.ts", "./x.ts", "a b.ts", "lib//x.ts", "ü.ts"]) expect(fileNameProblem(name, files), name).toBe("invalid");
     for (const name of ["notes.md", "x", ".ts", "lib/.ts"]) expect(fileNameProblem(name, files), name).toBe("extension");
+    expect(fileNameProblem("project.json", files)).toBe("reserved");
     expect(fileNameProblem("agentic-state.json", files)).toBe("reserved");
     expect(fileNameProblem("station.ts", files)).toBe("taken");
     // A file being renamed may keep its own name; another's is still taken.

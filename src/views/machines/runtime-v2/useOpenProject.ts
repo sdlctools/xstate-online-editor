@@ -346,7 +346,7 @@ export function useOpenProject() {
     id,
     /** The project open, once its files are in (`null` while they load). */
     project: current,
-    /** Its title in the reader's words: an example's from its `agentic-state.json`, a clone's as written. */
+    /** Its title in the reader's words: an example's from its `project.json`, a clone's as written. */
     title: own?.title ?? (shipped === undefined ? undefined : localizedText(shipped.title, asAppLanguage(i18n.language))),
     /** A shipped example's group, the folder it sits in under Examples (`EXAMPLE_GROUPS`); none for a clone. */
     group: shipped?.group,

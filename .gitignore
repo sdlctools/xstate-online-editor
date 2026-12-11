@@ -31,5 +31,5 @@ coverage
 # `yarn local`'s mode file: committed (it only turns the Local folder on).
 !.env.local-folder
 
-# The Local folder's projects (`yarn local`, AGENTIC_STATE_DIR's default)
+# The Local folder's projects (`yarn local`, XSTATE_EDITOR_DIR's default)
 local-projects/

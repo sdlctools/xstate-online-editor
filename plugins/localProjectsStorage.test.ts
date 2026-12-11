@@ -40,17 +40,17 @@ let work: string;
 let root: string;
 
 beforeEach(() => {
-  work = mkdtempSync(join(tmpdir(), "agentic-state-local-"));
+  work = mkdtempSync(join(tmpdir(), "xstate-online-editor-local-"));
   root = join(work, "projects");
   mkdirSync(join(root, "starter", "lib"), { recursive: true });
-  writeFileSync(join(root, "starter", "agentic-state.json"), '{ "title": "Starter", "group": "basics" }\n');
+  writeFileSync(join(root, "starter", "project.json"), '{ "title": "Starter", "group": "basics" }\n');
   writeFileSync(join(root, "starter", "main.ts"), "export const machine = 1;\n");
   writeFileSync(join(root, "starter", "lib", "util.ts"), "export const x = 1;\n");
   writeFileSync(join(root, "starter", "notes.txt"), "not a project file");
   // A project with no description: its folder's name is its title.
   mkdirSync(join(root, "bare"));
   writeFileSync(join(root, "bare", "main.ts"), "export const machine = 2;\n");
-  // Not projects: no main.ts, no agentic-state.json; a hidden folder.
+  // Not projects: no main.ts, no project.json; a hidden folder.
   mkdirSync(join(root, "scratch"));
   writeFileSync(join(root, "scratch", "a.ts"), "x");
   mkdirSync(join(root, ".cache"));
@@ -107,14 +107,14 @@ describe("the path guard", () => {
     expect(pathRefusal(".env.ts")).toMatch(/not a plain name/);
     expect(pathRefusal("node_modules/x/index.js")).toMatch(/never node_modules/);
     expect(pathRefusal("my file.ts")).toMatch(/not a plain name/);
-    expect(pathRefusal("agentic-state.json")).toMatch(/describes the project/);
+    expect(pathRefusal("project.json")).toMatch(/describes the project/);
     // In a sub-folder it is just a JSON file.
-    expect(pathRefusal("lib/agentic-state.json")).toBeUndefined();
+    expect(pathRefusal("lib/project.json")).toBeUndefined();
   });
 });
 
 describe("listing and reading", () => {
-  it("lists every project by id — a folder with agentic-state.json or main.ts — with its title and files", () => {
+  it("lists every project by id — a folder with project.json or main.ts — with its title and files", () => {
     expect(listProjects(root)).toEqual([
       { id: "bare", files: ["main.ts"] },
       { id: "starter", title: "Starter", files: ["lib/util.ts", "main.ts"] },
@@ -132,7 +132,7 @@ describe("listing and reading", () => {
     mkdirSync(join(work, "outside", "elsewhere"));
     writeFileSync(join(work, "outside", "elsewhere", "main.ts"), "x");
     symlinkSync(join(work, "outside", "elsewhere"), join(root, "elsewhere"));
-    writeFileSync(join(root, "bare", "agentic-state.json"), '{ "title": { "en": "Bare", "he": "חשוף" } }');
+    writeFileSync(join(root, "bare", "project.json"), '{ "title": { "en": "Bare", "he": "חשוף" } }');
     expect(filesOf(join(root, "starter"))).toEqual(["lib/util.ts", "main.ts"]);
     expect(listProjects(root).map(({ id, title }) => ({ id, title }))).toEqual([
       { id: "bare", title: "Bare" },
@@ -224,7 +224,7 @@ describe("writing and deleting files", () => {
     expect(bodyOf(out).error).toMatch(/leaves the project's folder/);
     expect(handle(put({ project: "../outside", path: "x.ts", content: "x" })).status).toBe(400);
     expect(handle(put({ project: "starter", path: "x.sh", content: "x" })).status).toBe(400);
-    expect(handle(put({ project: "starter", path: "agentic-state.json", content: "{}", overwrite: true })).status).toBe(400);
+    expect(handle(put({ project: "starter", path: "project.json", content: "{}", overwrite: true })).status).toBe(400);
     expect(handle(put({ project: "starter", path: "lib", content: "x", overwrite: true })).status).toBe(400);
     expect(handle(put({ project: "starter", path: "x.ts" })).status).toBe(400);
     expect(handle({ ...put({}), body: "{not json" }).status).toBe(400);
@@ -281,12 +281,12 @@ describe("writing and deleting files", () => {
 });
 
 describe("projects: made, renamed, deleted", () => {
-  it("makes a project — its folder, its agentic-state.json and its files — and refuses one already there", () => {
+  it("makes a project — its folder, its project.json and its files — and refuses one already there", () => {
     const handle = createStorageHandler({ root });
     const made = handle(request("POST", "/projects", { id: "starter-2", title: "Starter (yours)", files: { "main.ts": "m", "lib/a.ts": "a" } }));
     expect(made.status).toBe(201);
     expect(bodyOf(made)).toEqual({ created: "starter-2", files: ["main.ts", "lib/a.ts"] });
-    expect(JSON.parse(read("starter-2/agentic-state.json"))).toEqual({ title: "Starter (yours)" });
+    expect(JSON.parse(read("starter-2/project.json"))).toEqual({ title: "Starter (yours)" });
     expect(read("starter-2/lib/a.ts")).toBe("a");
     expect(listProjects(root).map((project) => project.id)).toContain("starter-2");
 
@@ -311,21 +311,37 @@ describe("projects: made, renamed, deleted", () => {
     expect(post({ id: "fine", title: "T", files: { "main.ts": 3 } }).status).toBe(400);
     expect(post({ id: "fine", title: "T", files: ["main.ts"] }).status).toBe(400);
     expect(post({ id: "fine", title: "T", files: { "main.ts": "x", "../escape.ts": "x" } }).status).toBe(400);
-    expect(post({ id: "fine", title: "T", files: { "agentic-state.json": "{}" } }).status).toBe(400);
+    expect(post({ id: "fine", title: "T", files: { "project.json": "{}" } }).status).toBe(400);
     expect(existsSync(join(root, "fine"))).toBe(false);
     expect(existsSync(join(work, "out"))).toBe(false);
     expect(existsSync(join(root, "escape.ts"))).toBe(false);
   });
 
-  it("renames a project in its agentic-state.json, its other keys kept — and writes one for a project with none", () => {
+  it("renames a project in its project.json, its other keys kept — and writes one for a project with none", () => {
     const handle = createStorageHandler({ root });
     expect(bodyOf(handle(request("PATCH", "/projects/starter", { title: "Renamed" })))).toEqual({ renamed: "starter", title: "Renamed" });
-    expect(JSON.parse(read("starter/agentic-state.json"))).toEqual({ title: "Renamed", group: "basics" });
+    expect(JSON.parse(read("starter/project.json"))).toEqual({ title: "Renamed", group: "basics" });
     expect(handle(request("PATCH", "/projects/bare", { title: "Bare one" })).status).toBe(200);
-    expect(JSON.parse(read("bare/agentic-state.json"))).toEqual({ title: "Bare one" });
+    expect(JSON.parse(read("bare/project.json"))).toEqual({ title: "Bare one" });
     expect(handle(request("PATCH", "/projects/starter", { title: " " })).status).toBe(400);
     expect(handle(request("PATCH", "/projects/scratch", { title: "X" })).status).toBe(404);
     expect(handle(request("PATCH", "/projects/nowhere", { title: "X" })).status).toBe(404);
+  });
+
+  it("still reads a folder described by agentic-state.json, the name before the rename — renamed and deleted there", () => {
+    mkdirSync(join(root, "old"));
+    writeFileSync(join(root, "old", "agentic-state.json"), '{ "title": "Old one", "group": "basics" }\n');
+    writeFileSync(join(root, "old", "machine.ts"), "x");
+    const handle = createStorageHandler({ root });
+    expect(listProjects(root).find((project) => project.id === "old")).toEqual({ id: "old", title: "Old one", files: ["machine.ts"] });
+    expect(pathRefusal("agentic-state.json")).toMatch(/describes the project/);
+    expect(handle(request("PATCH", "/projects/old", { title: "Renamed" })).status).toBe(200);
+    expect(JSON.parse(read("old/agentic-state.json"))).toEqual({ title: "Renamed", group: "basics" });
+    expect(existsSync(join(root, "old", "project.json"))).toBe(false);
+    // Both there: project.json is the one read.
+    writeFileSync(join(root, "old", "project.json"), '{ "title": "New one" }\n');
+    expect(listProjects(root).find((project) => project.id === "old")).toMatchObject({ title: "New one", files: ["machine.ts"] });
+    expect(bodyOf(handle(request("DELETE", "/projects/old", {})))).toMatchObject({ folderRemoved: true, left: [] });
   });
 
   it("deletes a project's files and description — the folder too when nothing else is left, else keeps what is not its", () => {
@@ -360,7 +376,7 @@ describe("the watcher's side", () => {
     vi.advanceTimersByTime(50);
     notify("add", join(root, "starter", "lib", "b.ts"));
     notify("unlink", join(root, "bare", "main.ts"));
-    notify("change", join(root, "starter", "agentic-state.json"));
+    notify("change", join(root, "starter", "project.json"));
     // Not a project file, a folder event, outside, hidden, node_modules, the root itself.
     notify("change", join(root, "starter", "notes.txt"));
     notify("addDir", join(root, "starter", "lib"));
@@ -371,7 +387,7 @@ describe("the watcher's side", () => {
     expect(sent).toEqual([]);
     vi.advanceTimersByTime(100);
     expect(sent).toEqual([
-      { project: "starter", paths: ["agentic-state.json", "lib/b.ts", "main.ts"] },
+      { project: "starter", paths: ["lib/b.ts", "main.ts", "project.json"] },
       { project: "bare", paths: ["main.ts"] },
     ]);
     vi.useRealTimers();
@@ -391,7 +407,7 @@ describe("the watcher's side", () => {
     expect(writes.isEcho(join(root, "starter", "lib", "util.ts"))).toBe(true);
     handle(request("POST", "/projects", { id: "new-one", title: "New", files: { "main.ts": "m" } }));
     expect(writes.isEcho(join(root, "new-one", "main.ts"))).toBe(true);
-    expect(writes.isEcho(join(root, "new-one", "agentic-state.json"))).toBe(true);
+    expect(writes.isEcho(join(root, "new-one", "project.json"))).toBe(true);
     // Long after, a change is the reader's whatever it holds.
     now += ECHO_MS + 1;
     expect(writes.isEcho(join(root, "new-one", "main.ts"))).toBe(false);
@@ -410,14 +426,14 @@ describe("the watcher's side", () => {
 });
 
 describe("the folder, the plugin and the build", () => {
-  it("is AGENTIC_STATE_DIR, absolute or relative to the repo, else local-projects/", () => {
+  it("is XSTATE_EDITOR_DIR, absolute or relative to the repo, else local-projects/", () => {
     expect(localFolderOf("/repo", undefined)).toBe("/repo/local-projects");
     expect(localFolderOf("/repo", " ")).toBe("/repo/local-projects");
     expect(localFolderOf("/repo", "machines")).toBe("/repo/machines");
     expect(localFolderOf("/repo", "/home/me/machines")).toBe("/home/me/machines");
   });
 
-  it("mounts nothing unless VITE_AGENTIC_STATE_LOCAL is 1, and only on the dev server", () => {
+  it("mounts nothing unless VITE_XSTATE_EDITOR_LOCAL is 1, and only on the dev server", () => {
     const plugin = localProjectsStorage();
     expect(plugin.apply).toBe("serve");
     const use = vi.fn();
@@ -442,7 +458,7 @@ describe("the folder, the plugin and the build", () => {
     const folder = join(work, "made-for-it");
     mountLocalFolder(server, folder);
     expect(existsSync(folder)).toBe(true);
-    expect(stack.map((layer) => layer.route)).toEqual(["", "/__agentic-state", "", ""]);
+    expect(stack.map((layer) => layer.route)).toEqual(["", "/__xstate-online-editor", "", ""]);
     expect(stack[2].handle).toBe(corsMiddleware);
     expect(watcher.add).toHaveBeenCalledWith(folder);
 
@@ -450,14 +466,14 @@ describe("the folder, the plugin and the build", () => {
     writeFileSync(join(folder, "p", "main.ts"), "x");
     events[0][1]("change", join(folder, "p", "main.ts"));
     vi.advanceTimersByTime(1000);
-    expect(ws.send).toHaveBeenCalledWith({ type: "custom", event: "agentic-state:local-changed", data: { project: "p", paths: ["main.ts"] } });
+    expect(ws.send).toHaveBeenCalledWith({ type: "custom", event: "xstate-online-editor:local-changed", data: { project: "p", paths: ["main.ts"] } });
     vi.useRealTimers();
 
     // Inside the repo: watched already.
     const inRepo = { ...server, middlewares: { stack: [] }, watcher: { add: vi.fn(), on: vi.fn() } } as unknown as LocalFolderServer;
     mountLocalFolder(inRepo, join(work, "repo", "local-projects"));
     expect(inRepo.watcher.add).not.toHaveBeenCalled();
-    expect(inRepo.middlewares.stack.map((layer) => layer.route)).toEqual(["/__agentic-state"]);
+    expect(inRepo.middlewares.stack.map((layer) => layer.route)).toEqual(["/__xstate-online-editor"]);
   });
 
   it("fails a build whose chunks name the handler's prefix or its event", () => {
@@ -469,8 +485,8 @@ describe("the folder, the plugin and the build", () => {
     const generate = (code: string) =>
       (plugin.generateBundle as (this: unknown, options: unknown, bundle: unknown) => void).call({ error }, {}, { "assets/index.js": { type: "chunk", code } });
     expect(() => generate("const ok = 1;")).not.toThrow();
-    expect(() => generate('fetch("/__agentic-state/projects")')).toThrow(/assets\/index.js names \/__agentic-state/);
-    expect(() => generate('hot.on("agentic-state:local-changed")')).toThrow(/agentic-state:local-changed/);
+    expect(() => generate('fetch("/__xstate-online-editor/projects")')).toThrow(/assets\/index.js names \/__xstate-online-editor/);
+    expect(() => generate('hot.on("xstate-online-editor:local-changed")')).toThrow(/xstate-online-editor:local-changed/);
   });
 });
 

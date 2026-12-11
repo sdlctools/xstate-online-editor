@@ -129,7 +129,7 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
   const onDisk = project.kind === "local";
   const fileProblem = (current?: string) => (name: string) => {
     const problem = fileNameProblem(name, files, current);
-    return problem === null ? null : t(`machines.projects.fileName.${problem}`);
+    return problem === null ? null : t(`machines.projects.fileName.${problem}`, { name: name.trim() });
   };
 
   switch (dialog.kind) {

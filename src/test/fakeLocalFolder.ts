@@ -14,7 +14,7 @@
 import type { LocalFolderClient } from "../views/machines/projects/localFolderClient";
 import { LOCAL_CHANGED_EVENT, LocalFolderStore, wireLiveReload } from "../views/machines/projects/localFolderStore";
 
-/** A project on the pretend disk: its `agentic-state.json`'s title (none: the folder's name stands in), its files. */
+/** A project on the pretend disk: its `project.json`'s title (none: the folder's name stands in), its files. */
 export type FakeDiskProject = { title?: string; files: Record<string, string> };
 
 export const FAKE_LOCAL_DIR = "/home/reader/machines";

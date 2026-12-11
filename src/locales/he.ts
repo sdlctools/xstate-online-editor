@@ -6,8 +6,8 @@ import type en from "./en";
  */
 const he: typeof en = {
   app: {
-    brandText: "agentic-state",
-    description: "agentic-state: סביבת עבודה לפרויקטים של XState, שבה כל מכונה נכתבת, משורטטת ומורצת, ונראית מכל אחד מהשחקנים שלה.",
+    brandText: "xstate-online-editor",
+    description: "xstate-online-editor: סביבת עבודה לפרויקטים של XState, שבה כל מכונה נכתבת, משורטטת ומורצת, ונראית מכל אחד מהשחקנים שלה.",
   },
   nav: {
     ariaLabel: "ניווט ראשי",
@@ -326,7 +326,7 @@ const he: typeof en = {
         empty: "תנו לקובץ שם.",
         invalid: "השתמשו באותיות לטיניות, ספרות, „.”, „_” ו־„-”, ותיקיות מופרדות ב־„/” (lib/utils.ts).",
         extension: "סיימו את השם ב־‎.ts, ‏‎.mts, ‏‎.js, ‏‎.mjs או ‎.json.",
-        reserved: "agentic-state.json מתאר את הפרויקט בדיסק: בחרו שם אחר.",
+        reserved: "{{name}} מתאר את הפרויקט בדיסק: בחרו שם אחר.",
         taken: "כבר יש בפרויקט קובץ בשם הזה.",
         same: "הקלידו את השם החדש של הקובץ.",
       },

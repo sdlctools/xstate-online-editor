@@ -1,22 +1,23 @@
 /**
  * **The Local folder's storage, inside Vite's dev server** (`.claude/rules/local-folder.md`) — what the studio's
  * Local folder (`src/views/machines/projects/localFolder*.ts`) reads and saves through. A Vite plugin
- * (`apply: "serve"`) that mounts a small JSON handler under `/__agentic-state/` — and only when
- * `VITE_AGENTIC_STATE_LOCAL=1` (`yarn local`, which is `vite --mode local-folder` reading `.env.local-folder`). Plain
+ * (`apply: "serve"`) that mounts a small JSON handler under `/__xstate-online-editor/` — and only when
+ * `VITE_XSTATE_EDITOR_LOCAL=1` (`yarn local`, which is `vite --mode local-folder` reading `.env.local-folder`). Plain
  * `yarn dev`, Vitest, `vite preview` and `vite build` never mount it. Ported from the MDX editor's storage
  * (`~/projects/react-mdx-blog/plugins/mdxEditorStorage.ts`): the same guards, other routes.
  *
- * The folder is `AGENTIC_STATE_DIR` (absolute, or relative to the repo; from the environment or an `.env` file),
- * `local-projects/` when unset, made when missing. **A project** is a sub-folder of it holding `agentic-state.json`
- * or `main.ts`; its id is the folder's name.
+ * The folder is `XSTATE_EDITOR_DIR` (absolute, or relative to the repo; from the environment or an `.env` file),
+ * `local-projects/` when unset, made when missing. **A project** is a sub-folder of it holding `project.json`
+ * or `main.ts`; its id is the folder's name. A folder from before the rename, its description still named
+ * `agentic-state.json` ({@link LEGACY_META_FILE}), is read as one too, and that file kept under its name.
  *
  *   GET    /projects       → { dir, projects: [{ id, title?, files }] } — every project, by id; `files` its paths
  *   GET    /projects/:id   → { id, title?, files: { <path>: <text> } } — 404 when it is no project
- *   POST   /projects       { id, title, files } → 201 { created, files } — a new folder with its agentic-state.json
+ *   POST   /projects       { id, title, files } → 201 { created, files } — a new folder with its project.json
  *                           and files; 409 { error, exists } when anything of that name is there
- *   PATCH  /projects/:id   { title } → { renamed, title } — agentic-state.json's title, its other keys kept
+ *   PATCH  /projects/:id   { title } → { renamed, title } — project.json's title, its other keys kept
  *   DELETE /projects/:id   {} → { deleted, files, folderRemoved, left } — its files (the types listed below) and its
- *                           agentic-state.json; the folder goes when nothing else is left in it
+ *                           project.json; the folder goes when nothing else is left in it
  *   PUT    /files          { project, path, content, overwrite? } → 201/200 { written, created }; 409 { error, exists }
  *                           when the file is there and `overwrite` is not set
  *   DELETE /files          { project, paths } → { deleted } — all checked before any goes; emptied folders go too
@@ -25,7 +26,7 @@
  * project folder that is a link; a path that is not relative, that leaves the project's folder (`..`, absolute, a
  * drive letter, a backslash, NUL, an empty part, a symlink pointing out, a link to nothing), a hidden part (`.git`)
  * or `node_modules`, a file that is not `.ts`, `.tsx`, `.mts`, `.js`, `.mjs`, `.json` or `.md`, and the project's own
- * `agentic-state.json` as a file (its routes write it); a body over {@link MAX_BODY_BYTES} (413). No git: the
+ * `project.json` as a file (its routes write it); a body over {@link MAX_BODY_BYTES} (413). No git: the
  * folder's history is the reader's business.
  *
  * **Who it answers** (403 otherwise) — the dev server listens on loopback, but any page the developer has open on
@@ -49,14 +50,14 @@
  */
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadEnv, type Plugin, type ViteDevServer } from "vite";
 
 /** Where the handler is mounted on the dev server. The app's `localFolderClient.ts` calls the same. */
-export const LOCAL_PREFIX = "/__agentic-state";
+export const LOCAL_PREFIX = "/__xstate-online-editor";
 /** The HMR event a change on disk is sent as. The app's `localFolderStore.ts` listens for the same. */
-export const LOCAL_CHANGED_EVENT = "agentic-state:local-changed";
-/** The folder when `AGENTIC_STATE_DIR` names none, relative to the repo (gitignored). */
+export const LOCAL_CHANGED_EVENT = "xstate-online-editor:local-changed";
+/** The folder when `XSTATE_EDITOR_DIR` names none, relative to the repo (gitignored). */
 export const DEFAULT_DIR = "local-projects";
 /** The largest body a request takes: a project's files, as JSON. */
 export const MAX_BODY_BYTES = 5 * 1024 * 1024;
@@ -71,8 +72,14 @@ export const CHANGE_DELAY_MS = 150;
 export const ECHO_MS = 3000;
 
 /** A project's own description: its title (`{ "title": … }`). Never one of its files. */
-export const META_FILE = "agentic-state.json";
-/** The file a project runs; a folder with it is a project even without `agentic-state.json`. */
+export const META_FILE = "project.json";
+/**
+ * The description's name before the studio was renamed (agentic-state → xstate-online-editor): read when a folder
+ * has no {@link META_FILE}, its title changed there, deleted with the project, never one of its files; never made anew.
+ */
+export const LEGACY_META_FILE = "agentic-state.json";
+const META_FILES = [META_FILE, LEGACY_META_FILE];
+/** The file a project runs; a folder with it is a project even without `project.json`. */
 export const ENTRY_FILE = "main.ts";
 
 /** A project's folder name: a letter or a digit, then letters, digits, `.`, `_`, `-`; 64 at most. */
@@ -180,7 +187,7 @@ export const checkFilePath = (path: unknown): string[] => {
   const bad = parts.find((part) => !SEGMENT.test(part) || SKIPPED.has(part));
   if (bad !== undefined) throw new Refused(`${path}: "${bad}" is not a plain name — letters, digits, ".", "_" and "-", not starting with "." (and never node_modules).`);
   if (!FILE_TYPE.test(parts.at(-1) ?? "")) throw new Refused(`${path}: only .ts, .tsx, .mts, .js, .mjs, .json and .md files are written.`);
-  if (path === META_FILE) throw new Refused(`${META_FILE} describes the project: its title is changed by renaming the project.`);
+  if (META_FILES.includes(path)) throw new Refused(`${path} describes the project: its title is changed by renaming the project.`);
   return parts;
 };
 
@@ -202,9 +209,14 @@ export const resolveProjectFolder = (root: string, id: unknown, { mustExist = tr
   return absolute;
 };
 
-/** Is the folder a project: an `agentic-state.json` or a `main.ts` in it, each a plain file? */
-const isProject = (folder: string): boolean =>
-  [META_FILE, ENTRY_FILE].some((name) => lstatSync(join(folder, name), { throwIfNoEntry: false })?.isFile() === true);
+const isPlainFile = (file: string): boolean => lstatSync(file, { throwIfNoEntry: false })?.isFile() === true;
+
+/** Is the folder a project: a `project.json` (or its old name) or a `main.ts` in it, each a plain file? */
+const isProject = (folder: string): boolean => [...META_FILES, ENTRY_FILE].some((name) => isPlainFile(join(folder, name)));
+
+/** The project's description, as a path: its `project.json`, else its old `agentic-state.json` when that is there. */
+const metaFileOf = (folder: string): string =>
+  isPlainFile(join(folder, META_FILE)) || !isPlainFile(join(folder, LEGACY_META_FILE)) ? join(folder, META_FILE) : join(folder, LEGACY_META_FILE);
 
 /**
  * **The path guard, on disk**: `path` in the project `project` resolved to the file it names — or a `Refused`
@@ -227,9 +239,9 @@ export const resolveProjectFile = (root: string, project: unknown, path: unknown
   return { folder, absolute };
 };
 
-/** A project's title from its `agentic-state.json`: a string, or an `{ en }` object's English; none when unreadable. */
+/** A project's title from its `project.json`: a string, or an `{ en }` object's English; none when unreadable. */
 const titleOf = (folder: string): string | undefined => {
-  const file = join(folder, META_FILE);
+  const file = metaFileOf(folder);
   if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true || statSync(file).size > MAX_FILE_BYTES) return undefined;
   try {
     const meta = JSON.parse(readFileSync(file, "utf8")) as { title?: unknown };
@@ -244,7 +256,7 @@ const titleOf = (folder: string): string | undefined => {
 
 /**
  * A project's files, as paths: every file of a type it holds, at any depth up to `MAX_DEPTH`, in path order — never
- * through a link, never a hidden one or `node_modules`, never its `agentic-state.json`; {@link MAX_FILES} at most.
+ * through a link, never a hidden one or `node_modules`, never its `project.json`; {@link MAX_FILES} at most.
  */
 export const filesOf = (folder: string): string[] => {
   const files: string[] = [];
@@ -256,7 +268,7 @@ export const filesOf = (folder: string): string[] => {
       if (!SEGMENT.test(entry.name) || SKIPPED.has(entry.name) || entry.isSymbolicLink()) continue;
       const path = [...parts, entry.name];
       if (entry.isDirectory()) walk(path);
-      else if (entry.isFile() && FILE_TYPE.test(entry.name) && path.join("/") !== META_FILE) files.push(path.join("/"));
+      else if (entry.isFile() && FILE_TYPE.test(entry.name) && !META_FILES.includes(path.join("/"))) files.push(path.join("/"));
     }
   };
   walk([]);
@@ -388,9 +400,9 @@ export const createStorageHandler = ({ root, writes }: StorageOptions) => {
       if (!isProject(folder)) throw new Refused(`${id}: not a project.`, 404);
       const title = titleFrom(payload.title);
       if (title === undefined) throw new Refused("A project needs a title: words, on one line, 200 characters at most.");
-      const file = join(folder, META_FILE);
+      const file = metaFileOf(folder);
       const found = lstatSync(file, { throwIfNoEntry: false });
-      if (found !== undefined && !found.isFile()) throw new Refused(`${id}/${META_FILE}: not a plain file.`);
+      if (found !== undefined && !found.isFile()) throw new Refused(`${id}/${basename(file)}: not a plain file.`);
       let meta: Record<string, unknown> = {};
       try {
         const parsed: unknown = found === undefined ? {} : JSON.parse(readFileSync(file, "utf8"));
@@ -412,7 +424,7 @@ export const createStorageHandler = ({ root, writes }: StorageOptions) => {
         remove(absolute);
         pruneEmpty(folder, absolute);
       }
-      if (lstatSync(join(folder, META_FILE), { throwIfNoEntry: false })?.isFile() === true) remove(join(folder, META_FILE));
+      for (const name of META_FILES) if (isPlainFile(join(folder, name))) remove(join(folder, name));
       const left = readdirSync(folder);
       if (left.length === 0) rmdirSync(folder);
       return json(200, { deleted: id, files, folderRemoved: left.length === 0, left });
@@ -529,7 +541,7 @@ export type LocalChange = { project: string; paths: string[] };
 
 /**
  * **The watcher's side**: a listener for the dev server's watcher (`server.watcher.on("all", …)`) that hears every
- * file event under `root`, keeps those of a project's files (its types, its `agentic-state.json`; nothing hidden,
+ * file event under `root`, keeps those of a project's files (its types, its `project.json`; nothing hidden,
  * nothing in `node_modules`) that the handler did not make itself ({@link WriteLog}), and sends them, a project at a
  * time, {@link CHANGE_DELAY_MS} after the last one of a burst.
  */
@@ -558,7 +570,7 @@ export function changeNotifier({ root, writes, send, delayMs = CHANGE_DELAY_MS }
   };
 }
 
-/** The folder the plugin serves: `AGENTIC_STATE_DIR` (absolute, or relative to `repo`), else {@link DEFAULT_DIR}. */
+/** The folder the plugin serves: `XSTATE_EDITOR_DIR` (absolute, or relative to `repo`), else {@link DEFAULT_DIR}. */
 export const localFolderOf = (repo: string, dir: string | undefined): string => resolve(repo, dir === undefined || dir.trim() === "" ? DEFAULT_DIR : dir.trim());
 
 /** What {@link mountLocalFolder} needs of the dev server: its middleware stack, its watcher, its socket, its logger. */
@@ -599,19 +611,19 @@ export function mountLocalFolder(server: LocalFolderServer, root: string) {
 
 /**
  * **The Vite plugin** — `vite.config.ts` lists it always; it mounts the handler only on the dev server
- * (`apply: "serve"`) and only when the Local folder is on (`VITE_AGENTIC_STATE_LOCAL=1`, `.env.local-folder`), the
+ * (`apply: "serve"`) and only when the Local folder is on (`VITE_XSTATE_EDITOR_LOCAL=1`, `.env.local-folder`), the
  * same switch the app reads (`src/views/machines/projects/localFolder.ts`) — never under Vitest, whatever its
  * environment says.
  */
 export function localProjectsStorage(): Plugin {
   return {
-    name: "agentic-state-local-projects",
+    name: "xstate-online-editor-local-projects",
     apply: "serve",
     configureServer(server) {
-      if (server.config.env.VITE_AGENTIC_STATE_LOCAL !== "1" || process.env.VITEST !== undefined) return;
+      if (server.config.env.VITE_XSTATE_EDITOR_LOCAL !== "1" || process.env.VITEST !== undefined) return;
       const envDir = typeof server.config.envDir === "string" ? server.config.envDir : server.config.root;
-      const { AGENTIC_STATE_DIR } = loadEnv(server.config.mode, envDir, "AGENTIC_STATE_");
-      mountLocalFolder(server, localFolderOf(server.config.root, AGENTIC_STATE_DIR));
+      const { XSTATE_EDITOR_DIR } = loadEnv(server.config.mode, envDir, "XSTATE_EDITOR_");
+      mountLocalFolder(server, localFolderOf(server.config.root, XSTATE_EDITOR_DIR));
     },
   };
 }
@@ -623,7 +635,7 @@ export function localProjectsStorage(): Plugin {
  */
 export function localFolderStaysOut(): Plugin {
   return {
-    name: "agentic-state-local-folder-stays-out",
+    name: "xstate-online-editor-local-folder-stays-out",
     apply: "build",
     generateBundle(_options, bundle) {
       for (const [name, chunk] of Object.entries(bundle)) {

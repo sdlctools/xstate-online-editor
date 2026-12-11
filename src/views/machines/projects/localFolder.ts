@@ -3,7 +3,7 @@
  * on disk, read and saved through the dev server, beside My projects (IndexedDB).
  *
  * - **On only under `yarn local`** (`vite --mode local-folder`, which reads `.env.local-folder`:
- *   `VITE_AGENTIC_STATE_LOCAL=1`), never in plain `yarn dev`, never in a build: `import.meta.env.DEV` is the literal
+ *   `VITE_XSTATE_EDITOR_LOCAL=1`), never in plain `yarn dev`, never in a build: `import.meta.env.DEV` is the literal
  *   `false` there, so {@link LOCAL_FOLDER_ENABLED} is, and the `import()` of the store below is dropped with its
  *   chunk — the online version is front only, IndexedDB alone (`localFolderStaysOut` in the plugin fails a build that
  *   has it). The one switch the app reads; `plugins/localProjectsStorage.ts` reads the same variable on the server's.
@@ -17,7 +17,7 @@
 import type { ProjectRecord, ProjectsStore } from "./projectStore";
 
 /** Is the Local folder in this app: `yarn local`'s dev server, and nothing else. */
-export const LOCAL_FOLDER_ENABLED: boolean = import.meta.env.DEV && import.meta.env.VITE_AGENTIC_STATE_LOCAL === "1";
+export const LOCAL_FOLDER_ENABLED: boolean = import.meta.env.DEV && import.meta.env.VITE_XSTATE_EDITOR_LOCAL === "1";
 
 /** The command that runs it — what the reader is told when nothing answers. */
 export const LOCAL_FOLDER_COMMAND = "yarn local";

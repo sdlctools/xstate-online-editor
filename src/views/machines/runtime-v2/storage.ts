@@ -3,7 +3,7 @@
  * snapshot saved here (the Snapshot tab), whichever project is open. The projects themselves are in IndexedDB
  * (`../projects/projectStore.ts`).
  */
-export const SNAPSHOT_STORAGE_KEY = "agentic-state.runtime-v2.snapshot";
+export const SNAPSHOT_STORAGE_KEY = "xstate-online-editor.runtime-v2.snapshot";
 
 /** The saved snapshot, `undefined` when none is (or storage is unavailable). */
 export function readSaved(): unknown {

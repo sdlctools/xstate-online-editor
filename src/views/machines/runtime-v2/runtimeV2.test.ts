@@ -299,6 +299,6 @@ describe("Runtime v2's page data", () => {
   });
 
   it("keeps its own snapshot key, apart from the Playground's and Runtime v1's", () => {
-    expect(SNAPSHOT_STORAGE_KEY).toBe("agentic-state.runtime-v2.snapshot");
+    expect(SNAPSHOT_STORAGE_KEY).toBe("xstate-online-editor.runtime-v2.snapshot");
   });
 });

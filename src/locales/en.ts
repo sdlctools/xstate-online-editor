@@ -6,9 +6,9 @@
  */
 const en = {
   app: {
-    brandText: "agentic-state",
+    brandText: "xstate-online-editor",
     /** The site's description — every page's `<meta name="description">` with none of its own (`views/main/DocumentHead.tsx`). */
-    description: "agentic-state: a studio for XState projects, each machine written, drawn and run, seen from any of its actors.",
+    description: "xstate-online-editor: a studio for XState projects, each machine written, drawn and run, seen from any of its actors.",
   },
   nav: {
     ariaLabel: "Main navigation",
@@ -376,7 +376,7 @@ const en = {
         empty: "Give the file a name.",
         invalid: "Use letters, digits, “.”, “_” and “-”, with folders separated by “/” (lib/utils.ts).",
         extension: "End the name with .ts, .mts, .js, .mjs or .json.",
-        reserved: "agentic-state.json describes the project on disk: choose another name.",
+        reserved: "{{name}} describes the project on disk: choose another name.",
         taken: "The project already has a file of that name.",
         same: "Type the file's new name.",
       },

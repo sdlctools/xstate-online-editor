@@ -18,7 +18,7 @@ describe("the shipped examples", () => {
     expect(shippedProjectById("runtime-v2")?.files).toEqual(["main.ts", "agentSession.ts", "events.ts", "ids.ts", "permissions.ts", "station.ts"]);
     expect(shippedProjectById("runtime-v1")?.files).toEqual(["main.ts", "agentSession.ts", "permissions.ts", "scripts.ts", "types.ts"]);
     expect(shippedProjectById("starter")?.files).toEqual(["main.ts"]);
-    // Titled in both languages by their agentic-state.json; the groups named in both catalogs.
+    // Titled in both languages by their project.json; the groups named in both catalogs.
     expect(shippedProjectById("runtime-v2")?.title).toEqual({ en: "Draft: the station, gates and runs by request", he: "טיוטה: התחנה, השערים וריצות לפי בקשה" });
     for (const project of SHIPPED_PROJECTS) expect(project.title.he, project.id).toBeDefined();
     for (const lng of ["en", "he"]) for (const key of Object.values(EXAMPLE_GROUPS)) expect(i18n.exists(key, { lng }), `${lng} ${key}`).toBe(true);
@@ -45,18 +45,18 @@ describe("the shipped examples", () => {
 });
 
 describe("reading a folder of projects", () => {
-  it("makes a project of each folder with a agentic-state.json, its files the rest, the entry first", async () => {
+  it("makes a project of each folder with a project.json, its files the rest, the entry first", async () => {
     const projects = shippedProjectsFrom(
       {
-        "/examples/b/agentic-state.json": '{ "title": "Bee", "group": "basics" }',
-        "/examples/a/agentic-state.json": '{ "title": { "en": "A", "he": "א" }, "description": "first", "group": "runtimeV2" }',
-        "/examples/loose/agentic-state.json": "not json",
+        "/examples/b/project.json": '{ "title": "Bee", "group": "basics" }',
+        "/examples/a/project.json": '{ "title": { "en": "A", "he": "א" }, "description": "first", "group": "runtimeV2" }',
+        "/examples/loose/project.json": "not json",
       },
       {
         "/examples/b/main.ts": async () => "// b",
         "/examples/b/lib/x.ts": async () => "// x",
         "/examples/a/main.ts": async () => "// a",
-        "/examples/none/main.ts": async () => "// no agentic-state.json: no project",
+        "/examples/none/main.ts": async () => "// no project.json: no project",
       },
     );
     // Ungrouped first (straight under Examples), then by group.
@@ -69,7 +69,7 @@ describe("reading a folder of projects", () => {
     expect(await projects[2].load()).toEqual({ "main.ts": "// b", "lib/x.ts": "// x" });
   });
 
-  it("reads a agentic-state.json leniently: an unknown group is none, a title without English is the folder's name", () => {
+  it("reads a project.json leniently: an unknown group is none, a title without English is the folder's name", () => {
     expect(parseProjectMeta('{ "title": { "he": "רק" }, "group": "elsewhere" }', "dir")).toEqual({ title: { en: "dir" } });
   });
 });

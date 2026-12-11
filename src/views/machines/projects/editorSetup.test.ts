@@ -39,7 +39,7 @@ describe("the models' URIs", () => {
   });
 
   it("read each file in its language", () => {
-    expect(["main.ts", "a.mts", "b.js", "c.mjs", "agentic-state.json", "notes.txt"].map(languageOf)).toEqual([
+    expect(["main.ts", "a.mts", "b.js", "c.mjs", "project.json", "notes.txt"].map(languageOf)).toEqual([
       "typescript",
       "typescript",
       "javascript",

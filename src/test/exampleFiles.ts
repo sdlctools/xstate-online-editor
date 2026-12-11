@@ -8,7 +8,7 @@ export const EXAMPLES_DIR = join(process.cwd(), "examples");
 
 /**
  * **A shipped example's files as they are on disk** (`app/examples/<id>/`), read synchronously — every file but its
- * `agentic-state.json`, keyed by its path in the project — for a test that compiles or runs one without the app's
+ * `project.json`, keyed by its path in the project — for a test that compiles or runs one without the app's
  * `import.meta.glob` (which `projects/shipped.test.ts` checks reads the same files).
  */
 export function exampleFiles(id: string): ProjectFiles {
@@ -20,7 +20,7 @@ export function exampleFiles(id: string): ProjectFiles {
       if (statSync(path).isDirectory()) walk(path);
       else {
         const key = relative(root, path).split("\\").join("/");
-        if (key !== "agentic-state.json") out[key] = readFileSync(path, "utf8");
+        if (key !== "project.json") out[key] = readFileSync(path, "utf8");
       }
     }
   };

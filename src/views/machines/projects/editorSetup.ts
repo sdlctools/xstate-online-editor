@@ -89,7 +89,7 @@ export function extraLibsOf(xstate: Readonly<Record<string, string>>): ExtraLib[
 // ─── The loader's error ──────────────────────────────────────────────────────────────────────────────────────────────
 
 /** The owner of the loader's markers, beside TypeScript's own. */
-export const LOADER_MARKER_OWNER = "agentic-state";
+export const LOADER_MARKER_OWNER = "xstate-online-editor";
 
 /** A marker on one of the project's files: 1-based lines and columns, Monaco's `IMarkerData` place and message. */
 export type LoaderMarker = {
@@ -157,7 +157,7 @@ export type EditorThemeData = {
 };
 
 /** The theme's name in Monaco: one, redefined on every change (light/dark, another theme). */
-export const EDITOR_THEME_NAME = "agentic-state";
+export const EDITOR_THEME_NAME = "xstate-online-editor";
 
 const hex2 = (n: number) =>
   Math.round(Math.min(255, Math.max(0, n)))

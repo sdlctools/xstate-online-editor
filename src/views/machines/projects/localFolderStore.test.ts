@@ -47,7 +47,7 @@ describe("the client", () => {
   it("lists and reads, as JSON from the same origin", async () => {
     const calls = stubFetch({ status: 200, body: { dir: "/d", projects: [{ id: "a", files: ["main.ts"] }] } });
     expect(await listLocalProjects()).toEqual({ kind: "projects", dir: "/d", projects: [{ id: "a", files: ["main.ts"] }] });
-    expect(calls[0].url).toBe("/__agentic-state/projects");
+    expect(calls[0].url).toBe("/__xstate-online-editor/projects");
     stubFetch({ status: 200, body: { id: "a b", title: "A", files: { "main.ts": "x" } } });
     expect(await readLocalProject("a b")).toEqual({ kind: "project", project: { id: "a b", title: "A", files: { "main.ts": "x" } } });
     stubFetch({ status: 404, body: { error: "a: no such project" } });
@@ -57,7 +57,7 @@ describe("the client", () => {
   it("writes as JSON, with its method, and says which answer it got: written, exists, refused (why), down", async () => {
     const calls = stubFetch({ status: 201, body: { written: "lib/a.ts", created: true } });
     expect(await writeLocalFile("p", "lib/a.ts", "text")).toEqual({ kind: "written", path: "lib/a.ts", created: true });
-    expect(calls[0].url).toBe("/__agentic-state/files");
+    expect(calls[0].url).toBe("/__xstate-online-editor/files");
     expect(calls[0].init?.method).toBe("PUT");
     expect(new Headers(calls[0].init?.headers).get("Content-Type")).toBe("application/json");
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ project: "p", path: "lib/a.ts", content: "text", overwrite: false });
@@ -75,14 +75,14 @@ describe("the client", () => {
   it("makes, renames and deletes a project and deletes files — every one down when nothing answers, none throwing", async () => {
     let calls = stubFetch({ status: 201, body: { created: "p" } });
     expect(await createLocalProject("p", "P", { "main.ts": "m" })).toEqual({ kind: "created", id: "p" });
-    expect([calls[0].url, calls[0].init?.method]).toEqual(["/__agentic-state/projects", "POST"]);
+    expect([calls[0].url, calls[0].init?.method]).toEqual(["/__xstate-online-editor/projects", "POST"]);
     stubFetch({ status: 409, body: { error: "taken" } });
     expect(await createLocalProject("p", "P", {})).toEqual({ kind: "exists", id: "p" });
     calls = stubFetch({ status: 200, body: {} });
     expect(await renameLocalProject("p", "Q")).toEqual({ kind: "done" });
     expect(await deleteLocalProject("p")).toEqual({ kind: "done" });
     expect(await deleteLocalFiles("p", ["a.ts"])).toEqual({ kind: "done" });
-    expect(calls.map((call) => `${call.init?.method} ${call.url}`)).toEqual(["PATCH /__agentic-state/projects/p", "DELETE /__agentic-state/projects/p", "DELETE /__agentic-state/files"]);
+    expect(calls.map((call) => `${call.init?.method} ${call.url}`)).toEqual(["PATCH /__xstate-online-editor/projects/p", "DELETE /__xstate-online-editor/projects/p", "DELETE /__xstate-online-editor/files"]);
     stubFetch({ status: 403, body: { error: "Origin https://x may not use the local folder's storage." } });
     expect(await deleteLocalProject("p")).toEqual({ kind: "refused", message: "Origin https://x may not use the local folder's storage." });
     stubFetch("down");

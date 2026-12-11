@@ -21,7 +21,7 @@ import { filesDiffer, type ProjectFiles } from "./projectFiles";
 import type { NewProject } from "./projectStore";
 
 /** The HMR event a change on disk comes as — `LOCAL_CHANGED_EVENT` in `plugins/localProjectsStorage.ts`. */
-export const LOCAL_CHANGED_EVENT = "agentic-state:local-changed";
+export const LOCAL_CHANGED_EVENT = "xstate-online-editor:local-changed";
 
 /** A folder's name from a project's words: lower-case letters, digits and dashes (`Starter (yours)` → `starter-yours`). */
 export const folderNameOf = (text: string): string =>

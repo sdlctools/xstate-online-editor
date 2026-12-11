@@ -13,7 +13,7 @@ const description = (): string | undefined => document.head.querySelector<HTMLMe
 describe("the document's head", () => {
   it("gives a screen its title and the app's description, once each", async () => {
     renderApp("/settings/appearance");
-    await waitFor(() => expect(document.title).toBe("Appearance — Settings — agentic-state"));
+    await waitFor(() => expect(document.title).toBe("Appearance — Settings — xstate-online-editor"));
     expect(document.head.querySelectorAll("title")).toHaveLength(1);
     expect(document.head.querySelectorAll('meta[name="description"]')).toHaveLength(1);
     expect(description()).toBe(en.app.description);
@@ -23,6 +23,6 @@ describe("the document's head", () => {
     await i18n.changeLanguage("he");
     renderApp("/settings/appearance");
     await waitFor(() => expect(description()).toBe(he.app.description));
-    expect(document.title).toBe(`${he.nav.settingsAppearance} — ${he.pages.settings} — agentic-state`);
+    expect(document.title).toBe(`${he.nav.settingsAppearance} — ${he.pages.settings} — xstate-online-editor`);
   });
 });

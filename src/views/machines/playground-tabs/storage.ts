@@ -3,8 +3,8 @@
  * the same machine and see the same saved snapshot, and the app keeps nothing new. Written as literals (not imported
  * from the Playground's screen, which would pull it into this chunk); a test holds them equal to the Playground's.
  */
-export const CODE_STORAGE_KEY = "agentic-state.playground.code";
-export const SNAPSHOT_STORAGE_KEY = "agentic-state.playground.snapshot";
+export const CODE_STORAGE_KEY = "xstate-online-editor.playground.code";
+export const SNAPSHOT_STORAGE_KEY = "xstate-online-editor.playground.snapshot";
 
 export function readCode(fallback: string): string {
   try {

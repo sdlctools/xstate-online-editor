@@ -8,7 +8,7 @@ import type { UIMatch } from "react-router";
 export type ShellHandle = {
   /**
    * The screen's name — a catalog key (`pages.*`). The shell makes the page
-   * title of it ("Settings — agentic-state"), names the `main`
+   * title of it ("Settings — xstate-online-editor"), names the `main`
    * landmark by it and renders it as the page's `h1`. It is also the
    * screen's identity: a navigation between two routes with the same title
    * (a Settings tab to another) stays on the screen and leaves the focus
@@ -69,7 +69,7 @@ export const screenIdOf = (matches: readonly UIMatch[]): string =>
 
 /**
  * **The page title**: the most specific first, the app last — "Sample one —
- * Item — agentic-state". `heading` is the same without the app's
+ * Item — xstate-online-editor". `heading` is the same without the app's
  * name: the page's `h1` and its `main` landmark's name.
  */
 export const pageTitleOf = (

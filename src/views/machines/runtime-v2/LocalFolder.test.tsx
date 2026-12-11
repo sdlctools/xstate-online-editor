@@ -109,7 +109,7 @@ describe("a Local folder project", () => {
     await openPage("/local/machine/main.ts?tab=code");
     expect(await editor()).not.toHaveAttribute("aria-readonly");
     expect(trailText()).toEqual(["Local folder", "My machine"]);
-    await waitFor(() => expect(document.title).toBe("My machine — agentic-state"));
+    await waitFor(() => expect(document.title).toBe("My machine — xstate-online-editor"));
     expect(within(nav()).getByRole("link", { name: "main.ts" })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("button", { name: "Reset changes" })).not.toBeInTheDocument();
     expect(screen.queryByTestId("project-read-only")).not.toBeInTheDocument();

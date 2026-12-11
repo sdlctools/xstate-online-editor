@@ -402,13 +402,14 @@ describe("the Code tab's tabs and trail", () => {
     const { router } = await openPage("?tab=code", "/examples/runtime-v2");
     await editor();
     expect(tabNames()).toEqual(["main.ts (entry)"]);
-    expect(screen.queryByTestId("project-close-tab-main.ts")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("project-files-close-main.ts")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Close main.ts" })).not.toBeInTheDocument();
     for (const file of ["station.ts", "events.ts", "ids.ts"]) await user.click(within(nav()).getByRole("link", { name: file }));
     expect(tabNames()).toEqual(["main.ts (entry)", "station.ts", "events.ts", "ids.ts"]);
     expect(router.state.location.pathname).toBe("/examples/runtime-v2/ids.ts");
 
     // The ×, on the tab on screen: its neighbour takes over, at its address.
-    await user.click(screen.getByTestId("project-close-tab-ids.ts"));
+    await user.click(screen.getByTestId("project-files-close-ids.ts"));
     expect(router.state.location.pathname).toBe("/examples/runtime-v2/events.ts");
     expect(router.state.location.search).toBe("?tab=code");
     expect(tabNames()).toEqual(["main.ts (entry)", "station.ts", "events.ts"]);
@@ -416,6 +417,8 @@ describe("the Code tab's tabs and trail", () => {
     expect(await editor("events.ts")).toBeInTheDocument();
 
     // Delete, on the tab with the focus: closed, the focus on the tab before it (now on screen).
+    expect(within(fileTabs()).getByRole("tab", { name: "events.ts" })).toHaveAttribute("aria-keyshortcuts", "Delete");
+    expect(within(fileTabs()).getByRole("tab", { name: "main.ts (entry)" })).not.toHaveAttribute("aria-keyshortcuts");
     within(fileTabs()).getByRole("tab", { name: "events.ts" }).focus();
     await user.keyboard("{Delete}");
     expect(router.state.location.pathname).toBe("/examples/runtime-v2/station.ts");
@@ -426,6 +429,15 @@ describe("the Code tab's tabs and trail", () => {
     expect(within(fileTabs()).getByRole("tab", { name: "main.ts (entry)" })).toHaveFocus();
     await user.keyboard("{Delete}");
     expect(tabNames()).toEqual(["main.ts (entry)", "station.ts"]);
+    // The named Close, the Tab stop after the strip, for the file on screen: the focus back on the entry's tab.
+    await user.click(within(fileTabs()).getByRole("tab", { name: "station.ts" }));
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Close station.ts" })).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(tabNames()).toEqual(["main.ts (entry)"]);
+    expect(router.state.location.pathname).toBe("/examples/runtime-v2/main.ts");
+    expect(within(fileTabs()).getByRole("tab", { name: "main.ts (entry)" })).toHaveFocus();
+    await user.click(within(nav()).getByRole("link", { name: "station.ts" }));
 
     // A middle click: a tab not on screen closes, the address left where it is; the one on screen hands over.
     await user.click(within(nav()).getByRole("link", { name: "ids.ts" }));

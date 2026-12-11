@@ -277,10 +277,8 @@ const en = {
       filesLabel: "The project's open files",
       /** After the entry's name in its tab. */
       entryMark: "(entry)",
-      /** The Close button after the tabs (seen while it has the focus), for the file on screen. */
+      /** A file tab's close button (after the tabs, seen while it has the focus) and its ×'s tooltip. */
       closeFile: "Close {{file}}",
-      /** A tab's ×, under the pointer: the key closes it too. */
-      closeFileHint: "Close {{file}} (Delete)",
       /** The Code tab's trail: Examples › <group> › <project> › <file>. */
       breadcrumbs: "Where the file is",
       editorLabel: "The code of {{file}}",

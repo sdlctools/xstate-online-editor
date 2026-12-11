@@ -2,7 +2,7 @@ import type { SvgIconComponent } from "@mui/icons-material";
 import type { AppLanguage } from "../../languages";
 import { localizedTextOf, type LocalizedText } from "../../lib/localizedText";
 import { navBranchesSnapshot, type NavBranchData } from "./navBranches";
-import { navItems } from "./navItems";
+import { navItems, type NavHint } from "./navItems";
 import { navFolders } from "./navFolders";
 
 /**
@@ -19,6 +19,8 @@ export type NavTreeNode = {
   /** A data label instead of chrome — shown in the reader's language, else English (`navLabelOf`). */
   label?: LocalizedText;
   icon: SvgIconComponent;
+  /** A screen's tooltip and accessible description (`NavItem.hint`). */
+  hint?: NavHint;
   /** The route: a screen's, or a destination folder's (a page of its own as well as a grouping). */
   to?: string;
   children?: NavTreeNode[];
@@ -62,7 +64,7 @@ type FolderLike<Id extends string> = {
   keepFolder?: boolean;
 };
 
-type ScreenLike = { to: string; labelKey: string; label?: LocalizedText; icon: SvgIconComponent; keepSearch?: boolean };
+type ScreenLike = { to: string; labelKey: string; label?: LocalizedText; icon: SvgIconComponent; hint?: NavHint; keepSearch?: boolean };
 
 /**
  * Pure builder — folders in, tree out, with sub-folders ordered before the
@@ -91,6 +93,7 @@ export const buildNavTree = <Id extends string>(
         labelKey: item.labelKey,
         ...(item.label !== undefined ? { label: item.label } : {}),
         icon: item.icon,
+        ...(item.hint !== undefined ? { hint: item.hint } : {}),
         to: item.to,
         ...(item.keepSearch ? { keepSearch: true } : {}),
       })),

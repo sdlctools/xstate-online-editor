@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { loadProject, normalizePath, resolveImport } from "./loader";
+import { loadEveryFile, loadProject, normalizePath, resolveImport } from "./loader";
 
 /** A small allow-list: one bare module, named as a package would be. */
 const MODULES = { lib: { answer: 42 } };
@@ -114,5 +114,50 @@ describe("loading a project", () => {
     expect(load({ "main.ts": 'import "./d.json";', "d.json": '{\n  "a": 1,\n}' })).toMatchObject({ ok: false, error: { kind: "raw", file: "d.json", line: 3, column: 1 } });
     expect(load({ "other.ts": "" })).toMatchObject({ ok: false, error: { kind: "noEntry", file: "main.ts" } });
     expect(load({ "app.ts": "export const x = 1;" }, "app.ts")).toMatchObject({ ok: true, exports: { x: 1 } });
+  });
+});
+
+describe("loading every file of a project", () => {
+  it("runs the entry first, then every other file once, in one cache, the files in the order they finished", () => {
+    const files = {
+      "main.ts": 'import { a } from "./a";\nexport const m = a;',
+      "a.ts": "export const a = { made: 1 };",
+      "b.ts": 'import { a } from "./a";\nexport const b = a;',
+      "data.json": '{ "x": 1 }',
+    };
+    const result = loadEveryFile(files, MODULES);
+    expect(result.entry).toMatchObject({ ok: true, exports: { m: { made: 1 } } });
+    expect([...result.files.keys()]).toEqual(["a.ts", "main.ts", "b.ts", "data.json"]);
+    const exportsOf = (path: string) => (result.files.get(path) as { ok: true; exports: Record<string, unknown> }).exports;
+    // b.ts's `a` is the very object the entry's is: a.ts ran once.
+    expect(exportsOf("b.ts").b).toBe(exportsOf("main.ts").m);
+    expect(exportsOf("data.json")).toEqual({ x: 1 });
+  });
+
+  it("gives a file that fails its own error, the entry's staying the project's, and runs the rest", () => {
+    const result = loadEveryFile(
+      {
+        "main.ts": "export const ok = 1;",
+        "bad.ts": 'throw new Error("bad");',
+        "uses.ts": 'import "./bad";\nexport const u = 1;',
+        "late.ts": "export const late = 2;",
+      },
+      MODULES,
+    );
+    expect(result.entry).toMatchObject({ ok: true, exports: { ok: 1 } });
+    expect(result.files.get("bad.ts")).toMatchObject({ ok: false, error: { kind: "raw", message: "bad", file: "bad.ts" } });
+    // bad.ts left the cache when it threw: uses.ts runs it again, and fails on it.
+    expect(result.files.get("uses.ts")).toMatchObject({ ok: false, error: { message: "bad", file: "bad.ts" } });
+    expect(result.files.get("late.ts")).toMatchObject({ ok: true, exports: { late: 2 } });
+  });
+
+  it("still runs the other files when the entry fails, or is not there", () => {
+    const failing = loadEveryFile({ "main.ts": 'import "./nothing";', "x.ts": "export const x = 1;" }, MODULES);
+    expect(failing.entry).toMatchObject({ ok: false, error: { kind: "notFound", file: "main.ts" } });
+    expect(failing.files.get("main.ts")).toMatchObject({ ok: false });
+    expect(failing.files.get("x.ts")).toMatchObject({ ok: true, exports: { x: 1 } });
+    const none = loadEveryFile({ "x.ts": "export const x = 1;" }, MODULES);
+    expect(none.entry).toMatchObject({ ok: false, error: { kind: "noEntry" } });
+    expect([...none.files.keys()]).toEqual(["x.ts"]);
   });
 });

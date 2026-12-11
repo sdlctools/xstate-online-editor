@@ -34,6 +34,20 @@ const en = {
     project: "Project",
     /** The kind of a project's file named by its path (data): never shown, the path is. */
     file: "File",
+    /**
+     * A project's file's tooltip (and its row's description) in the sidebar, when it says more than the path:
+     * `file` is the path, `names` the exports that are machines (data), `count` how many.
+     */
+    fileHint: {
+      machine_one: "{{file}} — defines a machine: {{names}}",
+      machine_two: "{{file}} — defines {{count}} machines: {{names}}",
+      machine_other: "{{file}} — defines {{count}} machines: {{names}}",
+      entry: "{{file}} — the entry",
+      entryMachine_one: "{{file}} — the entry, defines: {{names}}",
+      entryMachine_two: "{{file}} — the entry, defines: {{names}}",
+      entryMachine_other: "{{file}} — the entry, defines: {{names}}",
+      unknown: "{{file}} — not checked for machines: it fails when run on its own",
+    },
     folders: {
       /** The shipped example projects, a folder each, in their groups (`views/machines/projects/projectNav.ts`). */
       examples: "Examples",

@@ -487,7 +487,45 @@ describe("the Code tab's tabs", () => {
     expect(within(project).getByTestId("FolderRoundedIcon")).toBeInTheDocument();
     expect(within(project).queryByTestId("DataObjectRoundedIcon")).not.toBeInTheDocument();
     expect(within(within(nav()).getByRole("link", { name: "main.ts" })).getByTestId("PlayCircleOutlineRoundedIcon")).toBeInTheDocument();
-    expect(within(within(nav()).getByRole("link", { name: "station.ts" })).getByTestId("DescriptionOutlinedIcon")).toBeInTheDocument();
+  });
+
+  it("draws a file that defines a machine as a robot, saying which in its tooltip; the others as text, the entry as the entry", async () => {
+    await openPage("", "/examples/runtime-v2");
+    const file = (name: string) => within(nav()).getByRole("link", { name });
+    await waitFor(() => expect(within(file("station.ts")).getByTestId("SmartToyOutlinedIcon")).toBeInTheDocument());
+    for (const name of ["agentSession.ts", "permissions.ts"]) expect(within(file(name)).getByTestId("SmartToyOutlinedIcon")).toBeInTheDocument();
+    for (const name of ["events.ts", "ids.ts"]) {
+      expect(within(file(name)).getByTestId("DescriptionOutlinedIcon")).toBeInTheDocument();
+      expect(file(name)).not.toHaveAccessibleDescription();
+    }
+    expect(within(file("main.ts")).getByTestId("PlayCircleOutlineRoundedIcon")).toBeInTheDocument();
+    expect(within(file("main.ts")).queryByTestId("SmartToyOutlinedIcon")).not.toBeInTheDocument();
+    // The name stays the path; the tooltip is its description.
+    expect(file("station.ts")).toHaveAccessibleDescription("station.ts — defines a machine: station");
+    expect(file("permissions.ts")).toHaveAccessibleDescription("permissions.ts — defines a machine: permissionBroker");
+    expect(file("main.ts")).toHaveAccessibleDescription("main.ts — the entry, defines: machine");
+    await expectNoAxeViolations(nav());
+  });
+
+  it("says it in Hebrew too", async () => {
+    await i18n.changeLanguage("he");
+    renderApp("/examples/runtime-v2");
+    const hebrewNav = await screen.findByRole("navigation", { name: "ניווט ראשי" });
+    const file = (name: string) => within(hebrewNav).getByRole("link", { name });
+    await waitFor(() => expect(file("station.ts")).toHaveAccessibleDescription("station.ts — מגדיר מכונה: station"));
+    expect(file("main.ts")).toHaveAccessibleDescription("main.ts — קובץ הכניסה, מגדיר: machine");
+  });
+
+  it("takes the robot from a clone's file once an edit removes its machine, a moment after it is saved", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/runtime-v2/permissions.ts");
+    await cloneIt(user, router);
+    await waitFor(() => expect(within(mine("permissions.ts")!).getByTestId("SmartToyOutlinedIcon")).toBeInTheDocument());
+    await typeInto("export const permissionBroker = null;\n", { file: "permissions.ts", replace: true });
+    await waitFor(() => expect(screen.getByTestId("project-save-status")).toHaveTextContent("Saved"));
+    await waitFor(() => expect(within(mine("permissions.ts")!).getByTestId("DescriptionOutlinedIcon")).toBeInTheDocument());
+    expect(mine("permissions.ts")).not.toHaveAccessibleDescription();
+    expect(within(mine("station.ts")!).getByTestId("SmartToyOutlinedIcon")).toBeInTheDocument();
   });
 });
 
@@ -542,6 +580,16 @@ describe("the Actor select", () => {
     expect(within(first).getByText("The tabs and the controls show this actor.")).toBeInTheDocument();
     await pickActor(user, "station");
     expect(screen.getByRole("tabpanel")).toHaveTextContent("ready");
+  });
+
+  it("names each actor's file: the project's file its machine was defined in", async () => {
+    const user = userEvent.setup();
+    await openPage("?tab=status");
+    await waitFor(() => expect(state()).toHaveTextContent("planned"));
+    await user.click(picker());
+    const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
+    expect(options).toEqual(expect.arrayContaining([expect.stringMatching(/^issue \(root\)main\.ts · /), expect.stringMatching(/^stationstation\.ts · /), expect.stringMatching(/^permissionspermissionBroker · permissions\.ts · /)]));
+    await user.keyboard("{Escape}");
   });
 
   it("is on the folded sidebar's rail, in a popover, and still switches the tabs' actor", async () => {

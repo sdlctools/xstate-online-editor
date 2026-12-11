@@ -5,6 +5,13 @@ import type { LocalizedText } from "../../lib/localizedText";
 import { navBranches, type NavBranchData } from "./navBranches";
 import type { NavFolderId } from "./navFolders";
 
+/**
+ * A screen's **hint**: its row's tooltip, and the row's accessible description (its name stays its label). A catalog
+ * key with its values, which may be data (a file's path, its machines' names): worded by the sidebar, in the reader's
+ * language.
+ */
+export type NavHint = { key: string; values?: Readonly<Record<string, string | number>> };
+
 export type NavItem = {
   /** Route path, matched against `useLocation().pathname` for the active state. */
   to: string;
@@ -13,6 +20,8 @@ export type NavItem = {
   /** A data label instead of chrome (a generated entry's title); `labelKey` still names its kind. */
   label?: LocalizedText;
   icon: SvgIconComponent;
+  /** What the row's tooltip says, when it says more than its label (a project's file that defines a machine). */
+  hint?: NavHint;
   /** The folder this screen hangs under in the sidebar — an id from `navFolders`. */
   folder: NavFolderId;
   /**

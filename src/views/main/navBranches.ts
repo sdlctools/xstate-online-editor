@@ -1,3 +1,4 @@
+import { machineFilesSnapshot, subscribeMachineFiles } from "../machines/projects/machineFiles";
 import { myProjects, subscribeMyProjects } from "../machines/projects/myProjects";
 import { examplesNavBranch, myProjectsNavBranch } from "../machines/projects/projectNav";
 import type { NavFolder } from "./navFolders";
@@ -18,16 +19,36 @@ export type NavBranch = { folder: NavFolder; items: readonly NavItem[] };
  */
 export const navBranches = (data: NavBranchData = navBranchesSnapshot()): readonly NavBranch[] => [
   // The shipped examples, a folder per project and a route per file (`/examples/<id>/<file>`, `projectNav.ts`).
-  examplesNavBranch(),
+  examplesNavBranch(undefined, data.machines),
   // The reader's own projects (`/projects/<id>/<file>`), once there is one.
-  ...[myProjectsNavBranch(data)].filter((branch) => branch !== null),
+  ...[myProjectsNavBranch(data.projects, data.machines)].filter((branch) => branch !== null),
 ];
 
 /**
- * **What the branches are made of changes while the page is open** (a clone added, renamed, deleted, a file of one):
- * the sidebar subscribes here (`useSyncExternalStore`) and builds its tree anew when the snapshot changes.
+ * What the branches are made of that changes: the reader's projects, and which files of every project define a
+ * machine (`machineFiles.ts`: a robot icon). Passed down the registries (`navTree(data)`).
  */
-export const subscribeNavBranches = subscribeMyProjects;
-export const navBranchesSnapshot = myProjects;
-/** What the branches are made of that changes: the reader's projects. Passed down the registries (`navTree(data)`). */
-export type NavBranchData = ReturnType<typeof myProjects>;
+export type NavBranchData = { projects: ReturnType<typeof myProjects>; machines: ReturnType<typeof machineFilesSnapshot> };
+
+/**
+ * **What the branches are made of changes while the page is open** (a clone added, renamed, deleted, a file of one;
+ * a project's machines found): the sidebar subscribes here (`useSyncExternalStore`) and builds its tree anew when
+ * the snapshot changes.
+ */
+export const subscribeNavBranches = (listener: () => void) => {
+  const offProjects = subscribeMyProjects(listener);
+  const offMachines = subscribeMachineFiles(listener);
+  return () => {
+    offProjects();
+    offMachines();
+  };
+};
+
+/** The last snapshot made: the same object while neither part changed (`useSyncExternalStore` asks for that). */
+let lastData: NavBranchData | null = null;
+export const navBranchesSnapshot = (): NavBranchData => {
+  const projects = myProjects();
+  const machines = machineFilesSnapshot();
+  if (lastData === null || lastData.projects !== projects || lastData.machines !== machines) lastData = { projects, machines };
+  return lastData;
+};

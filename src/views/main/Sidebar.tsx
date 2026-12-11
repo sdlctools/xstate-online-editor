@@ -8,6 +8,7 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
+import Tooltip from "@mui/material/Tooltip";
 import ExpandLessRounded from "@mui/icons-material/ExpandLessRounded";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardDoubleArrowLeftRounded from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
@@ -38,6 +39,7 @@ type RowProps = {
 /** One row, plus — for a folder — its collapsible body, recursively. */
 function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps) {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
   const Icon = node.icon;
   /*
     Chrome comes out of the catalogs; a node named by data
@@ -57,36 +59,50 @@ function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps
     // Exact match rather than a prefix test: a `startsWith` check would light up
     // a screen on every route nested under its path (and "/" on all of them).
     const isActive = pathname === node.to;
+    const row = (
+      <ListItemButton
+        component={RouterLink}
+        to={linkTo(node, search)}
+        selected={isActive}
+        aria-current={isActive ? "page" : undefined}
+        sx={{ gap: 1, paddingInlineStart }}
+      >
+        <ListItemIcon
+          sx={{
+            minWidth: 0,
+            color: isActive ? "primary.main" : "text.secondary",
+          }}
+        >
+          <Icon fontSize="small" />
+        </ListItemIcon>
+        <ListItemText
+          primary={label}
+          slotProps={{
+            primary: {
+              sx: {
+                fontWeight: isActive ? 700 : 500,
+                color: isActive ? "text.primary" : "text.secondary",
+              },
+            },
+          }}
+        />
+      </ListItemButton>
+    );
 
     return (
       <ListItem disablePadding sx={{ mb: 0.5 }}>
-        <ListItemButton
-          component={RouterLink}
-          to={linkTo(node, search)}
-          selected={isActive}
-          aria-current={isActive ? "page" : undefined}
-          sx={{ gap: 1, paddingInlineStart }}
-        >
-          <ListItemIcon
-            sx={{
-              minWidth: 0,
-              color: isActive ? "primary.main" : "text.secondary",
-            }}
-          >
-            <Icon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText
-            primary={label}
-            slotProps={{
-              primary: {
-                sx: {
-                  fontWeight: isActive ? 700 : 500,
-                  color: isActive ? "text.primary" : "text.secondary",
-                },
-              },
-            }}
-          />
-        </ListItemButton>
+        {/*
+          A screen with a hint (a project's file that defines a machine) says it in a tooltip beside the row,
+          towards the page, which is also the link's accessible description (`describeChild`): its name stays its
+          label, the hint read after it.
+        */}
+        {node.hint === undefined ? (
+          row
+        ) : (
+          <Tooltip title={t(node.hint.key, { ...node.hint.values })} describeChild placement={theme.direction === "rtl" ? "left" : "right"}>
+            {row}
+          </Tooltip>
+        )}
       </ListItem>
     );
   }

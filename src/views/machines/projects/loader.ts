@@ -16,6 +16,9 @@
  *   imported (the first frame of the stack in one of the project's files: each file runs under a `sourceURL` of its
  *   own), an import that names no file, a bare module not offered, an import outside the project.
  *
+ * - **Every file can be run** ({@link loadEveryFile}), not only those the entry reaches, in the entry's module cache:
+ *   what tells which files export a machine (`machineExports.ts`).
+ *
  * Pure: no React, no storage; the compile step (`../playground/compile.ts`) takes the machine from the exports.
  */
 import { transform } from "sucrase";
@@ -142,16 +145,13 @@ function transformFile(path: string, source: string): string {
   }
 }
 
-/**
- * **Load a project**: run its `entry` and every file it imports, and return the entry's exports — or the first
- * error, with its file and place. `modules` is the allow-list of bare imports (name → the module's exports).
- */
-export function loadProject(files: ProjectFiles, modules: Readonly<Record<string, unknown>>, entry: string = ENTRY_FILE): LoadResult {
-  if (!Object.hasOwn(files, entry)) {
-    return { ok: false, error: { kind: "noEntry", message: `The project has no ${entry}`, file: entry } };
-  }
-  // Each file's module object, made before it runs: a cycle back to it gets its exports so far.
+/** A project's files run in one module cache: `run` loads a file (and what it imports) as a root of its own. */
+function moduleRunner(files: ProjectFiles, modules: Readonly<Record<string, unknown>>) {
+  // Each file's module object, made before it runs: a cycle back to it gets its exports so far. A file whose run
+  // throws leaves the cache again, so a later root that imports it runs it anew (and meets the same error).
   const cache = new Map<string, { exports: Record<string, unknown> }>();
+  // The files whose run finished, in the order they finished: a file after everything it imports (but a cycle).
+  const finished: string[] = [];
 
   const load = (path: string): unknown => {
     const cached = cache.get(path);
@@ -161,6 +161,7 @@ export function loadProject(files: ProjectFiles, modules: Readonly<Record<string
       try {
         const module = { exports: JSON.parse(source) as Record<string, unknown> };
         cache.set(path, module);
+        finished.push(path);
         return module.exports;
       } catch (error) {
         const message = messageOf(error);
@@ -186,17 +187,68 @@ export function loadProject(files: ProjectFiles, modules: Readonly<Record<string
       // The project's own code, run in the reader's own page — as the browser's console would.
       new Function("require", "exports", "module", `${js}\n//# sourceURL=${SOURCE_URL_PREFIX}${encodeURI(path)}`)(require, module.exports, module);
     } catch (error) {
+      cache.delete(path);
       if (error instanceof LoadFailure) throw error;
       const place = runtimePlace(error);
       throw new LoadFailure({ kind: "raw", message: messageOf(error), ...(place.file === undefined ? { file: path } : place) });
     }
+    finished.push(path);
     return module.exports;
   };
 
-  try {
-    return { ok: true, exports: load(entry) as Record<string, unknown> };
-  } catch (error) {
-    if (error instanceof LoadFailure) return { ok: false, error: error.error };
-    throw error;
+  const run = (path: string): LoadResult => {
+    if (!Object.hasOwn(files, path)) {
+      return { ok: false, error: { kind: "noEntry", message: `The project has no ${path}`, file: path } };
+    }
+    try {
+      return { ok: true, exports: load(path) as Record<string, unknown> };
+    } catch (error) {
+      if (error instanceof LoadFailure) return { ok: false, error: error.error };
+      throw error;
+    }
+  };
+  return { run, cache, finished };
+}
+
+/**
+ * **Load a project**: run its `entry` and every file it imports, and return the entry's exports — or the first
+ * error, with its file and place. `modules` is the allow-list of bare imports (name → the module's exports).
+ */
+export function loadProject(files: ProjectFiles, modules: Readonly<Record<string, unknown>>, entry: string = ENTRY_FILE): LoadResult {
+  return moduleRunner(files, modules).run(entry);
+}
+
+/** What {@link loadEveryFile} gives: the entry's result, as {@link loadProject}'s, and each file's own. */
+export type EveryFileResult = {
+  entry: LoadResult;
+  /**
+   * Each of the project's files: its exports once run, or why it couldn't be — its own error when it fails on its
+   * own (an error in a file it imports counts as its own). **In the order the files finished running**, each after
+   * the files it imports (but in a cycle), then the failures: a value exported by several files (a re-export) is
+   * first met in the file that made it.
+   */
+  files: ReadonlyMap<string, LoadResult>;
+};
+
+/**
+ * **Load every file of a project**, not only those its entry reaches: the entry first (its result is
+ * {@link loadProject}'s, its error the project's), then each other file as a root of its own, in path order, in the
+ * **same module cache**: a file the entry imported is not run again, so a value it exports is the very object the
+ * entry's machine uses. A file that fails is no error of the project's: its result says why, and the others still
+ * run. `.json` files are parsed as imported.
+ */
+export function loadEveryFile(files: ProjectFiles, modules: Readonly<Record<string, unknown>>, entry: string = ENTRY_FILE): EveryFileResult {
+  const runner = moduleRunner(files, modules);
+  const entryResult = runner.run(entry);
+  const failed = new Map<string, LoadResult>();
+  if (!entryResult.ok && Object.hasOwn(files, entry)) failed.set(entry, entryResult);
+  for (const path of Object.keys(files).sort()) {
+    if (path === entry || runner.cache.has(path)) continue;
+    const result = runner.run(path);
+    if (!result.ok) failed.set(path, result);
   }
+  const out = new Map<string, LoadResult>();
+  for (const path of runner.finished) out.set(path, { ok: true, exports: runner.cache.get(path)!.exports });
+  for (const [path, result] of failed) out.set(path, result);
+  return { entry: entryResult, files: out };
 }

@@ -8,6 +8,10 @@
  * A project's folder is a destination of its own (`to`: its entry), so its name opens it and its chevron opens the
  * folder; it is drawn as the folder it is (the groups' icon), its entry as the file that runs. Each file is a screen at
  * its own address. Every link keeps the page's query (the tab, the view).
+ *
+ * **A file that defines a state machine** (`machineFiles.ts`, once its project has been run) is drawn as a robot, its
+ * tooltip naming the machines; the entry keeps its own icon, its tooltip saying the entry and what it defines. Other
+ * files are drawn as text; one that couldn't be run on its own says so in its tooltip.
  */
 import type { SvgIconComponent } from "@mui/icons-material";
 import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
@@ -15,11 +19,14 @@ import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
 import FolderSpecialRoundedIcon from "@mui/icons-material/FolderSpecialRounded";
 import PlayCircleOutlineRoundedIcon from "@mui/icons-material/PlayCircleOutlineRounded";
+import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
 
 import type { LocalizedText } from "../../../lib/localizedText";
 import type { NavBranch } from "../../main/navBranches";
 import type { NavFolder } from "../../main/navFolders";
-import type { NavItem } from "../../main/navItems";
+import type { NavHint, NavItem } from "../../main/navItems";
+import type { FileMachines } from "./machineExports";
+import { machineFilesKey, type MachineFilesSnapshot } from "./machineFiles";
 import { ENTRY_FILE, orderedPaths } from "./projectFiles";
 import type { StoredProject } from "./projectStore";
 import { EXAMPLE_GROUPS, SHIPPED_PROJECTS, type ShippedProject } from "./shipped";
@@ -38,34 +45,66 @@ const encodePath = (path: string) => path.split("/").map(encodeURIComponent).joi
 export const projectRoute = (kind: ProjectKind, id: string, path?: string) =>
   `/${kind === "example" ? "examples" : "projects"}/${encodeURIComponent(id)}${path === undefined ? "" : `/${encodePath(path)}`}`;
 
-/** A file as a screen of the sidebar: a link to its address, named by its path (data, left to right). */
-const fileItem = (kind: ProjectKind, id: string, path: string, folder: string): NavItem => ({
-  to: projectRoute(kind, id, path),
-  labelKey: "nav.file",
-  label: { en: path },
-  icon: path === ENTRY_FILE ? PlayCircleOutlineRoundedIcon : DescriptionOutlinedIcon,
-  folder,
-  keepSearch: true,
-});
+/** The icons of a project's files: its entry (it starts the system), a file that defines a machine, any other file. */
+export const ENTRY_FILE_ICON: SvgIconComponent = PlayCircleOutlineRoundedIcon;
+export const MACHINE_FILE_ICON: SvgIconComponent = SmartToyOutlinedIcon;
+export const PLAIN_FILE_ICON: SvgIconComponent = DescriptionOutlinedIcon;
+
+/**
+ * What a file's tooltip says, when it says more than its path: the entry (and what it defines), the machines a file
+ * defines, or that it couldn't be run on its own. `names`: its machines' export names; `null`, unknown; `undefined`,
+ * not known yet (its project not run yet).
+ */
+export function fileHint(path: string, names: readonly string[] | null | undefined): NavHint | undefined {
+  const values = { file: path, names: (names ?? []).join(", "), count: names?.length ?? 0 };
+  if (path === ENTRY_FILE) return names !== null && names !== undefined && names.length > 0 ? { key: "nav.fileHint.entryMachine", values } : { key: "nav.fileHint.entry", values };
+  if (names === null) return { key: "nav.fileHint.unknown", values };
+  return names !== undefined && names.length > 0 ? { key: "nav.fileHint.machine", values } : undefined;
+}
+
+/**
+ * A file as a screen of the sidebar: a link to its address, named by its path (data, left to right), drawn as what
+ * it is (`machines`: its project's files' machines, when known).
+ */
+const fileItem = (kind: ProjectKind, id: string, path: string, folder: string, machines: FileMachines | undefined): NavItem => {
+  const names = machines?.[path];
+  const hint = fileHint(path, names);
+  return {
+    to: projectRoute(kind, id, path),
+    labelKey: "nav.file",
+    label: { en: path },
+    icon: path === ENTRY_FILE ? ENTRY_FILE_ICON : names !== null && names !== undefined && names.length > 0 ? MACHINE_FILE_ICON : PLAIN_FILE_ICON,
+    ...(hint !== undefined ? { hint } : {}),
+    folder,
+    keepSearch: true,
+  };
+};
 
 /** A project's icon in the sidebar: a folder, as the groups' (a project is a folder of files). */
 export const PROJECT_ICON: SvgIconComponent = FolderRoundedIcon;
 
-/** A project as a folder of the sidebar, a destination of its own (its entry), its files as its screens. */
-function projectFolder(kind: ProjectKind, id: string, label: LocalizedText, paths: readonly string[], parent: string, items: NavItem[]): NavFolder {
+/**
+ * A project as a folder of the sidebar, a destination of its own (its entry), its files as its screens, each drawn
+ * by what `machines` says of it.
+ */
+function projectFolder(kind: ProjectKind, id: string, label: LocalizedText, paths: readonly string[], parent: string, items: NavItem[], machines: MachineFilesSnapshot): NavFolder {
   const folder = `${parent}/${id}`;
-  for (const path of paths) items.push(fileItem(kind, id, path, folder));
+  const own = machines[machineFilesKey(kind, id)];
+  for (const path of paths) items.push(fileItem(kind, id, path, folder, own));
   return { id: folder, labelKey: "nav.project", label, icon: PROJECT_ICON, to: projectRoute(kind, id), keepSearch: true, keepFolder: true };
 }
 
-/** **The Examples branch**: a folder per group, in {@link EXAMPLE_GROUPS}' order, a folder per project in it. */
-export function examplesNavBranch(projects: readonly ShippedProject[] = SHIPPED_PROJECTS): NavBranch {
+/**
+ * **The Examples branch**: a folder per group, in {@link EXAMPLE_GROUPS}' order, a folder per project in it.
+ * `machines`: which of their files define a machine, as known so far.
+ */
+export function examplesNavBranch(projects: readonly ShippedProject[] = SHIPPED_PROJECTS, machines: MachineFilesSnapshot = {}): NavBranch {
   const items: NavItem[] = [];
   const groups: NavFolder[] = [];
   const ungrouped: NavFolder[] = [];
   for (const project of projects) {
     if (project.group === undefined) {
-      ungrouped.push(projectFolder("example", project.id, project.title, project.files, EXAMPLES_FOLDER_ID, items));
+      ungrouped.push(projectFolder("example", project.id, project.title, project.files, EXAMPLES_FOLDER_ID, items, machines));
       continue;
     }
     const id = `${EXAMPLES_FOLDER_ID}/${project.group}`;
@@ -74,7 +113,7 @@ export function examplesNavBranch(projects: readonly ShippedProject[] = SHIPPED_
       group = { id, labelKey: EXAMPLE_GROUPS[project.group], icon: FolderRoundedIcon, keepFolder: true, children: [] };
       groups.push(group);
     }
-    group.children!.push(projectFolder("example", project.id, project.title, project.files, id, items));
+    group.children!.push(projectFolder("example", project.id, project.title, project.files, id, items, machines));
   }
   return { folder: { id: EXAMPLES_FOLDER_ID, labelKey: "nav.folders.examples", icon: AccountTreeRoundedIcon, children: [...groups, ...ungrouped] }, items };
 }
@@ -82,14 +121,14 @@ export function examplesNavBranch(projects: readonly ShippedProject[] = SHIPPED_
 /**
  * **The My projects branch**: a folder per clone, in the order they were made; `null` while there is none (no empty
  * folder, and no empty menu on the rail). A clone's title is the reader's own words, whatever the language: the same
- * text for every language, never marked as English.
+ * text for every language, never marked as English. `machines`: which of their files define a machine, as known so far.
  */
-export function myProjectsNavBranch(projects: readonly StoredProject[]): NavBranch | null {
+export function myProjectsNavBranch(projects: readonly StoredProject[], machines: MachineFilesSnapshot = {}): NavBranch | null {
   if (projects.length === 0) return null;
   const items: NavItem[] = [];
   const children = projects.map((project) => {
     const paths = orderedPaths(Object.keys(project.files));
-    return projectFolder("mine", project.id, { en: project.title, he: project.title }, paths, MY_PROJECTS_FOLDER_ID, items);
+    return projectFolder("mine", project.id, { en: project.title, he: project.title }, paths, MY_PROJECTS_FOLDER_ID, items, machines);
   });
   return { folder: { id: MY_PROJECTS_FOLDER_ID, labelKey: "nav.folders.myProjects", icon: FolderSpecialRoundedIcon, children }, items };
 }

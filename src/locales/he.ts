@@ -24,6 +24,16 @@ const he: typeof en = {
     machinesRuntimeV2: "סביבת ריצה v2",
     project: "פרויקט",
     file: "קובץ",
+    fileHint: {
+      machine_one: "{{file}} — מגדיר מכונה: {{names}}",
+      machine_two: "{{file}} — מגדיר שתי מכונות: {{names}}",
+      machine_other: "{{file}} — מגדיר {{count}} מכונות: {{names}}",
+      entry: "{{file}} — קובץ הכניסה",
+      entryMachine_one: "{{file}} — קובץ הכניסה, מגדיר: {{names}}",
+      entryMachine_two: "{{file}} — קובץ הכניסה, מגדיר: {{names}}",
+      entryMachine_other: "{{file}} — קובץ הכניסה, מגדיר: {{names}}",
+      unknown: "{{file}} — לא נבדק אם יש בו מכונה: הוא נכשל כשהוא רץ לבדו",
+    },
     folders: {
       examples: "דוגמאות",
       myProjects: "הפרויקטים שלי",

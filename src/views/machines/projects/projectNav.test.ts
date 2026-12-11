@@ -3,7 +3,17 @@ import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
 import PlayCircleOutlineRoundedIcon from "@mui/icons-material/PlayCircleOutlineRounded";
 
 import { folderPath, navTree, type NavTreeNode } from "../../main/navTree";
-import { EXAMPLES_FOLDER_ID, examplesNavBranch, MY_PROJECTS_FOLDER_ID, myProjectsNavBranch, projectRoute } from "./projectNav";
+import {
+  ENTRY_FILE_ICON,
+  EXAMPLES_FOLDER_ID,
+  examplesNavBranch,
+  fileHint,
+  MACHINE_FILE_ICON,
+  MY_PROJECTS_FOLDER_ID,
+  myProjectsNavBranch,
+  PLAIN_FILE_ICON,
+  projectRoute,
+} from "./projectNav";
 import type { StoredProject } from "./projectStore";
 import { SHIPPED_PROJECTS, type ShippedProject } from "./shipped";
 
@@ -103,5 +113,43 @@ describe("the My projects branch", () => {
     ]);
     expect(branch.folder.children?.map((folder) => folder.icon)).toEqual([FolderRoundedIcon, FolderRoundedIcon]);
     expect(branch.items.map((item) => item.to)).toEqual(["/projects/p1/main.ts", "/projects/p1/lib/a.ts", "/projects/p2/main.ts"]);
+  });
+});
+
+describe("a project's files, drawn as what they are", () => {
+  const files = ["main.ts", "station.ts", "events.ts", "broken.ts", "data.json"];
+  const machines = { "main.ts": ["machine"], "station.ts": ["station"], "events.ts": [], "broken.ts": null, "data.json": [] };
+  const itemsOf = (known: boolean) => examplesNavBranch([project("p", "basics", files)], known ? { "example:p": machines } : {}).items;
+
+  it("draws a file that defines a machine as a robot, the entry as the file that runs, the others as text", () => {
+    expect(itemsOf(true).map((item) => [item.label?.en, item.icon])).toEqual([
+      ["main.ts", ENTRY_FILE_ICON],
+      ["station.ts", MACHINE_FILE_ICON],
+      ["events.ts", PLAIN_FILE_ICON],
+      ["broken.ts", PLAIN_FILE_ICON],
+      ["data.json", PLAIN_FILE_ICON],
+    ]);
+  });
+
+  it("says in the hint what the icon means: the machines, the entry, a file that couldn't be run", () => {
+    expect(itemsOf(true).map((item) => item.hint)).toEqual([
+      { key: "nav.fileHint.entryMachine", values: { file: "main.ts", names: "machine", count: 1 } },
+      { key: "nav.fileHint.machine", values: { file: "station.ts", names: "station", count: 1 } },
+      undefined,
+      { key: "nav.fileHint.unknown", values: { file: "broken.ts", names: "", count: 0 } },
+      undefined,
+    ]);
+    expect(fileHint("two.ts", ["a", "b"])).toEqual({ key: "nav.fileHint.machine", values: { file: "two.ts", names: "a, b", count: 2 } });
+  });
+
+  it("draws every file as text, the entry as the entry, until its project has been run", () => {
+    expect(itemsOf(false).map((item) => item.icon)).toEqual([ENTRY_FILE_ICON, PLAIN_FILE_ICON, PLAIN_FILE_ICON, PLAIN_FILE_ICON, PLAIN_FILE_ICON]);
+    expect(itemsOf(false)[0].hint).toEqual({ key: "nav.fileHint.entry", values: { file: "main.ts", names: "", count: 0 } });
+  });
+
+  it("reads a clone's answer under its own key", () => {
+    const stored: StoredProject = { id: "c1", title: "Mine", files: { "main.ts": "", "x.ts": "" }, origin: { exampleId: null, files: {} }, created: 0, updated: 0 };
+    const branch = myProjectsNavBranch([stored], { "mine:c1": { "main.ts": [], "x.ts": ["x"] }, "example:c1": { "x.ts": [] } })!;
+    expect(branch.items.map((item) => item.icon)).toEqual([ENTRY_FILE_ICON, MACHINE_FILE_ICON]);
   });
 });

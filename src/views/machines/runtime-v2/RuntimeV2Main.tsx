@@ -74,6 +74,8 @@ const noVersion = () => 0;
  *   example, and edits a clone (saved by itself, reset to what it was cloned from, files added, renamed, deleted);
  * - **the session runs the project's entry**, loaded with its imports (`../projects/loader.ts`); a clone's change
  *   to any file reloads it, as an edit does;
+ * - **the actor picker names each actor's file**: the project's file its machine was defined in, matched by identity
+ *   (the child's `ref.logic` is the object a file exported, every file run in one module cache: `compile.ts`);
  * - **its own snapshot** (`storage.ts`'s key);
  * - **the root registered by its machine's id** (`systemId`), so the draft's station answers the issue by
  *   `system.get("issue")`, as the app would `issue:JSW-120`;
@@ -168,13 +170,15 @@ export default function RuntimeV2Main() {
   if (rootSnapshot !== null && picked !== null && picked.key !== actorKey) setActorKey(picked.key);
   // The session seen from the picked actor: the same object while that actor runs (`RuntimeSession.at`).
   const actor = session === null || picked === null ? null : session.at(picked.path);
-  // Each actor in the picker, with its source and its state (read here, before the memos below).
+  // Each actor in the picker, with its source, the project's file its machine was defined in (the very object a file
+  // exported: `compiled.sources`), and its state (read here, before the memos below).
   const actorOptions = actors.map((entry) => {
     const state = entry.key === ROOT_KEY ? rootSnapshot : (session?.at(entry.path).snapshot ?? null);
+    const file = compiled?.sources.get(entry.machine) ?? null;
     return {
       value: entry.key,
       label: entry.depth === 0 ? t("machines.runtimeV1.actor.root", { id: entry.id }) : entry.id,
-      secondary: [entry.src !== entry.id ? entry.src : null, state === null ? null : valueText(state.value)].filter((x) => x !== null).join(" · "),
+      secondary: [entry.src !== entry.id ? entry.src : null, file, state === null ? null : valueText(state.value)].filter((x) => x !== null).join(" · "),
       level: entry.depth,
     };
   });

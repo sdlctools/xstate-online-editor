@@ -10,6 +10,7 @@
  * | Hook | Called by | What it tells the shell |
  * | --- | --- | --- |
  * | `usePageTitle(detail)` | a screen with a record or a tab open | its name — "Appearance — Settings — Settle" |
+ * | `usePageTitle(detail, { alone: true })` | a screen that is its record (Runtime v2 is the project open) | its name in the screen's place — "Draft — Settle" |
  * | `useOwnPageHeading()` | a screen whose design has a visible title | it renders the page's `h1` itself, so the shell's hidden one steps aside |
  *
  * Both are no-ops outside the shell, so a screen test that mounts the screen
@@ -24,15 +25,18 @@ export type PageTitleStore = {
   subscribe: (onStoreChange: () => void) => () => void;
   /** The open record's name, or `undefined`. */
   getDetail: () => string | undefined;
+  /** The record's name stands in for the screen's (`usePageTitle`'s `alone`). */
+  getDetailAlone: () => boolean;
   /** How many mounted screens render their own `h1` (one, or none). */
   getOwnHeadings: () => number;
-  setDetail: (detail: string | undefined) => void;
+  setDetail: (detail: string | undefined, alone?: boolean) => void;
   acquireHeading: () => void;
   releaseHeading: () => void;
 };
 
 export const createPageTitleStore = (): PageTitleStore => {
   let detail: string | undefined;
+  let detailAlone = false;
   let ownHeadings = 0;
   const listeners = new Set<() => void>();
   const emit = () => listeners.forEach((listener) => listener());
@@ -45,10 +49,13 @@ export const createPageTitleStore = (): PageTitleStore => {
       };
     },
     getDetail: () => detail,
+    getDetailAlone: () => detailAlone,
     getOwnHeadings: () => ownHeadings,
-    setDetail: (next) => {
-      if (next === detail) return;
+    setDetail: (next, alone = false) => {
+      const nextAlone = next !== undefined && alone;
+      if (next === detail && nextAlone === detailAlone) return;
       detail = next;
+      detailAlone = nextAlone;
       emit();
     },
     acquireHeading: () => {
@@ -70,15 +77,19 @@ export const PageTitleContext = createContext<PageTitleStore | null>(null);
  * Settings tab. `undefined` (still reading,
  * or no record) leaves the screen's own name alone. Call it above a screen's
  * early returns, with whatever it knows so far.
+ *
+ * `alone`: the name stands in for the screen's rather than before it — "Draft — Settle", not "Draft — Runtime v2 —
+ * Settle" — for a screen whose visible `h1` is the record's name, so the title, the `main` landmark's name and the
+ * heading agree. While the name is unknown the screen's own stands, as ever.
  */
-export const usePageTitle = (detail: string | undefined): void => {
+export const usePageTitle = (detail: string | undefined, { alone = false }: { alone?: boolean } = {}): void => {
   const store = useContext(PageTitleContext);
   const shown = detail === undefined || detail.trim() === "" ? undefined : detail;
   useLayoutEffect(() => {
     if (store === null) return;
-    store.setDetail(shown);
+    store.setDetail(shown, alone);
     return () => store.setDetail(undefined);
-  }, [store, shown]);
+  }, [store, shown, alone]);
 };
 
 /**

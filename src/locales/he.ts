@@ -212,11 +212,10 @@ const he: typeof en = {
       actor: {
         label: "שחקן",
         root: "{{id}} (שורש)",
-        hint: "הלשוניות גרף, מפה, סטטוס והקשר והפקדים מציגים את השחקן שנבחר כאן.",
+        hint: "הלשוניות והפקדים מציגים את השחקן הזה.",
       },
     },
     runtimeV2: {
-      subtitle: "תהליך העבודה על משימה בעיבוד חדש: אירועים לפי מרחבי שמות, תחנה אחת בשורש שכל ריצה עוברת דרכה, ושערים כתנאים מקבילים. בחרו את התחנה כדי להזיז את העולם.",
       controls: {
         showInternal: "הצגת אירועים פנימיים",
         internalHidden_one: "אירוע אחד שמכונות שולחות זו לזו מוסתר",
@@ -246,7 +245,7 @@ const he: typeof en = {
       filesLabel: "הקבצים הפתוחים של הפרויקט",
       entryMark: "(כניסה)",
       closeFile: "סגירת {{file}}",
-      breadcrumbs: "איפה הקובץ",
+      breadcrumbs: "איפה הפרויקט",
       editorLabel: "הקוד של {{file}}",
       errorPlace: "{{file}}, שורה {{line}}, עמודה {{column}}",
       errorPlaceLine: "{{file}}, שורה {{line}}",

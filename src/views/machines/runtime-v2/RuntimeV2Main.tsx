@@ -9,7 +9,6 @@ import { SelectField } from "../../../design-system/components/forms";
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
 import { EmptyState } from "../../../design-system/components/states";
 import { SplitPanes } from "../../../design-system/patterns/layout";
-import ScreenHeader from "../../shared/ScreenHeader";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
 import MachineMap from "../map/MachineMap";
 import { machineTreeOf } from "../map/machineTree";
@@ -25,9 +24,11 @@ import SnapshotTab from "../playground-tabs/SnapshotTab";
 import StatusTab from "../playground-tabs/StatusTab";
 import { actorsOf, chartFor, pickActor, ROOT_KEY } from "../runtime-v1/actors";
 import { RuntimeSession } from "../runtime-v1/session";
+import { usePageTitle } from "../../main/pageTitle";
 import { useUnsavedWorkGuard } from "../../main/unsavedWork";
 import GroupedControlsEvents from "./GroupedControlsEvents";
 import ProjectCodePane from "./ProjectCodePane";
+import ProjectHeader from "./ProjectHeader";
 import { readSaved, storeSaved } from "./storage";
 import { useOpenProject } from "./useOpenProject";
 
@@ -86,6 +87,8 @@ export default function RuntimeV2Main() {
   // The project the address names, its files, and what may be done with them.
   const project = useOpenProject();
   useUnsavedWorkGuard(project.saving);
+  // The page is the project open: its title is the page's ("<project> — Settle"), as its header's h1 is.
+  usePageTitle(project.title, { alone: true });
   const tab = tabOf(params.get("tab"));
   const view = viewOf(params.get("view"));
   const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
@@ -245,24 +248,11 @@ export default function RuntimeV2Main() {
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: { md: "100%" }, minHeight: 0 }}>
-      <ScreenHeader title={t("pages.machinesRuntimeV2")} subtitle={t("machines.runtimeV2.subtitle")} />
+      {project.title !== undefined && <ProjectHeader project={project} title={project.title} compiled={compiled} error={error} />}
       <Box ref={workRef} sx={{ flex: 1, minHeight: 480, display: "flex", border: 1, borderColor: "divider", borderRadius: 1, overflow: "hidden" }}>
         <SplitPanes
           middle={
             <Box sx={{ height: "100%", minHeight: 0, display: "flex", flexDirection: "column" }}>
-              {picked !== null && (
-                <Box sx={{ flexShrink: 0, px: 1.5, pt: 1.5, pb: 0.5 }}>
-                  <SelectField
-                    label={t("machines.runtimeV1.actor.label")}
-                    value={picked.key}
-                    onChange={setActorKey}
-                    options={actorOptions}
-                    optionDir="auto"
-                    helperText={t("machines.runtimeV1.actor.hint")}
-                    testId="runtime-v2-actor"
-                  />
-                </Box>
-              )}
               <PanelTabs
                 tabs={RUNTIME_TABS.map((id) => ({ id, label: t(`machines.playgroundTabs.tabs.${id}`) }))}
                 value={tab}
@@ -284,6 +274,22 @@ export default function RuntimeV2Main() {
               collapsed={sidebarCollapsed}
               onToggleCollapsed={() => setParam("examples", sidebarCollapsed ? "1" : "0")}
               renderEvents={(testId) => <GroupedControlsEvents controls={controls} testId={testId} showInternal={showInternal} onShowInternal={setShowInternal} />}
+              renderActor={
+                picked === null
+                  ? undefined
+                  : (testId) => (
+                      <SelectField
+                        label={t("machines.runtimeV1.actor.label")}
+                        value={picked.key}
+                        onChange={setActorKey}
+                        options={actorOptions}
+                        optionDir="auto"
+                        helperText={t("machines.runtimeV1.actor.hint")}
+                        fullWidth
+                        testId={testId}
+                      />
+                    )
+              }
             />
           }
           endWidth={SIDEBAR_WIDTH_PX}

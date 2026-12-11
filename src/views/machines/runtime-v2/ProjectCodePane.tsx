@@ -3,26 +3,20 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import ContentCopyRoundedIcon from "@mui/icons-material/ContentCopyRounded";
 import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
-import NavigateNextRoundedIcon from "@mui/icons-material/NavigateNextRounded";
 import RestoreRoundedIcon from "@mui/icons-material/RestoreRounded";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
-import { useTheme } from "@mui/material/styles";
-import { Link as RouterLink, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import { visuallyHidden } from "../../../design-system/components/a11y";
 import { InlineAlert } from "../../../design-system/components/feedback";
 import { AnchoredMenu } from "../../../design-system/components/menus";
-import { Breadcrumbs, type Crumb } from "../../../design-system/components/navigation";
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
 import { IconAction } from "../../../design-system/components/toolbars";
 import CodeEditor, { type Reveal } from "../playground/CodeEditor";
 import type { CompileError, Compiled } from "../playground/compile";
 import { ENTRY_FILE } from "../projects/projectFiles";
-import { projectRoute } from "../projects/projectNav";
-import { EXAMPLE_GROUPS } from "../projects/shipped";
 import ProjectDialogs, { type ProjectDialog } from "./ProjectDialogs";
 import type { OpenProjectApi } from "./useOpenProject";
 
@@ -30,13 +24,10 @@ import type { OpenProjectApi } from "./useOpenProject";
 const FILES_ID_PREFIX = "runtime-v2-files";
 
 /**
- * **The Code tab of a project**: where the file on screen is and what may be done with the project, a tab per file
- * opened, the file in CodeMirror, and — when the project doesn't compile — the error, in its file, at its line.
+ * **The Code tab of a project**: what may be done with the project, a tab per file opened (the one selected is the file
+ * on screen), the file in CodeMirror, and — when the project doesn't compile — the error, in its file, at its line.
+ * Where the project is, and the machine's size, are the page's header (`ProjectHeader.tsx`).
  *
- * - **The trail** (the design system's `Breadcrumbs`) is the sidebar's path to the file: `Examples › <group> ›
- *   <project> › <file>` for a shipped example, `My projects › <project> › <file>` for a clone. The project's crumb
- *   opens its entry (the page's query kept); Examples, My projects and a group have no page of their own, so they
- *   are words. After it, smaller, the machine's size.
  * - **A shipped example** is read only: a line says so, beside **Clone**, which makes it the reader's own project
  *   (My projects) and opens it there.
  * - **A clone** is the reader's: its edits save themselves (a word says when), **Reset changes** brings back the
@@ -53,8 +44,6 @@ const FILES_ID_PREFIX = "runtime-v2-files";
  */
 export default function ProjectCodePane({ project, compiled, error }: { project: OpenProjectApi; compiled: Compiled | null; error: CompileError | null }) {
   const { t } = useTranslation();
-  const { search } = useLocation();
-  const rtl = useTheme().direction === "rtl";
   const [reveal, setReveal] = useState<(Reveal & { file: string }) | undefined>(undefined);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [dialog, setDialog] = useState<ProjectDialog | null>(null);
@@ -98,68 +87,36 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
     </Box>
   );
 
-  // ─── The trail ─────────────────────────────────────────────────────────────────────────────────────────────────
-  const crumbs: Crumb[] =
-    project.kind === "example"
-      ? [
-          { id: "examples", label: t("nav.folders.examples"), plain: true },
-          ...(project.group === undefined ? [] : [{ id: "group", label: t(EXAMPLE_GROUPS[project.group]), plain: true }]),
-        ]
-      : [{ id: "my-projects", label: t("nav.folders.myProjects"), plain: true }];
-  if (project.title !== undefined) {
-    crumbs.push({ id: "project", label: project.title, link: { component: RouterLink, to: `${projectRoute(project.kind, project.id)}${search}` } });
-  }
-
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0, gap: 1, p: 1.5 }}>
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-        {/* The tab's heading, for a screen reader's list of them; the trail is what is seen. */}
-        <Typography component="h2" sx={visuallyHidden}>
-          {t("machines.playground.code.title")}
-        </Typography>
-        <Breadcrumbs
-          crumbs={crumbs}
-          current={
-            <Box component="span" dir="ltr" sx={{ fontFamily: "fontFamilyMonospace", fontSize: 13 }}>
-              {active}
-            </Box>
-          }
-          ariaLabel={t("machines.projects.breadcrumbs")}
-          // A chevron pointing the way the trail runs: turned by hand under Hebrew, as MUI's icons are not.
-          separator={<NavigateNextRoundedIcon fontSize="small" sx={{ color: "text.secondary", transform: rtl ? "scaleX(-1)" : undefined }} />}
-          testId="project-breadcrumbs"
-        />
-        {compiled !== null && error === null && (
-          <Typography variant="caption" sx={{ color: "text.secondary" }} data-testid="playground-compiled">
-            {t("machines.projects.compiled", { count: compiled.chart.nodes.length, files: project.files.length })}
+      {/* The tab's heading, for a screen reader's list of them. */}
+      <Typography component="h2" sx={visuallyHidden}>
+        {t("machines.playground.code.title")}
+      </Typography>
+      {open !== null && !readOnly && (
+        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1, flexWrap: "wrap" }}>
+          <Typography variant="caption" role="status" sx={{ color: "text.secondary" }} data-testid="project-save-status">
+            {t(project.saving ? "machines.projects.saving" : "machines.projects.saved")}
           </Typography>
-        )}
-        <Box sx={{ flex: 1 }} />
-        {open !== null && !readOnly && (
-          <>
-            <Typography variant="caption" role="status" sx={{ color: "text.secondary" }} data-testid="project-save-status">
-              {t(project.saving ? "machines.projects.saving" : "machines.projects.saved")}
-            </Typography>
-            <Button size="small" variant="outlined" startIcon={<RestoreRoundedIcon />} disabled={!project.changed} onClick={() => setDialog({ kind: "reset" })}>
-              {t("machines.projects.reset.action")}
-            </Button>
-            <IconAction label={t("machines.projects.menu")} popupOpen={menuAnchor !== null} onClick={(event) => setMenuAnchor(event.currentTarget)} testId="project-menu-button">
-              <MoreVertRoundedIcon fontSize="small" />
-            </IconAction>
-            <AnchoredMenu
-              anchorEl={menuAnchor}
-              onClose={() => setMenuAnchor(null)}
-              entries={[
-                { id: "rename-file", label: t("machines.projects.renameFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "renameFile", path: active }) },
-                { id: "delete-file", label: t("machines.projects.deleteFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "deleteFile", path: active }) },
-                { id: "rename-project", label: t("machines.projects.renameProject.action"), onClick: () => setDialog({ kind: "renameProject" }) },
-                { id: "delete-project", label: t("machines.projects.deleteProject.action"), onClick: () => setDialog({ kind: "deleteProject" }) },
-              ]}
-              testId="project-menu"
-            />
-          </>
-        )}
-      </Box>
+          <Button size="small" variant="outlined" startIcon={<RestoreRoundedIcon />} disabled={!project.changed} onClick={() => setDialog({ kind: "reset" })}>
+            {t("machines.projects.reset.action")}
+          </Button>
+          <IconAction label={t("machines.projects.menu")} popupOpen={menuAnchor !== null} onClick={(event) => setMenuAnchor(event.currentTarget)} testId="project-menu-button">
+            <MoreVertRoundedIcon fontSize="small" />
+          </IconAction>
+          <AnchoredMenu
+            anchorEl={menuAnchor}
+            onClose={() => setMenuAnchor(null)}
+            entries={[
+              { id: "rename-file", label: t("machines.projects.renameFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "renameFile", path: active }) },
+              { id: "delete-file", label: t("machines.projects.deleteFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "deleteFile", path: active }) },
+              { id: "rename-project", label: t("machines.projects.renameProject.action"), onClick: () => setDialog({ kind: "renameProject" }) },
+              { id: "delete-project", label: t("machines.projects.deleteProject.action"), onClick: () => setDialog({ kind: "deleteProject" }) },
+            ]}
+            testId="project-menu"
+          />
+        </Box>
+      )}
       {open !== null && readOnly && (
         <Box
           data-testid="project-read-only"

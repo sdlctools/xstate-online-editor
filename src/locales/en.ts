@@ -230,7 +230,7 @@ const en = {
         label: "Actor",
         /** The root machine in the picker; `id` is its machine's id (data). */
         root: "{{id}} (root)",
-        hint: "The Graph, Map, Status and Context tabs and the controls show the actor picked here.",
+        hint: "The tabs and the controls show this actor.",
       },
     },
     /**
@@ -238,7 +238,6 @@ const en = {
      * namespaces. The actor picker and the tabs' label are Runtime v1's strings.
      */
     runtimeV2: {
-      subtitle: "The issue flow reworked: namespaced events, one station at the root that every run goes through, gates as parallel prerequisites. Pick the station to move the world.",
       controls: {
         showInternal: "Show internal events",
         /** Under the switch while it is off. */
@@ -279,8 +278,8 @@ const en = {
       entryMark: "(entry)",
       /** A file tab's close button (after the tabs, seen while it has the focus) and its ×'s tooltip. */
       closeFile: "Close {{file}}",
-      /** The Code tab's trail: Examples › <group> › <project> › <file>. */
-      breadcrumbs: "Where the file is",
+      /** The page's header, a trail: Examples › <group> › <project>, or My projects › <project> (`ProjectHeader.tsx`). */
+      breadcrumbs: "Where the project is",
       editorLabel: "The code of {{file}}",
       /** The error's button: it opens the file at that place. */
       errorPlace: "{{file}}, line {{line}}, column {{column}}",

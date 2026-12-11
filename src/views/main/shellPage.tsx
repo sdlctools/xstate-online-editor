@@ -44,10 +44,12 @@ export const useShellPage = (): ShellPage => {
     const { t } = useTranslation();
     const [pageStore] = useState(createPageTitleStore);
     const detail = useSyncExternalStore(pageStore.subscribe, pageStore.getDetail, pageStore.getDetail);
+    const detailAlone = useSyncExternalStore(pageStore.subscribe, pageStore.getDetailAlone, pageStore.getDetailAlone);
     const ownHeading = useSyncExternalStore(pageStore.subscribe, pageStore.getOwnHeadings, pageStore.getOwnHeadings) > 0;
     const titleKey = titleKeyOf(matches);
     const screenName = titleKey === undefined ? undefined : t(titleKey);
-    const { title, heading } = pageTitleOf(screenName, detail, t('app.brandText'));
+    // A screen whose record is the page (`usePageTitle`'s `alone`) has the record's name in its own's place.
+    const { title, heading } = pageTitleOf(detailAlone ? undefined : screenName, detail, t('app.brandText'));
 
     const mainRef = useRef<HTMLElement>(null);
     /** The hidden `h1` took the focus, and a screen's own may yet replace it. */

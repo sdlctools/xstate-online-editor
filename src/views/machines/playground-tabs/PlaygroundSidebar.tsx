@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import LanRoundedIcon from "@mui/icons-material/LanRounded";
 import ExpandLessRoundedIcon from "@mui/icons-material/ExpandLessRounded";
 import ExpandMoreRoundedIcon from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardDoubleArrowLeftRounded from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
@@ -17,6 +18,8 @@ import ControlsSection, { ControlsEvents, ControlsHistory, ControlsState, Contro
 export const RAIL_WIDTH_PX = 56;
 /** The rail's Controls popover, in pixels. */
 const RAIL_POPOVER_WIDTH_PX = 260;
+/** The rail's Actor popover, in pixels: room for the picker's names and states. */
+const RAIL_ACTOR_POPOVER_WIDTH_PX = 320;
 
 /**
  * The sidebar's section: a header (its heading, the chevron at its end; a click anywhere on it folds or
@@ -79,12 +82,13 @@ function SidebarSection({
 }
 
 /**
- * **The Playground's sidebar**, at the work area's inline end (on the left in Hebrew): the **Controls** (the state,
- * the actor's status, the events, the payload, Back and Reset — `ControlsSection`), scrolling past the sidebar's
- * height. The section folds to its header, and folded still says the state, the status and how many events the actor
- * can take. Like the shell's sidebar the whole of it narrows to a rail: a Controls icon (a popover with the events,
- * Back and Reset, so the machine can still be driven) above the toggle that widens it again — the last row, `»`
- * pointing at the edge it folds to. The section's fold is its own state, kept while it is a rail; whether it is a rail
+ * **The Playground's sidebar**, at the work area's inline end (on the left in Hebrew): first, when the page gives one,
+ * the **actor picker** (`renderActor`: Runtime v2's Actor select — the controls below act on the actor picked), then
+ * the **Controls** (the state, the actor's status, the events, the payload, Back and Reset — `ControlsSection`),
+ * scrolling past the sidebar's height. The section folds to its header, and folded still says the state, the status
+ * and how many events the actor can take. Like the shell's sidebar the whole of it narrows to a rail: an Actor icon
+ * (a popover with the picker), a Controls icon (a popover with the events, Back and Reset, so the machine can still
+ * be driven), above the toggle that widens it again — the last row, `»` pointing at the edge it folds to. The section's fold is its own state, kept while it is a rail; whether it is a rail
  * is the caller's (the address), and so is its width: it fills the pane it is given (`RAIL_WIDTH_PX` as a rail). A
  * page may draw the controls' events its own way, in both places (`renderEvents`, Runtime v2's groups). The projects
  * are the shell's sidebar's (`projects/projectNav.ts`).
@@ -94,10 +98,16 @@ export default function PlaygroundSidebar({
   collapsed,
   onToggleCollapsed,
   renderEvents,
+  renderActor,
 }: {
   controls: ControlsInput;
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  /**
+   * The actor picker, first in the sidebar and in the rail's Actor popover, given the test id of the place
+   * (`playground-tabs-actor-field`, `playground-tabs-rail-actor-field`); none when not given (or `null`).
+   */
+  renderActor?: (testId: string) => ReactNode;
   /** The events part of the controls, open and in the rail's popover; `ControlsEvents` when not given. */
   renderEvents?: RenderEvents;
 }) {
@@ -106,6 +116,7 @@ export default function PlaygroundSidebar({
   const [controlsOpen, setControlsOpen] = useState(true);
 
   const controlsLabel = t("machines.playgroundTabs.controls.label");
+  const actorPicker = renderActor?.("playground-tabs-actor-field") ?? null;
   // `«` collapses towards the inline start; this sidebar folds to the inline end, so it is turned round while open — and once more under RTL.
   const flipped = !collapsed !== (theme.direction === "rtl");
 
@@ -131,6 +142,18 @@ export default function PlaygroundSidebar({
     >
       {collapsed ? (
         <Box sx={{ flex: 1, minHeight: 0 }}>
+          {renderActor !== undefined && (
+            <Box sx={{ display: "flex", justifyContent: "center", mb: 0.5 }}>
+              <PopoverIconAction
+                label={t("machines.runtimeV1.actor.label")}
+                icon={<LanRoundedIcon fontSize="small" />}
+                width={RAIL_ACTOR_POPOVER_WIDTH_PX}
+                testId="playground-tabs-rail-actor"
+              >
+                {() => <Box sx={{ p: 1.5, pt: 2 }}>{renderActor("playground-tabs-rail-actor-field")}</Box>}
+              </PopoverIconAction>
+            </Box>
+          )}
           <Box sx={{ display: "flex", justifyContent: "center", mb: 0.5 }}>
             <PopoverIconAction label={controlsLabel} icon={<TuneRoundedIcon fontSize="small" />} width={RAIL_POPOVER_WIDTH_PX} testId="playground-tabs-rail-controls">
               {() => (
@@ -148,6 +171,14 @@ export default function PlaygroundSidebar({
         </Box>
       ) : (
         <>
+          {actorPicker !== null && (
+            <>
+              <Box sx={{ flexShrink: 0, px: 1, pt: 1, pb: 1 }} data-testid="playground-tabs-actor">
+                {actorPicker}
+              </Box>
+              <Divider sx={{ mb: 0.5 }} />
+            </>
+          )}
           <SidebarSection
             id="controls"
             title={controlsLabel}

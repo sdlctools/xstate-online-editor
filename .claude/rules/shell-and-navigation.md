@@ -57,7 +57,8 @@ to the new page's `h1` after a tick (so a screen reader announces it); moving be
 (Settings tabs) leaves focus alone. Not on first load.
 
 `pageTitle.ts` is a small external store (`useSyncExternalStore`) so a screen can add a record's name
-(`usePageTitle(name)`) without re-rendering the shell. Both hooks are no-ops outside the shell.
+(`usePageTitle(name)`) without re-rendering the shell; `usePageTitle(name, { alone: true })` puts it in the screen's
+place ("<name> — <app>", Runtime v2's project). Both hooks are no-ops outside the shell.
 
 A handle may also give the page's `description` (a catalog key, else `app.description`) for its
 `<meta name="description">`.

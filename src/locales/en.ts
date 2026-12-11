@@ -295,6 +295,9 @@ const en = {
       /** The page's header, a trail: Examples › <group> › <project>, or My projects › <project> (`ProjectHeader.tsx`). */
       breadcrumbs: "Where the project is",
       editorLabel: "The code of {{file}}",
+      /** While the editor (Monaco, a chunk of its own) loads, the first time the Code tab shows; and if it can't. */
+      editorLoading: "Loading the editor…",
+      editorFailed: "The editor couldn't be loaded. Reload the page to try again.",
       /** The error's button: it opens the file at that place. */
       errorPlace: "{{file}}, line {{line}}, column {{column}}",
       errorPlaceLine: "{{file}}, line {{line}}",

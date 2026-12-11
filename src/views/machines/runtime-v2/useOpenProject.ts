@@ -180,9 +180,18 @@ export function useOpenProject() {
     else saveLater(current.id, files);
   };
 
-  const edit = (text: string) => {
-    if (current === null || current.files[activeFile] === text) return;
-    change({ ...current.files, [activeFile]: text }, false);
+  /**
+   * The reader's edit of a file: the one on screen, or another (a rename in the editor edits every file that uses the
+   * name, at once). Built on the files as last changed — a save due holds the edits made since this render — so
+   * several in a row each keep the others.
+   */
+  const edit = (path: string, text: string) => {
+    if (current === null || current.readOnly) return;
+    const base = pending.current?.id === current.id ? pending.current.files : current.files;
+    if (!Object.hasOwn(base, path) || base[path] === text) return;
+    const files = { ...base, [path]: text };
+    setOpen((prev) => (prev !== null && prev.kind === current.kind && prev.id === current.id ? { ...prev, files, revision: prev.revision + 1, immediate: false } : prev));
+    saveLater(current.id, files);
   };
   const addFile = (path: string) => {
     if (current === null) return;

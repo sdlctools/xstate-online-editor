@@ -22,7 +22,7 @@ export const appRoutes: RouteObject[] = [
     element: <DefaultLayout />,
     children: [
       // The home page is Runtime v2 (`views/machines/runtime-v2/`): an XState machine written, drawn and run, seen
-      // from any of its actors. Lazy (CodeMirror, sucrase and ELK stay out of the entry chunk). It is a pathless
+      // from any of its actors. Lazy (sucrase and ELK stay out of the entry chunk; Monaco is a lazy chunk of its own). It is a pathless
       // parent of its addresses, so the page stays mounted between them: `/`, Runtime v2's example;
       // `/examples/<id>/<file>`, a shipped example's file; `/projects/<id>/<file>`, a file of the reader's own
       // project (no file: the project's entry, `main.ts`). The sidebar's Examples and My projects folders link to

@@ -1,24 +1,20 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { EditorView } from "@codemirror/view";
 
 import i18n from "../../../i18n";
 import { expectNoAxeViolations, PAGE_STRUCTURE_RULES } from "../../../test/axe";
 import { exampleFiles } from "../../../test/exampleFiles";
 import { appRoutes } from "../../../routes";
+import { fakeEditorOf, fakeMonaco } from "../../../test/fakeMonacoHost";
 import { renderApp } from "../../../test/renderApp";
 import { LEGACY_CODE_STORAGE_KEY } from "../projects/migration";
 import { myProjects, projectStore } from "../projects/myProjects";
 import { SHIPPED_PROJECTS } from "../projects/shipped";
 import { SNAPSHOT_STORAGE_KEY } from "./storage";
 
-// CodeMirror measures text ranges, which jsdom lays out no more than anything else.
-beforeAll(() => {
-  const empty = () => ({ x: 0, y: 0, width: 0, height: 0, top: 0, left: 0, right: 0, bottom: 0, toJSON: () => ({}) }) as DOMRect;
-  Range.prototype.getClientRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
-  Range.prototype.getBoundingClientRect = empty;
-});
+// jsdom can't run Monaco: the Code tab's editor is its stand-in, a textbox over the same models (`fakeMonacoHost.ts`).
+vi.mock("../projects/monacoHost", () => import("../../../test/fakeMonacoHost"));
 
 const STARTER = exampleFiles("starter")["main.ts"];
 const STARTER_TITLE = "Starter: states, a guard, a parent";
@@ -45,9 +41,11 @@ const state = () => screen.getByTestId("playground-tabs-state");
 
 /** Type into the editor as the reader would: `text` at its end (or in place of everything). */
 const typeInto = async (text: string, { file = "main.ts", replace = false } = {}) => {
-  const view = EditorView.findFromDOM(await editor(file))!;
-  view.dispatch({ changes: replace ? { from: 0, to: view.state.doc.length, insert: text } : { from: view.state.doc.length, insert: text } });
+  const fake = fakeEditorOf(await editor(file));
+  act(() => fake.type(replace ? text : `${fake.text() ?? ""}${text}`));
 };
+/** The text of the file on screen, as the editor holds it. */
+const editorText = async (file = "main.ts") => fakeEditorOf(await editor(file)).text();
 
 /** Pick the actor whose option starts with `name`. */
 const pickActor = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
@@ -285,8 +283,7 @@ describe("a clone", () => {
     // A reload: the page anew at the clone's address, the store as the browser keeps it.
     first.unmount();
     await openPage("?tab=code", `/projects/${id}`);
-    // CodeMirror draws only the lines jsdom's "viewport" shows: its document is what it holds.
-    expect(EditorView.findFromDOM(await editor())!.state.doc.toString()).toContain('initial: "Another state"');
+    expect(await editorText()).toContain('initial: "Another state"');
   });
 
   it("adds, renames and deletes a file, never the entry, the sidebar following", async () => {
@@ -531,6 +528,56 @@ describe("the Code tab's tabs", () => {
   });
 });
 
+describe("the editor (Monaco, its stand-in here)", () => {
+  it("opens the file go to definition leads to as a tab, at the definition's place", async () => {
+    const { router } = await openPage("?tab=code", "/examples/runtime-v2");
+    const main = fakeEditorOf(await editor());
+    // `station` in main.ts → its declaration in station.ts.
+    act(() => main.goToDefinition("station.ts", 35, 14));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/examples/runtime-v2/station.ts"));
+    expect(router.state.location.search).toBe("?tab=code");
+    expect(tabNames()).toEqual(["main.ts (entry)", "station.ts"]);
+    await waitFor(async () => expect(fakeEditorOf(await editor("station.ts")).revealed).toEqual({ path: "station.ts", line: 35, column: 14 }));
+  });
+
+  it("marks the loader's error in its file, and clears it once fixed", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/starter");
+    await cloneIt(user, router);
+    await typeInto(`import { nothing } from "./missing";\n${STARTER}`, { replace: true });
+    await waitFor(() => expect(fakeMonaco.marker).toMatchObject({ path: "main.ts", startLineNumber: 1, endLineNumber: 1 }));
+    expect(fakeMonaco.marker?.message).toBe(screen.getByTestId("playground-error").querySelector("[dir=auto]")?.textContent);
+    await typeInto(STARTER, { replace: true });
+    await waitFor(() => expect(fakeMonaco.marker).toBeNull());
+  });
+
+  it("saves edits to several files at once (a rename across files), each kept", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/runtime-v2");
+    const id = await cloneIt(user, router);
+    const fake = fakeEditorOf(await editor());
+    act(() => {
+      fake.type(`${fake.text("station.ts")}\n// renamed`, "station.ts");
+      fake.type(`${fake.text("main.ts")}\n// renamed`, "main.ts");
+    });
+    await waitFor(() => expect(screen.getByTestId("project-save-status")).toHaveTextContent("Saved"));
+    const files = projectStore().get(id)!.files;
+    expect(files["station.ts"]).toMatch(/\/\/ renamed$/);
+    expect(files["main.ts"]).toMatch(/\/\/ renamed$/);
+  });
+
+  it("follows light and dark, a theme of the app's palette", async () => {
+    const user = userEvent.setup();
+    await openPage("?tab=code", "/examples/starter");
+    await editor();
+    await waitFor(() => expect(fakeMonaco.theme?.base).toBe("vs"));
+    const light = fakeMonaco.theme!.colors["editor.background"];
+    await user.click(screen.getByRole("button", { name: "Toggle light and dark mode" }));
+    await waitFor(() => expect(fakeMonaco.theme?.base).toBe("vs-dark"));
+    expect(fakeMonaco.theme!.colors["editor.background"]).not.toBe(light);
+  });
+});
+
 describe("the header", () => {
   it("is where the project is, the project its h1 (no file): an example's group, a Settle machine's, a clone's My projects", async () => {
     const user = userEvent.setup();
@@ -560,7 +607,7 @@ describe("the header", () => {
 
     await router.navigate("/examples/starter?tab=code");
     // Its files in (the trail knows the title before): Clone has something to copy.
-    await waitFor(async () => expect(EditorView.findFromDOM(await editor())!.state.doc.toString()).toBe(STARTER));
+    await waitFor(async () => expect(await editorText()).toBe(STARTER));
     await cloneIt(user, router);
     expect(trailText()).toEqual(["My projects", `${STARTER_TITLE} (yours)`]);
     expect(screen.getByRole("heading", { level: 1, name: `${STARTER_TITLE} (yours)` })).toBeInTheDocument();

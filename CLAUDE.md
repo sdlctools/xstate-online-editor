@@ -6,12 +6,13 @@
 Vitest 5, MUI 9, react-router 8, XState 5).
 
 - **Runtime v2** (`views/machines/runtime-v2/`): an XState **project** — a folder of TypeScript files whose entry,
-  `main.ts`, exports the machine — written in CodeMirror, loaded by the project loader (sucrase, relative imports
+  `main.ts`, exports the machine — written in Monaco (`projects/ProjectEditor.tsx`: a model per file, so TypeScript
+  reads the project whole; XState's own types), loaded by the project loader (sucrase, relative imports
   resolved as on disk, `views/machines/projects/loader.ts`), drawn (statechart by ELK, the Linear view, the Map) and
   run, seen from any of its actors; it opens on Runtime v2's example, its controls grouped by the events' namespaces.
   It is built from modules of the v2 pages it replaced, kept where they were: `runtime-v1/` (actor picker, session),
   `playground-tabs/` (tabs, the controls' sidebar, Graph tab with zoom, Status, Context, Snapshot), `playground/`
-  (compile, chart model and layout, `StatechartDiagram`, `CodeEditor`), `linear/`, `map/`.
+  (compile, chart model and layout, `StatechartDiagram`), `linear/`, `map/`.
 - **The projects** (`views/machines/projects/`): the **shipped examples** are real folders, `app/examples/<id>/`
   (`settle.json` + `.ts` files), type-checked by `tsc -b` (`examples/tsconfig.json`), read raw through
   `import.meta.glob` (`shipped.ts`), read only; **My projects** are their clones, in IndexedDB (`projectStore.ts`,
@@ -57,8 +58,8 @@ where it is on `PATH`.
 ```bash
 yarn              # install
 yarn machines     # the machines' data (../machines → src/views/machines/generated/); dev, build and test* run it first
-yarn dev          # http://127.0.0.1:8892 (strictPort)
-yarn build        # tsc -b, then vite build into dist/ (the >500 kB chunk warning is MUI / ELK; expected)
+yarn dev          # http://127.0.0.1:8892 (strictPort); restart it after a dependency change (else "Outdated Optimize Dep")
+yarn build        # tsc -b, then vite build into dist/ (the >500 kB chunk warning is MUI / ELK / Monaco; expected)
 yarn lint         # oxlint (.oxlintrc.json)
 yarn test:run     # every test once (Vitest: `unit` = *.test.ts, `ui` = *.test.tsx); `yarn test` watches
 yarn test:unit    # pure logic only
@@ -66,6 +67,10 @@ yarn test:ui      # components and screens on jsdom
 yarn test:coverage
 yarn theme:bootstrap <id>   # a new theme from a registered one (--from, --name, --name-he, --dry-run; --help)
 ```
+
+`package.json`'s `resolutions` lifts the DOMPurify Monaco pins (3.4.17, two `yarn audit` advisories on
+`SAFE_FOR_TEMPLATES`, an option Monaco doesn't use) to 3.5: Monaco's ESM runs its own vendored copy, so the
+resolution only clears the audit; drop it once Monaco's pin moves past 3.5.
 
 Before calling a change done: `yarn test:run`, `yarn lint` and `yarn build` (which is also the type-check, test files
 included via `tsconfig.test.json`). A change to behaviour comes with a test (`testing.md`).

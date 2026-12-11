@@ -14,8 +14,9 @@ import { InlineAlert } from "../../../design-system/components/feedback";
 import { AnchoredMenu } from "../../../design-system/components/menus";
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
 import { IconAction } from "../../../design-system/components/toolbars";
-import CodeEditor, { type Reveal } from "../playground/CodeEditor";
 import type { CompileError, Compiled } from "../playground/compile";
+import { projectRootOf } from "../projects/editorSetup";
+import ProjectEditor, { type Reveal } from "../projects/ProjectEditor";
 import { ENTRY_FILE } from "../projects/projectFiles";
 import ProjectDialogs, { type ProjectDialog } from "./ProjectDialogs";
 import type { OpenProjectApi } from "./useOpenProject";
@@ -25,7 +26,8 @@ const FILES_ID_PREFIX = "runtime-v2-files";
 
 /**
  * **The Code tab of a project**: what may be done with the project, a tab per file opened (the one selected is the file
- * on screen), the file in CodeMirror, and — when the project doesn't compile — the error, in its file, at its line.
+ * on screen), the file in Monaco (`ProjectEditor`: every file a model, so TypeScript reads the project whole), and —
+ * when the project doesn't compile — the error, in its file, at its line.
  * Where the project is, and the machine's size, are the page's header (`ProjectHeader.tsx`).
  *
  * - **A shipped example** is read only: a line says so, beside **Clone**, which makes it the reader's own project
@@ -40,7 +42,8 @@ const FILES_ID_PREFIX = "runtime-v2-files";
  *   **New file** (`+`) ends the row: on a clone it asks the name (`ProjectDialogs`) and opens the
  *   file; on an example it is off, saying to clone it, as the read-only line does.
  * - **The error**: the loader's or the code's own message, and a button naming its file and place that opens that
- *   file with the cursor there. The machine on the other tabs is the last one that compiled.
+ *   file with the cursor there; in the editor, a marker at that place. The machine on the other tabs is the last one
+ *   that compiled.
  */
 export default function ProjectCodePane({ project, compiled, error }: { project: OpenProjectApi; compiled: Compiled | null; error: CompileError | null }) {
   const { t } = useTranslation();
@@ -50,7 +53,6 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
   const open = project.project;
   const readOnly = open?.readOnly ?? true;
   const active = project.activeFile;
-  const code = open?.files[active] ?? "";
 
   const message = error === null ? null : error.kind === "raw" ? error.message : t(`machines.playground.errors.${error.kind}`, { module: error.module, file: error.file });
   const place =
@@ -157,7 +159,7 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
         </Box>
       )}
       {/* A flex column whose child (ForceLTR's wrapper, which has no height of its own) fills it, so the editor's
-          height: 100% resolves and CodeMirror scrolls inside instead of growing past the pane. */}
+          height: 100% resolves and Monaco scrolls inside instead of growing past the pane. */}
       <Box
         {...tabPanelProps(FILES_ID_PREFIX, active)}
         sx={{
@@ -173,14 +175,19 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
             {t("machines.projects.loading")}
           </Typography>
         ) : (
-          <CodeEditor
-            // A new editor per file: its own undo history, its own read-only state.
-            key={`${open.kind}:${open.id}:${active}`}
-            value={code}
-            onChange={project.edit}
+          // One editor for the project's files, a model each (its own undo history), the one on screen shown.
+          <ProjectEditor
+            root={projectRootOf(open.kind, open.id)}
+            files={open.files}
+            outside={open.immediate}
+            active={active}
+            readOnly={readOnly}
             label={t("machines.projects.editorLabel", { file: active })}
             reveal={reveal?.file === active ? reveal : undefined}
-            readOnly={readOnly}
+            error={error}
+            errorMessage={message ?? ""}
+            onEdit={project.edit}
+            onOpen={project.openFile}
             testId="playground-editor"
           />
         )}

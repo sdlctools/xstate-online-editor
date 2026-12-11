@@ -1,6 +1,6 @@
 # Settle's app — spike v3
 
-One page: **Runtime v2**, at `/`. An XState machine written (CodeMirror), drawn (a statechart laid out by ELK, the
+One page: **Runtime v2**, at `/`. An XState machine written (Monaco, TypeScript across the project's files), drawn (a statechart laid out by ELK, the
 Linear view, the Map), and run, seen from any of its actors; it opens on the reworked issue-flow draft (namespaced
 events, one station at the root, gates as parallel prerequisites), its controls grouped by namespace, and its
 Examples tree holds the drafts, the starters and Settle's own machines (generated from `../machines` by

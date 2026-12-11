@@ -56,7 +56,8 @@ Runtime v2 (`views/machines/runtime-v2/RuntimeV2Main.tsx`, the home page `/`) is
 `h1` the project's title, the last crumb of its header's trail (`runtime-v2/ProjectHeader.tsx`), `SplitPanes` with a
 sidebar of the Actor select and the controls (`playground-tabs/PlaygroundSidebar`, each with its rail entry),
 `PanelTabs` whose tab, view and sidebar state live in the address (`useSearchParams`), the machine's code in
-CodeMirror (`playground/CodeEditor`), compiled by sucrase (`playground/compile.ts`), drawn by ELK
+Monaco (`projects/ProjectEditor.tsx`, Monaco itself lazily in `projects/monacoHost.ts`, the pure part in
+`projects/editorSetup.ts`), compiled by sucrase (`playground/compile.ts`), drawn by ELK
 (`playground/StatechartDiagram`, `chartLayout.ts`) or as the main path (`linear/`), mapped (`map/`), and run by an
 XState actor seen from any of its actors (`runtime-v1/actors.ts`, `session.ts`). What it runs is a **project**
 (`views/machines/projects/`): the address names it and the file open (`/examples/<id>/<file>`, a shipped example, read

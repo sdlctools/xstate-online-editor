@@ -257,6 +257,8 @@ const he: typeof en = {
       closeFile: "סגירת {{file}}",
       breadcrumbs: "איפה הפרויקט",
       editorLabel: "הקוד של {{file}}",
+      editorLoading: "טוען את העורך…",
+      editorFailed: "לא ניתן היה לטעון את העורך. טענו את הדף מחדש כדי לנסות שוב.",
       errorPlace: "{{file}}, שורה {{line}}, עמודה {{column}}",
       errorPlaceLine: "{{file}}, שורה {{line}}",
       errorFile: "פתיחת {{file}}",

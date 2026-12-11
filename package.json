@@ -17,21 +17,16 @@
     "theme:bootstrap": "node scripts/theme-bootstrap.js"
   },
   "dependencies": {
-    "@codemirror/commands": "^6.11.2",
-    "@codemirror/lang-javascript": "^6.2.5",
-    "@codemirror/language": "^6.13.1",
-    "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.44.3",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
-    "@lezer/highlight": "^1.2.5",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
     "@mui/stylis-plugin-rtl": "^9.6.0",
     "elkjs": "^0.12.2",
     "i18next": "^27.2.11",
+    "monaco-editor": "^0.58.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "^18.0.3",
@@ -56,5 +51,8 @@
     "typescript": "~7.0.2",
     "vite": "^8.4.2",
     "vitest": "^5.1.2"
+  },
+  "resolutions": {
+    "dompurify": "^3.5.1"
   }
 }

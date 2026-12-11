@@ -19,8 +19,10 @@ export type NavTreeNode = {
   /** A data label instead of chrome — shown in the reader's language, else English (`navLabelOf`). */
   label?: LocalizedText;
   icon: SvgIconComponent;
-  /** A screen's tooltip and accessible description (`NavItem.hint`). */
+  /** A screen's (or a folder's) tooltip and accessible description (`NavItem.hint`, `NavFolder.hint`). */
   hint?: NavHint;
+  /** A folder's line of words before its contents (`NavFolder.note`). */
+  note?: NavHint;
   /** The route: a screen's, or a destination folder's (a page of its own as well as a grouping). */
   to?: string;
   children?: NavTreeNode[];
@@ -62,6 +64,8 @@ type FolderLike<Id extends string> = {
   singleEntry?: boolean;
   pinToBottom?: boolean;
   keepFolder?: boolean;
+  hint?: NavHint;
+  note?: NavHint;
 };
 
 type ScreenLike = { to: string; labelKey: string; label?: LocalizedText; icon: SvgIconComponent; hint?: NavHint; keepSearch?: boolean };
@@ -85,6 +89,8 @@ export const buildNavTree = <Id extends string>(
     ...(folder.singleEntry ? { singleEntry: true } : {}),
     ...(folder.pinToBottom ? { pinToBottom: true } : {}),
     ...(folder.keepFolder ? { keepFolder: true } : {}),
+    ...(folder.hint !== undefined ? { hint: folder.hint } : {}),
+    ...(folder.note !== undefined ? { note: folder.note } : {}),
     children: [
       ...buildNavTree(folder.children ?? [], screensOf),
       ...screensOf(folder.id).map((item) => ({

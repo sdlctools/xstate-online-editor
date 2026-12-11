@@ -14,13 +14,12 @@
  */
 import { decomposeColor, hslToRgb } from "@mui/material/styles";
 
-import type { ProjectKind } from "./projectNav";
-import type { ProjectFiles } from "./projectFiles";
+import { KIND_SEGMENT, type ProjectFiles, type ProjectKind } from "./projectFiles";
 
 // ─── Models ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A project's folder among the models (`examples/starter`, `projects/k3x9`): its address, so two never share one. */
-export const projectRootOf = (kind: ProjectKind, id: string) => `${kind === "example" ? "examples" : "projects"}/${id}`;
+/** A project's folder among the models (`examples/starter`, `projects/k3x9`, `local/starter`): its address, so two never share one. */
+export const projectRootOf = (kind: ProjectKind, id: string) => `${KIND_SEGMENT[kind]}/${id}`;
 
 /** A file's model path, the `path` of its `file:` URI (`/examples/starter/main.ts`). */
 export const modelPath = (root: string, path: string) => `/${root}/${path}`;

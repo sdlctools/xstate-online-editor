@@ -11,6 +11,11 @@ imports only `xstate`; `projects/loader.ts`), drawn (Graph by ELK, Map, Linear) 
   `import.meta.glob` (`shipped.ts`), read only; **My projects** are their clones in IndexedDB (database
   `agentic-state`; `projectStore.ts`, `idbBackend.ts`), autosaved. Routes: `/examples/<id>/<file>`,
   `/projects/<id>/<file>`; the dev server answers a page load under `/examples/` with the app (`vite.config.ts`).
+- **The Local folder** (dev only, **`yarn local`**): projects in a folder on disk (`AGENTIC_STATE_DIR`, default
+  `local-projects/`), read and saved through a handler `yarn local`'s dev server mounts under `/__agentic-state/`
+  (`plugins/localProjectsStorage.ts`), live-reloaded when a file changes on disk; a third sidebar folder, routes
+  `/local/<id>/<file>`, and Clone asking where to. Never in `yarn dev`, Vitest or a build (the build fails if it is).
+  [`local-folder.md`](.claude/rules/local-folder.md) has the switch, the routes and the guards.
 - **localStorage** keys are `agentic-state.*` (the boilerplate's own `app.language`, `app.theme`, `app.sidebar`).
 - **From the boilerplate** (react-mui-app-boilerplate-2026): the shell, the themes and Settings → Appearance, English
   and Hebrew (RTL, the language in the URL), the design-system parts the page imports (`docs/design/README.md`).
@@ -31,6 +36,7 @@ subject but the files you are on are not:
 | [`design-system.md`](.claude/rules/design-system.md) | `src/design-system/components/`, `patterns/`, `src/views/shared/`, `docs/design/` | **Use it before writing UI**; tiers and imports; the house rules the conventions tests enforce |
 | [`screens.md`](.claude/rules/screens.md) | `src/views/**` | How a screen is written: title, strings, unsaved work, mirroring, data from a server |
 | [`testing.md`](.claude/rules/testing.md) | `src/**/*.test.ts(x)`, `src/test/`, `vite.config.ts` | Vitest's two groups, the helpers, what each test covers, what jsdom can't check |
+| [`local-folder.md`](.claude/rules/local-folder.md) | `plugins/localProjectsStorage*.ts`, `src/views/machines/projects/localFolder*.ts`, `.env.local-folder` | `yarn local`: the switch, the storage's routes and guards, live reload, what's left out of a build |
 
 ## Commands
 
@@ -40,6 +46,7 @@ author's machine from `fnm`).
 ```bash
 yarn              # install
 yarn dev          # http://127.0.0.1:8892 (strictPort); restart after a dependency change ("Outdated Optimize Dep")
+yarn local        # the same, with the Local folder on (projects on disk: AGENTIC_STATE_DIR, default local-projects/)
 yarn build        # tsc -b, then vite build into dist/ (the >500 kB chunk warning is MUI / ELK / Monaco; expected)
 yarn lint         # oxlint (.oxlintrc.json)
 yarn test:run     # every test once (`unit` = *.test.ts, `ui` = *.test.tsx); `yarn test` watches; test:unit, test:ui, test:coverage

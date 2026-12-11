@@ -1,0 +1,131 @@
+---
+paths:
+  - "plugins/localProjectsStorage*.ts"
+  - "src/views/machines/projects/localFolder*.ts"
+  - "src/test/fakeLocalFolder.ts"
+  - "src/views/machines/runtime-v2/LocalFolder.test.tsx"
+  - ".env.local-folder"
+---
+
+# The Local folder — optional, dev-only
+
+Loaded when you work on the Local folder: its storage plugin, its switch, client and store, its fake, its page test.
+Ported from the MDX editor's storage (`~/projects/react-mdx-blog`: `plugins/mdxEditorStorage.ts`,
+`src/mdxEditor/storageClient.ts`, `.claude/rules/mdx-editor.md`, on the author's machine): the same guards, other
+routes, and a live reload the MDX editor hasn't.
+
+## 1. What it is
+
+Projects kept **in a folder on disk** instead of the browser, beside My projects (IndexedDB), **only under
+`yarn local`**: the sidebar gets a third folder, **Local folder** (its tooltip the folder's path), a folder per project
+and its files; a project opens at `/local/<id>/<file>` and is edited as a clone is (autosave, new / rename / delete
+file, rename / delete project, the robots, Monaco's models). **Clone** on an example asks where to (My projects or
+the Local folder). A file changed on disk — another editor, a coding assistant — reloads the open project.
+
+A **project** is a sub-folder of the folder with an `agentic-state.json` (`{ "title" }`) or a `main.ts`; its id is the
+folder's name. A clone's folder is named after the example (`starter`, then `starter-2` …).
+
+## 2. Running it — `yarn local`
+
+`yarn local` is `vite --mode local-folder`: Vite reads `.env.local-folder` (committed, un-ignored in `.gitignore`:
+`VITE_AGENTIC_STATE_LOCAL=1`). The mode is **`local-folder`, not `local`**: a mode named `local` would read
+`.env.local` as its mode file, Vite's per-machine override that every mode reads. Same port (8892) unless
+`--port` (`yarn local --port 8893`); a custom mode skips `.env.development` (the repo has none).
+
+**The folder** is `AGENTIC_STATE_DIR` — absolute, or relative to the repo; from the shell (`AGENTIC_STATE_DIR=~/machines
+yarn local`), `.env.local-folder` or `.env.local-folder.local` (gitignored) — else **`local-projects/`** in the repo
+(gitignored). Made when missing. Outside the repo, it is added to the dev server's watcher.
+
+The one switch, read twice:
+- **The app**: `LOCAL_FOLDER_ENABLED` (`src/views/machines/projects/localFolder.ts` = `import.meta.env.DEV &&
+  import.meta.env.VITE_AGENTIC_STATE_LOCAL === "1"`, the variable typed in `src/globals.d.ts`). Under it, the store's
+  chunk (`localFolderStore.ts` + `localFolderClient.ts`, the only code that knows the server's address) is loaded by
+  `import()`; `localFolder.ts` (the switch, the types, the store once in) is all the rest of the app imports.
+- **The dev server** mounts the storage only when `server.config.env.VITE_AGENTIC_STATE_LOCAL === "1"`, never under
+  Vitest (`plugins/localProjectsStorage.ts`, `apply: "serve"`).
+
+Plain `yarn dev`, Vitest (mode `test`) and `vite preview` have neither: no Local folder in the sidebar, Clone goes
+straight to My projects, `/local/…` goes home (the route is always in `routes.tsx`; the page sends it home), and
+`/__agentic-state/*` is Vite's HTML fallback. **A build is front only**: `DEV` is the literal `false`, the `import()` is
+dropped with its chunk, and `localFolderStaysOut()` (the plugin's `apply: "build"` half, in `vite.config.ts`) **fails
+the build** if any chunk names `/__agentic-state` or `agentic-state:local-changed`. Never set
+`VITE_AGENTIC_STATE_LOCAL=1` globally (`.env`, Vitest's config).
+
+## 3. The storage, and its security model — `plugins/localProjectsStorage.ts`
+
+A Vite plugin, not a separate process: `mountLocalFolder` puts `storageMiddleware` under **`/__agentic-state/`** on the
+dev server itself. The header comment has the shapes:
+
+| Route | Does |
+| --- | --- |
+| `GET /projects` | `{ dir, projects: [{ id, title?, files }] }`: every project, by id, its files' paths |
+| `GET /projects/:id` | `{ id, title?, files: { path: text } }` (a file over 1 MB left out); 404 when it is no project |
+| `POST /projects` `{ id, title, files }` | A new folder, its `agentic-state.json`, its files; 409 when anything of that name is there |
+| `PATCH /projects/:id` `{ title }` | `agentic-state.json`'s title, its other keys kept (made when missing) |
+| `DELETE /projects/:id` `{}` | Its files (the types below) and `agentic-state.json`; the folder when nothing else is left (`left` says what stayed) |
+| `PUT /files` `{ project, path, content, overwrite? }` | 201 new, 200 over one (with `overwrite`), 409 without |
+| `DELETE /files` `{ project, paths }` | All checked before any goes; folders left empty go too |
+
+No git route: the folder's history is the reader's (a git checkout or none), and the studio runs no git command.
+`localFolderClient.ts` calls the same origin; every call answers a result (`written`, `exists`, `created`, `done`,
+`project`, `missing`, `refused` with the server's reason, `down` when nothing answers) and none throws. The dev server
+listens on loopback, but **any page the developer has open on any site can make the browser send a request to
+`127.0.0.1:8892`**, so:
+
+| Guard | Against |
+| --- | --- |
+| `Host` must be loopback (`localhost`, `127.0.0.1`, `[::1]`, any port) | DNS rebinding |
+| An `Origin`, when sent, must be the server's own (`http(s)://<Host>`); a `Sec-Fetch-Site`, when sent, `same-origin` | Another site reading or writing, another local port included |
+| **Mounted ahead of Vite's CORS middleware** (Vite 8 runs it before plugins', reflecting any loopback origin): no `Access-Control-*` header is ever sent, a preflight under the prefix is the handler's (403 from elsewhere) | Another local port's preflight being granted |
+| Every method but GET must carry an `Origin` and be `Content-Type: application/json` | A form post or a `no-cors` fetch (JSON forces a preflight, never granted) |
+| Project ids: a letter or digit, then `[A-Za-z0-9_.-]`, 64 at most; a project folder that is a link is refused | Odd or escaping folders |
+| Paths relative to the project only: no absolute path, drive letter, `..`, `.`, empty part, backslash, NUL; no hidden part (`.git`), no `node_modules` | Writing outside the project, into its tooling |
+| Types allow-list: `.ts`, `.tsx`, `.mts`, `.js`, `.mjs`, `.json`, `.md`; `agentic-state.json` only through its routes | Writing config or scripts |
+| Symlinks resolved (`realpath`) and kept inside the project; a link to nothing refused; listing never follows a link | Escaping through a link |
+| Body cap `MAX_BODY_BYTES` (5 MB) → 413, read only after the request was accepted | Memory |
+| A delete checks every path before any goes; a write over a file needs `overwrite`; a project delete takes only the studio's files | Accidents |
+
+Remember the rest of the dev server serves the checkout to loopback anyway; the guards are about **writes** and
+**other sites**, not about a process on the same machine.
+
+## 4. Live reload, and no loops
+
+- **The server**: `changeNotifier` hears the watcher's `add` / `change` / `unlink` under the folder, keeps a project's
+  files (its types, its `agentic-state.json`), drops what the handler wrote itself (`createWriteLog`: the path and its
+  content for 3 s; still the same on disk = its own write), and sends a burst of changes (150 ms) as one
+  `server.ws.send({ type: "custom", event: "agentic-state:local-changed", data: { project, paths } })` per project.
+- **The store** (`localFolderStore.ts`, `wireLiveReload` over `import.meta.hot`): the event reads the project again
+  **in its queue** (after the writes under way) and takes it only when it differs from what the store knows is on
+  disk (what it read or last wrote: `onDisk`), counting `diskRevision`; a read that ends while a change of the page's
+  is still queued is made again after it. Its socket back after `down` reads everything again.
+- **The page** (`useOpenProject.ts`): a new `diskRevision` of the open project reloads it as a reset does (the machine
+  at once, the editor's text replaced). **The disk wins**: typing not saved yet (the 500 ms autosave) is dropped and a
+  warning snackbar says so; a save already handed to the store finishes first, and the reread after it shows both.
+- **Writes** send only what differs from `onDisk`, so one the server didn't take (`down`, `refused`: the Code tab's
+  "Not saved to the local folder" line, with Retry) is sent with the next change, or by Retry (`refresh()`).
+
+What a Local folder project lacks: **Reset changes** (no origin is recorded for a folder; nothing runs git). Its
+delete dialogs say the files go from disk. The server gone: the sidebar folder's line and tooltip, and a page at
+`/local/…` that can't open say "The local server isn't answering — is yarn local running?", with Retry.
+
+## 5. Tests
+
+`plugins/localProjectsStorage.test.ts` (real temp folders: the path guard, symlink attacks, who it answers, every
+route and refusal, the watcher's side and its echo log, the mount ahead of CORS, the build check, and the middleware
+behind a real `node:http` server with the 413 cap; `plugins/**/*.test.ts` is in the `unit` group and
+`tsconfig.test.json`); `localFolderStore.test.ts` (the client over a stubbed `fetch`, its constants against the
+plugin's; the store over `src/test/fakeLocalFolder.ts`: loading, down, clones, writes, retries, live reload, the queue
+race); `localFolder.test.ts` (the switch under `vi.stubEnv` + `vi.resetModules()`); `runtime-v2/LocalFolder.test.tsx`
+(the page with a fake folder: the sidebar, a project edited, the disk winning, down states, Clone's choice; and off).
+A test turns the Local folder on with `resetLocalFolder(fakeLocalFolder(…).store)`; `src/test/setup.ts` turns it off.
+
+## 6. Removing it
+
+Delete `plugins/localProjectsStorage.ts` (+ test), `src/views/machines/projects/localFolder*.ts` (+ tests),
+`src/test/fakeLocalFolder.ts`, `runtime-v2/LocalFolder.test.tsx`, `.env.local-folder` and this file; the `local`
+script; the two plugins in `vite.config.ts`; `plugins/**` in the unit group and the tsconfigs; the `ImportMetaEnv`
+line in `src/globals.d.ts`; the `local` kind (`projectFiles.ts`), `localNavBranch` (`projectNav.ts`), its use in
+`navBranches.ts` and `machineFiles.ts`, the `local/:projectId/*` route, the local parts of `useOpenProject.ts`,
+`ProjectCodePane.tsx`, `ProjectDialogs.tsx`, `ProjectHeader.tsx`, `resetLocalFolder` in `setup.ts`; the
+`nav.folders.local*`, `machines.projects.cloneTo`, `machines.projects.local` and `*.messageLocal` keys in both
+catalogs; the sections in `CLAUDE.md` and `README.md`. `yarn test:run && yarn lint && yarn build`.

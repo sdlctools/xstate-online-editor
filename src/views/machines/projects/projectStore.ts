@@ -9,20 +9,43 @@
  * - **One store, read synchronously** ({@link ProjectStore}): it loads the list once (`ready`), then answers from
  *   memory and writes through to the backend. The sidebar and the page subscribe to it (`useSyncExternalStore`),
  *   so a clone added, renamed or deleted shows at once.
+ * - **The same surface as the Local folder's** ({@link ProjectsStore}; `localFolderStore.ts`, under `yarn local`): the
+ *   page edits a project of either through it.
  */
 import type { ProjectFiles } from "./projectFiles";
 
-export type StoredProject = {
+/** A project the reader may edit, wherever it is kept: My projects (IndexedDB) or the Local folder (on disk). */
+export type ProjectRecord = {
   id: string;
   /** The reader's own words (data, shown as written). */
   title: string;
   files: Record<string, string>;
-  /** What it was made from: a shipped example's id (`null`: imported code) and its files then. */
-  origin: { exampleId: string | null; files: Record<string, string> };
   /** When it was made and last changed, in ms since the epoch. */
   created: number;
   updated: number;
 };
+
+export type StoredProject = ProjectRecord & {
+  /** What it was made from: a shipped example's id (`null`: imported code) and its files then. */
+  origin: { exampleId: string | null; files: Record<string, string> };
+};
+
+/**
+ * **A store of the reader's projects, read synchronously**: the list once it is in (`ready`), answered from memory,
+ * each change in it at once and written behind. My projects' ({@link ProjectStore}) and the Local folder's
+ * (`localFolderStore.ts`) both keep it, so the page edits a project the same way wherever it is. `create` answers
+ * `null` when the project could not be made (the Local folder's server refused, or is gone: its store says why).
+ */
+export interface ProjectsStore<P extends ProjectRecord = ProjectRecord> {
+  readonly ready: Promise<void>;
+  readonly loaded: boolean;
+  list(): readonly P[];
+  get(id: string | undefined): P | undefined;
+  subscribe(listener: () => void): () => void;
+  create(made: NewProject): Promise<P | null>;
+  update(id: string, change: { title?: string; files?: ProjectFiles }): Promise<void>;
+  remove(id: string): Promise<void>;
+}
 
 /** Where stored projects live: every call may be slow (IndexedDB), none is retried. */
 export interface ProjectBackend {
@@ -52,7 +75,7 @@ const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 export type NewProject = { title: string; files: ProjectFiles; origin: { exampleId: string | null; files: ProjectFiles } };
 
 /** The reader's projects, in the order they were made. */
-export class ProjectStore {
+export class ProjectStore implements ProjectsStore<StoredProject> {
   private projects: readonly StoredProject[] = [];
   private listeners = new Set<() => void>();
   private loadedFlag = false;

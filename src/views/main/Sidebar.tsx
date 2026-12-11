@@ -9,6 +9,7 @@ import ListItemButton from "@mui/material/ListItemButton";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
 import ExpandLessRounded from "@mui/icons-material/ExpandLessRounded";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardDoubleArrowLeftRounded from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
@@ -121,6 +122,17 @@ function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps
   const body = (
     <Collapse in={open} unmountOnExit>
       <List disablePadding dense>
+        {/*
+          A folder's line of words before its contents (the Local folder's "not answering", "no project yet"): a
+          status, so a screen reader hears it change while the folder is open.
+        */}
+        {node.note !== undefined && (
+          <ListItem disablePadding sx={{ mb: 0.5, paddingInlineStart: indentOf(depth + 1), paddingInlineEnd: 2 }}>
+            <Typography variant="body2" role="status" sx={{ color: "text.secondary", py: 0.5 }} data-testid={`nav-folder-note-${node.id}`}>
+              {t(node.note.key, { ...node.note.values })}
+            </Typography>
+          </ListItem>
+        )}
         {(node.children ?? []).map((child) => (
           <TreeRow
             key={`${child.kind}:${child.id}`}
@@ -174,29 +186,40 @@ function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps
     );
   }
 
+  const toggleRow = (
+    <ListItemButton
+      onClick={() => onToggle(node.id)}
+      aria-expanded={open}
+      sx={{ gap: 1, paddingInlineStart }}
+    >
+      <ListItemIcon sx={{ minWidth: 0, color: "text.secondary" }}>
+        <Icon fontSize="small" />
+      </ListItemIcon>
+      <ListItemText
+        primary={label}
+        slotProps={{
+          primary: { sx: { fontWeight: 700, color: "text.primary" } },
+        }}
+      />
+      {chevron}
+    </ListItemButton>
+  );
+
   return (
     <ListItem disablePadding sx={{ mb: 0.5, display: "block" }}>
       {/*
         A folder is a toggle, not a destination: it carries `aria-expanded` and
         deliberately stays out of the accessible link count, which belongs to
-        the screens.
+        the screens. A folder with a hint (the Local folder: where it is on
+        disk) says it as a screen's does, a tooltip that is also its description.
       */}
-      <ListItemButton
-        onClick={() => onToggle(node.id)}
-        aria-expanded={open}
-        sx={{ gap: 1, paddingInlineStart }}
-      >
-        <ListItemIcon sx={{ minWidth: 0, color: "text.secondary" }}>
-          <Icon fontSize="small" />
-        </ListItemIcon>
-        <ListItemText
-          primary={label}
-          slotProps={{
-            primary: { sx: { fontWeight: 700, color: "text.primary" } },
-          }}
-        />
-        {chevron}
-      </ListItemButton>
+      {node.hint === undefined ? (
+        toggleRow
+      ) : (
+        <Tooltip title={t(node.hint.key, { ...node.hint.values })} describeChild placement={theme.direction === "rtl" ? "left" : "right"}>
+          {toggleRow}
+        </Tooltip>
+      )}
       {body}
     </ListItem>
   );
@@ -221,10 +244,13 @@ const railItemsOf = (nodes: readonly NavTreeNode[], pathname: string, search: st
     // A destination folder is a page of its own: its menu starts with it.
     const own =
       node.to === undefined ? [] : [{ id: `folder:${node.id}`, label: name(node), link: { component: RouterLink, to: linkTo(node, search) }, selected: pathname === node.to }];
+    // A folder's line of words (the Local folder's state) leads its menu, an entry that does nothing.
+    const note = node.note === undefined ? [] : [{ id: `note:${node.id}`, label: t(node.note.key, { ...node.note.values }), disabled: true }];
     return {
       ...base,
       current: screens.some(({ screen }) => screen.to === pathname) || folderPath(pathname, [node]).length > 0,
       menu: [
+        ...note,
         ...own,
         ...screens.map(({ screen, trail }) => ({
           id: screen.id,

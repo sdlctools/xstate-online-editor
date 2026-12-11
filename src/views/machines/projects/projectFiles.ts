@@ -4,6 +4,15 @@
  * it without pulling sucrase into its chunk; the loader (`loader.ts`) runs the files.
  */
 
+/**
+ * Which kind a project is: a shipped example (`/examples/…`), the reader's own in the browser (`/projects/…`), or one
+ * of the Local folder on disk (`/local/…`, under `yarn local`).
+ */
+export type ProjectKind = "example" | "mine" | "local";
+
+/** Each kind's first segment of the address (`projectNav.ts`), also its projects' folder among Monaco's models (`editorSetup.ts`). */
+export const KIND_SEGMENT: Readonly<Record<ProjectKind, string>> = { example: "examples", mine: "projects", local: "local" };
+
 /** A project's files: its path → its text. Paths are relative to the project's folder, `/`-separated (`lib/utils.ts`). */
 export type ProjectFiles = Readonly<Record<string, string>>;
 

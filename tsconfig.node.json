@@ -19,6 +19,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  // The build's own code, run in Node.
-  "include": ["vite.config.ts"]
+  // The build's own code, run in Node: the config and its plugins (their tests are tsconfig.test.json's).
+  "include": ["vite.config.ts", "plugins/**/*.ts"],
+  "exclude": ["plugins/**/*.test.ts"]
 }

@@ -4,6 +4,9 @@
  *   per shipped project, in that its files.
  * - **My projects**: a folder per clone, in it its files; drawn only once there is one, and live — a clone added,
  *   renamed or deleted, or a file of one, shows at once (the sidebar subscribes to the store, `navBranches.ts`).
+ * - **Local folder**, only under `yarn local` (`localFolder.ts`): a folder per project of the folder on disk, in it its
+ *   files, live as My projects; its tooltip names the folder, and a line in it says when the dev server isn't
+ *   answering, or it holds no project yet.
  *
  * A project's folder is a destination of its own (`to`: its entry), so its name opens it and its chevron opens the
  * folder; it is drawn as the folder it is (the groups' icon), its entry as the file that runs. Each file is a screen at
@@ -18,6 +21,7 @@ import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
 import FolderSpecialRoundedIcon from "@mui/icons-material/FolderSpecialRounded";
+import ComputerRoundedIcon from "@mui/icons-material/ComputerRounded";
 import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
 
 import type { LocalizedText } from "../../../lib/localizedText";
@@ -25,25 +29,26 @@ import type { NavBranch } from "../../main/navBranches";
 import type { NavFolder } from "../../main/navFolders";
 import type { NavHint, NavItem } from "../../main/navItems";
 import EntryMachineIcon from "./EntryMachineIcon";
+import { LOCAL_FOLDER_COMMAND, type LocalFolderSnapshot } from "./localFolder";
 import type { FileMachines } from "./machineExports";
 import { machineFilesKey, type MachineFilesSnapshot } from "./machineFiles";
-import { ENTRY_FILE, orderedPaths } from "./projectFiles";
+import { ENTRY_FILE, KIND_SEGMENT, orderedPaths, type ProjectKind } from "./projectFiles";
 import type { StoredProject } from "./projectStore";
 import { EXAMPLE_GROUPS, SHIPPED_PROJECTS, type ShippedProject } from "./shipped";
 
-/** The shell's two folders: their ids, which prefix their sub-folders' (`examples/basics/starter`). */
+/** The shell's folders of projects: their ids, which prefix their sub-folders' (`examples/basics/starter`). */
 export const EXAMPLES_FOLDER_ID = "examples";
 export const MY_PROJECTS_FOLDER_ID = "projects";
+export const LOCAL_FOLDER_ID = "local";
 
-/** Which kind a project is: a shipped example (`/examples/…`) or the reader's own (`/projects/…`). */
-export type ProjectKind = "example" | "mine";
+export type { ProjectKind };
 
 /** A path's segments, each encoded for the address (`lib/utils.ts` → `lib/utils.ts`; a space → `%20`). */
 const encodePath = (path: string) => path.split("/").map(encodeURIComponent).join("/");
 
 /** A project's address, with a file of it when `path` is given (`/examples/starter/main.ts`); its entry when not. */
 export const projectRoute = (kind: ProjectKind, id: string, path?: string) =>
-  `/${kind === "example" ? "examples" : "projects"}/${encodeURIComponent(id)}${path === undefined ? "" : `/${encodePath(path)}`}`;
+  `/${KIND_SEGMENT[kind]}/${encodeURIComponent(id)}${path === undefined ? "" : `/${encodePath(path)}`}`;
 
 /**
  * The icons of a project's files: its entry (the root machine: the robot with a badge, `EntryMachineIcon`), a file
@@ -134,4 +139,47 @@ export function myProjectsNavBranch(projects: readonly StoredProject[], machines
     return projectFolder("mine", project.id, { en: project.title, he: project.title }, paths, MY_PROJECTS_FOLDER_ID, items, machines);
   });
   return { folder: { id: MY_PROJECTS_FOLDER_ID, labelKey: "nav.folders.myProjects", icon: FolderSpecialRoundedIcon, children }, items };
+}
+
+/** The Local folder's icon: the machine's own disk (distinct on the rail from the other folders'). */
+export const LOCAL_FOLDER_ICON: SvgIconComponent = ComputerRoundedIcon;
+
+/**
+ * **The Local folder branch**: a folder per project of the folder on disk, by id; `null` when the Local folder is off
+ * (`local` is `null`: plain `yarn dev`, a build). Always drawn when on, empty or not: its tooltip names the folder on
+ * disk, and a line in it says what it can't show — the dev server not answering (`yarn local` stopped), its list
+ * refused, the list loading, or no project in it yet. A project's title is data, as a clone's.
+ */
+export function localNavBranch(local: LocalFolderSnapshot | null, machines: MachineFilesSnapshot = {}): NavBranch | null {
+  if (local === null) return null;
+  const items: NavItem[] = [];
+  const unreachable = local.connection === "down" || local.connection === "refused";
+  const children = unreachable
+    ? []
+    : local.projects.map((project) =>
+        projectFolder("local", project.id, { en: project.title, he: project.title }, orderedPaths(Object.keys(project.files)), LOCAL_FOLDER_ID, items, machines),
+      );
+  const down: NavHint = { key: "nav.folders.localDown", values: { command: LOCAL_FOLDER_COMMAND } };
+  const note: NavHint | undefined =
+    local.connection === "down"
+      ? down
+      : local.connection === "refused"
+        ? { key: "nav.folders.localRefused", values: { message: local.problem ?? "" } }
+        : local.connection === "loading"
+          ? { key: "nav.folders.localLoading" }
+          : local.projects.length === 0
+            ? { key: "nav.folders.localEmpty" }
+            : undefined;
+  return {
+    folder: {
+      id: LOCAL_FOLDER_ID,
+      labelKey: "nav.folders.local",
+      icon: LOCAL_FOLDER_ICON,
+      // Where it is on disk once the server has said; until then, what its line says (loading, not answering).
+      hint: local.dir !== undefined ? { key: "nav.folders.localHint", values: { dir: local.dir } } : (note ?? down),
+      ...(note !== undefined ? { note } : {}),
+      children,
+    },
+    items,
+  };
 }

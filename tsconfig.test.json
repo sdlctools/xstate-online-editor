@@ -6,6 +6,7 @@
     // is repeated here.
     "types": ["vite/client", "vitest/globals", "node", "@testing-library/jest-dom"]
   },
-  "include": ["src"],
+  // The plugins' tests too (`plugins/*.test.ts`), which run in Vitest beside the app's.
+  "include": ["src", "plugins/**/*.test.ts"],
   "exclude": []
 }

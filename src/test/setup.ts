@@ -5,6 +5,7 @@ import { cleanup, configure } from "@testing-library/react";
 // i18next is initialised by importing it, as `main.tsx` does: a component's
 // `useTranslation` finds the catalogs whether or not its test imports it.
 import i18n from "../i18n";
+import { resetLocalFolder } from "../views/machines/projects/localFolder";
 import { resetMachineFiles } from "../views/machines/projects/machineFiles";
 import { resetProjectStore } from "../views/machines/projects/myProjects";
 
@@ -60,6 +61,8 @@ afterEach(async () => {
   localStorage.clear();
   // The reader's projects: none (made again, over memory, when the next case reads it).
   resetProjectStore();
+  // The Local folder: off again (a case turns it on with a store of its own, `fakeLocalFolder.ts`).
+  resetLocalFolder();
   // Which of the reader's projects' files define a machine: forgotten with them (the shipped examples' answers kept).
   resetMachineFiles();
   window.history.replaceState(null, "", "/");

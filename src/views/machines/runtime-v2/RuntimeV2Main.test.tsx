@@ -82,7 +82,7 @@ describe("Runtime v2", () => {
   it("is the home page and its projects' addresses: names its page", () => {
     const route = appRoutes[0].children!.find((r) => r.children?.some((child) => child.index === true))!;
     expect(route.handle).toEqual({ title: "pages.machinesRuntimeV2" });
-    expect(route.children!.map((child) => child.path ?? "index")).toEqual(["index", "examples/:projectId/*", "projects/:projectId/*"]);
+    expect(route.children!.map((child) => child.path ?? "index")).toEqual(["index", "examples/:projectId/*", "projects/:projectId/*", "local/:projectId/*"]);
   });
 
   it("is still there at its old address, redirected home with its query", async () => {

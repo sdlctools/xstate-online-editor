@@ -3,6 +3,7 @@ import DeviceHubRoundedIcon from "@mui/icons-material/DeviceHubRounded";
 
 import type { LocalizedText } from "../../lib/localizedText";
 import { navBranches, type NavBranchData } from "./navBranches";
+import type { NavHint } from "./navItems";
 
 /**
  * Folders are the groupings in the sidebar. Each screen names exactly one of
@@ -53,6 +54,13 @@ export type NavFolder = {
   pinToBottom?: boolean;
   /** The folder stays a folder whatever it holds: a sub-folder with a single screen is otherwise drawn as that screen. */
   keepFolder?: boolean;
+  /** What its row's tooltip says (and its accessible description), as a screen's `hint`: the Local folder's path on disk. */
+  hint?: NavHint;
+  /**
+   * A line of words inside it, before its contents, when it has something to say instead of (or before) them: the
+   * Local folder's "the dev server isn't answering", "no project yet". On the rail, its menu's first, inactive entry.
+   */
+  note?: NavHint;
 };
 
 /**

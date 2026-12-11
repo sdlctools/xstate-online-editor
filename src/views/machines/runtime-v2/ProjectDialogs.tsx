@@ -2,9 +2,9 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "../../../design-system/components/dialogs";
-import { TextInputField } from "../../../design-system/components/forms";
+import { RadioGroupField, TextInputField } from "../../../design-system/components/forms";
 import { fileNameProblem, withDefaultExtension } from "../projects/projectFiles";
-import type { OpenProjectApi } from "./useOpenProject";
+import type { OpenProjectApi, ProjectPlace } from "./useOpenProject";
 
 /** The question open, if any: a name to give, or an operation to confirm. */
 export type ProjectDialog =
@@ -13,7 +13,8 @@ export type ProjectDialog =
   | { kind: "deleteFile"; path: string }
   | { kind: "reset" }
   | { kind: "renameProject" }
-  | { kind: "deleteProject" };
+  | { kind: "deleteProject" }
+  | { kind: "clone" };
 
 /**
  * **A name asked for** — a new file's, a file's new one, the project's — in the design system's confirm dialog: the
@@ -75,14 +76,57 @@ function NameDialog({
 }
 
 /**
+ * **Where a clone goes** (under `yarn local`): My projects, in this browser, or the Local folder, on disk (its path
+ * said) — radios in the design system's confirm dialog, My projects first and chosen.
+ */
+function CloneDialog({ project, onClose }: { project: OpenProjectApi; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [to, setTo] = useState<ProjectPlace>("mine");
+  return (
+    <ConfirmDialog
+      open
+      onClose={onClose}
+      onConfirm={() => {
+        void project.clone(to);
+        onClose();
+      }}
+      title={t("machines.projects.cloneTo.title")}
+      confirmLabel={t("machines.projects.clone")}
+      cancelLabel={t("machines.projects.cancel")}
+      testId="project-clone-to"
+    >
+      <RadioGroupField<ProjectPlace>
+        label={t("machines.projects.cloneTo.label")}
+        options={project.cloneTargets.map((value) => ({ value, label: t(`machines.projects.cloneTo.${value}`) }))}
+        value={to}
+        onChange={setTo}
+        help={
+          to === "local" && project.localDir !== undefined ? (
+            <span>
+              {t("machines.projects.cloneTo.localHelp")}{" "}
+              <span dir="ltr">{project.localDir}</span>
+            </span>
+          ) : (
+            t(`machines.projects.cloneTo.${to}Help`)
+          )
+        }
+        testId="project-clone-to-place"
+      />
+    </ConfirmDialog>
+  );
+}
+
+/**
  * **The project's questions** (`ProjectCodePane`'s): a file's name (new — `.ts` when it names no type — or renamed),
- * the project's name, and the confirmations before what can't be undone — Reset changes, a file deleted, the project
- * deleted.
+ * the project's name, where a clone goes, and the confirmations before what can't be undone — Reset changes, a file
+ * deleted, the project deleted (a Local folder project's from disk: said so).
  */
 export default function ProjectDialogs({ dialog, onClose, project }: { dialog: ProjectDialog | null; onClose: () => void; project: OpenProjectApi }) {
   const { t } = useTranslation();
   if (dialog === null || project.project === null) return null;
   const files = project.project.files;
+  // A Local folder project's files are deleted from disk, and nothing brings them back.
+  const onDisk = project.kind === "local";
   const fileProblem = (current?: string) => (name: string) => {
     const problem = fileNameProblem(name, files, current);
     return problem === null ? null : t(`machines.projects.fileName.${problem}`);
@@ -142,7 +186,7 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
             onClose();
           }}
           title={t("machines.projects.deleteFile.title", { file: dialog.path })}
-          message={t("machines.projects.deleteFile.message")}
+          message={t(onDisk ? "machines.projects.deleteFile.messageLocal" : "machines.projects.deleteFile.message")}
           confirmLabel={t("machines.projects.deleteFile.confirm")}
           cancelLabel={t("machines.projects.cancel")}
           tone="destructive"
@@ -176,12 +220,14 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
             onClose();
           }}
           title={t("machines.projects.deleteProject.title", { title: project.title ?? "" })}
-          message={t("machines.projects.deleteProject.message")}
+          message={t(onDisk ? "machines.projects.deleteProject.messageLocal" : "machines.projects.deleteProject.message")}
           confirmLabel={t("machines.projects.deleteProject.confirm")}
           cancelLabel={t("machines.projects.cancel")}
           tone="destructive"
           testId="project-delete"
         />
       );
+    case "clone":
+      return <CloneDialog project={project} onClose={onClose} />;
   }
 }

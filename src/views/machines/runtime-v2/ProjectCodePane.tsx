@@ -12,10 +12,12 @@ import { useTranslation } from "react-i18next";
 import { visuallyHidden } from "../../../design-system/components/a11y";
 import { InlineAlert } from "../../../design-system/components/feedback";
 import { AnchoredMenu } from "../../../design-system/components/menus";
+import { EmptyState } from "../../../design-system/components/states";
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
 import { IconAction } from "../../../design-system/components/toolbars";
 import type { CompileError, Compiled } from "../playground/compile";
 import { projectRootOf } from "../projects/editorSetup";
+import { LOCAL_FOLDER_COMMAND } from "../projects/localFolder";
 import ProjectEditor, { type Reveal } from "../projects/ProjectEditor";
 import { ENTRY_FILE } from "../projects/projectFiles";
 import ProjectDialogs, { type ProjectDialog } from "./ProjectDialogs";
@@ -31,10 +33,14 @@ const FILES_ID_PREFIX = "runtime-v2-files";
  * Where the project is, and the machine's size, are the page's header (`ProjectHeader.tsx`).
  *
  * - **A shipped example** is read only: a line says so, beside **Clone**, which makes it the reader's own project
- *   (My projects) and opens it there.
+ *   (My projects) and opens it there — under `yarn local`, after asking where: My projects or the Local folder.
  * - **A clone** is the reader's: its edits save themselves (a word says when), **Reset changes** brings back the
  *   files it was cloned from (asked first), and its menu renames or deletes the file on screen (never the entry) or
  *   the project itself (deleting asked first).
+ * - **A Local folder project** is edited as a clone is, its edits saved to disk, without Reset changes (no origin is
+ *   recorded for a folder). When its server isn't answering (`yarn local` stopped) or refuses a write, a line says
+ *   so — the edits stay on screen and are sent with the next save, or Retry; when the project can't be opened at all,
+ *   that is all the pane says.
  * - **The tabs**: the files opened this visit (from the sidebar, an error's place, a new file), the entry first,
  *   marked and always open (`closable: false`). Every other tab closes by the design system's `PanelTabs` (`onClose`:
  *   its ×, a middle click, **Delete** while it has the focus, or the **Close <file>** button after the strip), the
@@ -100,9 +106,11 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
           <Typography variant="caption" role="status" sx={{ color: "text.secondary" }} data-testid="project-save-status">
             {t(project.saving ? "machines.projects.saving" : "machines.projects.saved")}
           </Typography>
-          <Button size="small" variant="outlined" startIcon={<RestoreRoundedIcon />} disabled={!project.changed} onClick={() => setDialog({ kind: "reset" })}>
-            {t("machines.projects.reset.action")}
-          </Button>
+          {project.canReset && (
+            <Button size="small" variant="outlined" startIcon={<RestoreRoundedIcon />} disabled={!project.changed} onClick={() => setDialog({ kind: "reset" })}>
+              {t("machines.projects.reset.action")}
+            </Button>
+          )}
           <IconAction label={t("machines.projects.menu")} popupOpen={menuAnchor !== null} onClick={(event) => setMenuAnchor(event.currentTarget)} testId="project-menu-button">
             <MoreVertRoundedIcon fontSize="small" />
           </IconAction>
@@ -128,10 +136,40 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
           <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
             {t("machines.projects.readOnly")}
           </Typography>
-          <Button size="small" variant="contained" startIcon={<ContentCopyRoundedIcon />} onClick={() => void project.clone()} data-testid="project-clone">
+          <Button
+            size="small"
+            variant="contained"
+            startIcon={<ContentCopyRoundedIcon />}
+            // Under `yarn local` it asks where to; otherwise it is My projects, at once.
+            onClick={() => (project.cloneTargets.length > 1 ? setDialog({ kind: "clone" }) : void project.clone())}
+            aria-haspopup={project.cloneTargets.length > 1 ? "dialog" : undefined}
+            data-testid="project-clone"
+          >
             {t("machines.projects.clone")}
           </Button>
         </Box>
+      )}
+      {project.localTrouble !== null && open !== null && (
+        <InlineAlert
+          severity="warning"
+          dense
+          title={t("machines.projects.local.notSaved")}
+          testId="project-local-trouble"
+          action={
+            <Button size="small" color="inherit" onClick={project.retryLocal}>
+              {t("machines.projects.local.retry")}
+            </Button>
+          }
+        >
+          {project.localTrouble.kind === "down" ? (
+            t("machines.projects.local.down", { command: LOCAL_FOLDER_COMMAND })
+          ) : (
+            // The server's words (English): data.
+            <Box component="span" dir="auto">
+              {project.localTrouble.message}
+            </Box>
+          )}
+        </InlineAlert>
       )}
       {open !== null && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
@@ -170,7 +208,19 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
           "& > *": { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" },
         }}
       >
-        {open === null ? (
+        {open === null && project.unavailable !== null ? (
+          <EmptyState
+            tone="notice"
+            action={
+              <Button size="small" variant="outlined" onClick={project.retryLocal}>
+                {t("machines.projects.local.retry")}
+              </Button>
+            }
+            testId="project-local-unavailable"
+          >
+            {t(project.unavailable === "down" ? "machines.projects.local.down" : "machines.projects.local.refused", { command: LOCAL_FOLDER_COMMAND })}
+          </EmptyState>
+        ) : open === null ? (
           <Typography variant="body2" sx={{ color: "text.secondary" }} data-testid="project-loading">
             {t("machines.projects.loading")}
           </Typography>

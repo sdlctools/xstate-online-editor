@@ -5,7 +5,7 @@ entry, `main.ts`, exports the machine; the studio edits it in Monaco (TypeScript
 own types), draws it (the statechart laid out by ELK in the Graph view, the Map, the Linear view) and runs it in a
 simulator seen from any of its actors (the actor picker), its controls grouped by the events' namespaces. It ships
 example projects (`examples/`: Runtime v2, Runtime v1, a starter, an orchestrator), read only, and keeps the
-reader's own clones of them in the browser (IndexedDB). Later it is meant to become the agentic runtime itself.
+reader's own clones of them in the browser (IndexedDB) — or, run locally with `yarn local`, in a folder on disk. Later it is meant to become the agentic runtime itself.
 
 React 19 + TypeScript 7 (Vite 8), MUI 9, react-router 8, i18next (English and Hebrew, right to left), XState 5,
 Vitest 5.
@@ -23,6 +23,25 @@ yarn build        # type-check (tsc -b, the examples included), then the product
 yarn theme:bootstrap ocean   # a new theme: its file, its registry entry, its name in both catalogs
 ```
 
+### Projects in a local folder — `yarn local`
+
+The online version is front only: your projects live in the browser (IndexedDB). Run locally, the studio can also
+keep them **in a folder on disk**, where any editor (or a coding assistant) can work on them too:
+
+```bash
+yarn local                                  # http://127.0.0.1:8892, projects in ./local-projects/ (gitignored, made when missing)
+AGENTIC_STATE_DIR=~/machines yarn local     # another folder: absolute, or relative to the repo
+yarn local --port 8893                      # Vite's flags pass on
+```
+
+`yarn local` is `vite --mode local-folder` (`.env.local-folder` sets `VITE_AGENTIC_STATE_LOCAL=1`; the mode is not
+named `local`, which would collide with Vite's `.env.local`). `AGENTIC_STATE_DIR` can also go in
+`.env.local-folder.local`. The sidebar gets a **Local folder**: each sub-folder holding an `agentic-state.json`
+(`{ "title": "…" }`) or a `main.ts` is a project. **Clone** on an example asks where to put it; a project there is
+edited and saved like one of My projects (no Reset changes), and when one of its files changes on disk, the open
+project reloads. The dev server reads and writes the folder through `/__agentic-state/`, for its own page on this
+machine only (`.claude/rules/local-folder.md`); `yarn dev` and `yarn build` have none of it.
+
 ## What is where
 
 | Path | What |
@@ -33,6 +52,7 @@ yarn theme:bootstrap ocean   # a new theme: its file, its registry entry, its na
 | `src/theme/`, `src/design-system/` | The theme provider and switches; the themes, the theme builder, the components and patterns (`docs/design/`). |
 | `src/locales/en.ts`, `he.ts` | The catalogs; `he` is typed as `typeof en`. |
 | `src/test/` | Vitest setup and helpers. |
+| `plugins/` | The dev server's own plugins: the Local folder's storage (`yarn local`). |
 
 `CLAUDE.md` and `.claude/rules/` have the conventions.
 

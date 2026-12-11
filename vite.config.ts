@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { searchForWorkspaceRoot, type Plugin } from 'vite'
 import { configDefaults, defineConfig } from 'vitest/config'
+import { localFolderStaysOut, localProjectsStorage } from './plugins/localProjectsStorage.ts'
 
 const nodeModules = fileURLToPath(new URL('./node_modules', import.meta.url))
 
@@ -27,7 +28,11 @@ const examplesAreAddresses = (): Plugin => ({
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), examplesAreAddresses()],
+  /*
+    The Local folder (`yarn local`, `.claude/rules/local-folder.md`): its storage on the dev server, mounted only when
+    `VITE_AGENTIC_STATE_LOCAL=1`; and the build's check that none of its code ships.
+  */
+  plugins: [react(), examplesAreAddresses(), localProjectsStorage(), localFolderStaysOut()],
   // The footer's version (`src/globals.d.ts`). Vitest honours `define` too.
   define: { __APP_VERSION__: JSON.stringify(version) },
   /*
@@ -77,12 +82,12 @@ export default defineConfig({
     },
     /*
       Two groups, split by file name so no test moves to join one:
-      - `unit`: every `*.test.ts` — pure logic; none renders (`yarn test:unit`).
+      - `unit`: every `*.test.ts` — pure logic; none renders (`yarn test:unit`); `plugins/`' too.
       - `ui`: every `*.test.tsx` — components and screens on jsdom (`yarn test:ui`).
       `yarn test:run` runs both once; `yarn test` watches.
     */
     projects: [
-      { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts'] } },
+      { extends: true, test: { name: 'unit', include: ['src/**/*.test.ts', 'plugins/**/*.test.ts'] } },
       { extends: true, test: { name: 'ui', include: ['src/**/*.test.tsx'] } },
     ],
     exclude: [...configDefaults.exclude],

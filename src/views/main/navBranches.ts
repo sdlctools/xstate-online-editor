@@ -1,6 +1,7 @@
+import { localFolderSnapshot, subscribeLocalFolder } from "../machines/projects/localFolder";
 import { machineFilesSnapshot, subscribeMachineFiles } from "../machines/projects/machineFiles";
 import { myProjects, subscribeMyProjects } from "../machines/projects/myProjects";
-import { examplesNavBranch, myProjectsNavBranch } from "../machines/projects/projectNav";
+import { examplesNavBranch, localNavBranch, myProjectsNavBranch } from "../machines/projects/projectNav";
 import type { NavFolder } from "./navFolders";
 import type { NavItem } from "./navItems";
 
@@ -20,26 +21,34 @@ export type NavBranch = { folder: NavFolder; items: readonly NavItem[] };
 export const navBranches = (data: NavBranchData = navBranchesSnapshot()): readonly NavBranch[] => [
   // The shipped examples, a folder per project and a route per file (`/examples/<id>/<file>`, `projectNav.ts`).
   examplesNavBranch(undefined, data.machines),
-  // The reader's own projects (`/projects/<id>/<file>`), once there is one.
-  ...[myProjectsNavBranch(data.projects, data.machines)].filter((branch) => branch !== null),
+  // The reader's own projects (`/projects/<id>/<file>`), once there is one; then, under `yarn local` only, the Local
+  // folder's (`/local/<id>/<file>`).
+  ...[myProjectsNavBranch(data.projects, data.machines), localNavBranch(data.local ?? null, data.machines)].filter((branch) => branch !== null),
 ];
 
 /**
- * What the branches are made of that changes: the reader's projects, and which files of every project define a
- * machine (`machineFiles.ts`: a robot icon). Passed down the registries (`navTree(data)`).
+ * What the branches are made of that changes: the reader's projects, the Local folder (`null` when it is off; left
+ * out, off), and which files of every project define a machine (`machineFiles.ts`: a robot icon). Passed down the
+ * registries (`navTree(data)`).
  */
-export type NavBranchData = { projects: ReturnType<typeof myProjects>; machines: ReturnType<typeof machineFilesSnapshot> };
+export type NavBranchData = {
+  projects: ReturnType<typeof myProjects>;
+  local?: ReturnType<typeof localFolderSnapshot>;
+  machines: ReturnType<typeof machineFilesSnapshot>;
+};
 
 /**
  * **What the branches are made of changes while the page is open** (a clone added, renamed, deleted, a file of one;
- * a project's machines found): the sidebar subscribes here (`useSyncExternalStore`) and builds its tree anew when
+ * the Local folder's projects, loaded or changed on disk; a project's machines found): the sidebar subscribes here (`useSyncExternalStore`) and builds its tree anew when
  * the snapshot changes.
  */
 export const subscribeNavBranches = (listener: () => void) => {
   const offProjects = subscribeMyProjects(listener);
+  const offLocal = subscribeLocalFolder(listener);
   const offMachines = subscribeMachineFiles(listener);
   return () => {
     offProjects();
+    offLocal();
     offMachines();
   };
 };
@@ -48,7 +57,8 @@ export const subscribeNavBranches = (listener: () => void) => {
 let lastData: NavBranchData | null = null;
 export const navBranchesSnapshot = (): NavBranchData => {
   const projects = myProjects();
+  const local = localFolderSnapshot();
   const machines = machineFilesSnapshot();
-  if (lastData === null || lastData.projects !== projects || lastData.machines !== machines) lastData = { projects, machines };
+  if (lastData === null || lastData.projects !== projects || lastData.local !== local || lastData.machines !== machines) lastData = { projects, local, machines };
   return lastData;
 };

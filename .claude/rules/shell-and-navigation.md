@@ -88,7 +88,7 @@ A folder tree over the routes. A folder never appears in a URL.
 
 | Layer | File | Owns |
 | --- | --- | --- |
-| Data | `navFolders()` | Folders: `{ id, labelKey, label?, icon, to?, children?, singleEntry?, pinToBottom?, keepFolder? }` |
+| Data | `navFolders()` | Folders: `{ id, labelKey, label?, icon, to?, children?, singleEntry?, pinToBottom?, keepFolder?, hint?, note? }` |
 | Data | `navItems()` | Screens: `{ to, labelKey, label?, icon, folder, keepSearch? }`, in display order |
 | Data | `navBranches()` | Folders made from data: `{ folder, items }`, one folder (sub-folders at any depth) and its generated screens; `folder` joins `navFolders()`, `items` join `navItems()` |
 | Builder | `navTree.ts` | `buildNavTree`, the two folds, `folderPath`, `folderChain`, `navLabelOf` |
@@ -102,8 +102,10 @@ per group (`keepFolder`), in it a **destination folder** per project (its name l
 (`keepSearch`, on a destination folder too: the tab, the view); titles and file names are data labels. A third row,
 **My projects**, joins once the reader has a clone (`/projects/<id>/<file>`): the branches' data changes while the page
 is open, so `Sidebar` subscribes to it (`subscribeNavBranches`) and builds the tree anew (`navTree(data)`); a route
-that had no chain before the data came (a reload at a clone's address) opens its chain then. A new example is a folder
-in `examples/`, nothing here.
+that had no chain before the data came (a reload at a clone's address) opens its chain then. Under `yarn local` only, a
+fourth row, **Local folder** (`localNavBranch`, `local-folder.md`): always drawn then, its tooltip the folder's path
+(`hint`), a folder per project of it (`/local/<id>/<file>`), and a line in it (`note`) when it has none, is loading,
+or its server isn't answering. A new example is a folder in `examples/`, nothing here.
 The rest of the machinery (destination folders, the rail's menus of a destination) is kept and tested over fixture
 trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
 
@@ -118,6 +120,9 @@ trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
   (`aria-current` there), a chevron `IconAction` beside it ("Open/Close <name>", `aria-expanded`) toggles it; being
   on its page opens it (`folderPath` matches a folder's `to`, the folder included). It is never folded into a single
   screen, and on the rail its menu starts with its own page.
+- **A folder's `hint` and `note`**: `hint` is its row's tooltip and accessible description (as a screen's, MUI's
+  `describeChild`); `note` a line of words before its contents (`role="status"`), and on the rail its menu's first,
+  disabled entry. The Local folder uses both.
 - **`pinToBottom`**: a folder rendered at the sidebar's foot under a divider; the rows above scroll, the foot doesn't.
   No shipped folder uses it now.
 - **Settings is not in the sidebar**: it is the app's own chrome, a gear icon at the header's end

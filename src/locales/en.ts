@@ -53,6 +53,16 @@ const en = {
       examples: "Examples",
       /** The reader's own projects, their clones (`projectNav.ts`). */
       myProjects: "My projects",
+      /** The projects of a folder on disk, under `yarn local` (`projectNav.ts`, `localFolder.ts`). */
+      local: "Local folder",
+      /** Its tooltip: `dir` is the folder's path on disk (data). */
+      localHint: "Projects on disk, in {{dir}}",
+      /** A line in it, and its tooltip, while the dev server doesn't answer: `command` is `yarn local`. */
+      localDown: "The local server isn't answering — is {{command}} running?",
+      /** A line in it when the server refused its list: `message` is the server's (English). */
+      localRefused: "The local server refused the list: {{message}}",
+      localLoading: "Reading the folder…",
+      localEmpty: "No project here yet: clone an example into it.",
     },
     settingsAppearance: "Appearance",
   },
@@ -276,6 +286,27 @@ const en = {
       },
       readOnly: "A shipped example: read-only. Clone it to edit.",
       clone: "Clone",
+      /** Under `yarn local`, Clone asks where the clone is kept (`ProjectDialogs.tsx`). */
+      cloneTo: {
+        title: "Clone to where?",
+        label: "Keep the clone in",
+        mine: "My projects",
+        local: "Local folder",
+        mineHelp: "In this browser (IndexedDB), and only in it.",
+        /** Followed by the folder's path. */
+        localHelp: "On disk, as a folder of its own in",
+      },
+      /** A Local folder project's troubles (`ProjectCodePane.tsx`); `command` is `yarn local`. */
+      local: {
+        down: "The local server isn't answering — is {{command}} running?",
+        refused: "The local server refused to list the folder.",
+        notSaved: "Not saved to the local folder",
+        retry: "Retry",
+        /** The open project changed on disk while typing waited to be saved: the disk's version won. */
+        diskWon: "The project changed on disk: the files on disk are open now, and your last typing was dropped.",
+        /** `problem` is the server's words (English). */
+        notCloned: "Not cloned into the local folder: {{problem}}",
+      },
       /** A clone's first title; `title` is the example's. Then `cloneTitleN`, from 2. */
       cloneTitle: "{{title}} (yours)",
       cloneTitleN: "{{title}} (yours {{n}})",
@@ -322,6 +353,8 @@ const en = {
         action: "Delete {{file}}",
         title: "Delete {{file}}?",
         message: "The file is removed from the project. Reset changes brings back a file the project was made with.",
+        /** A Local folder project's: there is no Reset changes. */
+        messageLocal: "The file is deleted from the project's folder on disk.",
         confirm: "Delete",
       },
       renameProject: {
@@ -335,6 +368,7 @@ const en = {
         action: "Delete project",
         title: "Delete “{{title}}”?",
         message: "The project and its files are deleted from this browser. The example it was cloned from stays.",
+        messageLocal: "The project's files are deleted from the local folder on disk; anything else in its folder stays.",
         confirm: "Delete",
       },
       fileName: {

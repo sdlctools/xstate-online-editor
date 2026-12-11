@@ -486,7 +486,7 @@ describe("the Code tab's tabs", () => {
     const project = within(nav()).getByRole("link", { name: "Draft: the station, gates and runs by request" });
     expect(within(project).getByTestId("FolderRoundedIcon")).toBeInTheDocument();
     expect(within(project).queryByTestId("DataObjectRoundedIcon")).not.toBeInTheDocument();
-    expect(within(within(nav()).getByRole("link", { name: "main.ts" })).getByTestId("PlayCircleOutlineRoundedIcon")).toBeInTheDocument();
+    expect(within(within(nav()).getByRole("link", { name: "main.ts" })).getByTestId("SmartToyRoundedIcon")).toBeInTheDocument();
   });
 
   it("draws a file that defines a machine as a robot, saying which in its tooltip; the others as text, the entry as the entry", async () => {
@@ -498,7 +498,7 @@ describe("the Code tab's tabs", () => {
       expect(within(file(name)).getByTestId("DescriptionOutlinedIcon")).toBeInTheDocument();
       expect(file(name)).not.toHaveAccessibleDescription();
     }
-    expect(within(file("main.ts")).getByTestId("PlayCircleOutlineRoundedIcon")).toBeInTheDocument();
+    expect(within(file("main.ts")).getByTestId("SmartToyRoundedIcon")).toBeInTheDocument();
     expect(within(file("main.ts")).queryByTestId("SmartToyOutlinedIcon")).not.toBeInTheDocument();
     // The name stays the path; the tooltip is its description.
     expect(file("station.ts")).toHaveAccessibleDescription("station.ts — defines a machine: station");

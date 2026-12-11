@@ -40,6 +40,20 @@ export function fileNameProblem(name: string, files: ProjectFiles, current?: str
   return null;
 }
 
+/** The type a new file is when its name gives none. */
+export const DEFAULT_EXTENSION = ".ts";
+
+/**
+ * A new file's name as it will be made: trimmed, and given {@link DEFAULT_EXTENSION} when its last segment has no `.`
+ * at all (`api` → `api.ts`, `lib/utils` → `lib/utils.ts`). A name with a type of its own, a wrong one included, is
+ * left for {@link fileNameProblem} to judge; an empty one, or one ending in `/`, stays as it is.
+ */
+export function withDefaultExtension(name: string): string {
+  const path = name.trim();
+  const file = path.slice(path.lastIndexOf("/") + 1);
+  return file === "" || file.includes(".") ? path : `${path}${DEFAULT_EXTENSION}`;
+}
+
 /** The files with `path` added, empty. */
 export const withFile = (files: ProjectFiles, path: string, text = ""): Record<string, string> => ({ ...files, [path]: text });
 

@@ -246,6 +246,8 @@ const he: typeof en = {
       filesLabel: "הקבצים הפתוחים של הפרויקט",
       entryMark: "(כניסה)",
       closeFile: "סגירת {{file}}",
+      closeFileHint: "סגירת {{file}} (Delete)",
+      breadcrumbs: "איפה הקובץ",
       editorLabel: "הקוד של {{file}}",
       errorPlace: "{{file}}, שורה {{line}}, עמודה {{column}}",
       errorPlaceLine: "{{file}}, שורה {{line}}",
@@ -259,6 +261,7 @@ const he: typeof en = {
       },
       newFile: {
         action: "קובץ חדש",
+        cloneFirst: "שכפלו אותה כדי להוסיף קבצים",
         title: "קובץ חדש",
         confirm: "יצירה",
       },

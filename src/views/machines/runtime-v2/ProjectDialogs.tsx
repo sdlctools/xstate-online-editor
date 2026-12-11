@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "../../../design-system/components/dialogs";
 import { TextInputField } from "../../../design-system/components/forms";
-import { fileNameProblem } from "../projects/projectFiles";
+import { fileNameProblem, withDefaultExtension } from "../projects/projectFiles";
 import type { OpenProjectApi } from "./useOpenProject";
 
 /** The question open, if any: a name to give, or an operation to confirm. */
@@ -75,8 +75,9 @@ function NameDialog({
 }
 
 /**
- * **The project's questions** (`ProjectCodePane`'s): a file's name (new, renamed), the project's name, and the
- * confirmations before what can't be undone — Reset changes, a file deleted, the project deleted.
+ * **The project's questions** (`ProjectCodePane`'s): a file's name (new — `.ts` when it names no type — or renamed),
+ * the project's name, and the confirmations before what can't be undone — Reset changes, a file deleted, the project
+ * deleted.
  */
 export default function ProjectDialogs({ dialog, onClose, project }: { dialog: ProjectDialog | null; onClose: () => void; project: OpenProjectApi }) {
   const { t } = useTranslation();
@@ -95,9 +96,10 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
           label={t("machines.projects.fileName.label")}
           confirm={t("machines.projects.newFile.confirm")}
           initial=""
-          problemOf={fileProblem()}
+          // A name with no type is a TypeScript file's (`api` → `api.ts`), judged and made as such.
+          problemOf={(name) => fileProblem()(withDefaultExtension(name))}
           monospace
-          onDone={project.addFile}
+          onDone={(name) => project.addFile(withDefaultExtension(name))}
           onClose={onClose}
           testId="project-new-file"
         />

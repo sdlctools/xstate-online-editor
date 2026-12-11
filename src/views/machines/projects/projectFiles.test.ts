@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cloneTitle, fileNameProblem, filesDiffer, orderedPaths, withFile, without, withRenamed } from "./projectFiles";
+import { cloneTitle, fileNameProblem, filesDiffer, orderedPaths, withDefaultExtension, withFile, without, withRenamed } from "./projectFiles";
 
 const files = { "main.ts": "m", "station.ts": "s", "lib/utils.ts": "u" };
 
@@ -16,6 +16,19 @@ describe("a project's file names", () => {
     // A file being renamed may keep its own name; another's is still taken.
     expect(fileNameProblem("station.ts", files, "station.ts")).toBeNull();
     expect(fileNameProblem("main.ts", files, "station.ts")).toBe("taken");
+  });
+});
+
+describe("a new file's name", () => {
+  it("is a TypeScript file when it names no type, and as typed otherwise", () => {
+    expect(withDefaultExtension("api")).toBe("api.ts");
+    expect(withDefaultExtension("  lib/utils ")).toBe("lib/utils.ts");
+    expect(withDefaultExtension("data.json")).toBe("data.json");
+    expect(withDefaultExtension("notes.md")).toBe("notes.md");
+    expect(withDefaultExtension("")).toBe("");
+    expect(withDefaultExtension("lib/")).toBe("lib/");
+    // The name it gives is judged as any other: `station` is taken once it is `station.ts`.
+    expect(fileNameProblem(withDefaultExtension("station"), files)).toBe("taken");
   });
 });
 

@@ -10,6 +10,7 @@ import { appRoutes } from "../../../routes";
 import { renderApp } from "../../../test/renderApp";
 import { LEGACY_CODE_STORAGE_KEY } from "../projects/migration";
 import { myProjects, projectStore } from "../projects/myProjects";
+import { SHIPPED_PROJECTS } from "../projects/shipped";
 import { SNAPSHOT_STORAGE_KEY } from "./storage";
 
 // CodeMirror measures text ranges, which jsdom lays out no more than anything else.
@@ -35,6 +36,10 @@ const sidebar = () => screen.getByRole("region", { name: "Controls sidebar" });
 const nav = () => screen.getByRole("navigation", { name: "Main navigation" });
 const editor = (file = "main.ts") => screen.findByRole("textbox", { name: `The code of ${file}` });
 const fileTabs = () => screen.getByRole("tablist", { name: "The project's open files" });
+const tabNames = () => within(fileTabs()).getAllByRole("tab").map((tab) => tab.textContent);
+const trail = () => screen.getByRole("navigation", { name: "Where the file is" });
+/** The trail's steps as read: its crumbs, then the file on screen. */
+const trailText = () => within(trail()).getAllByRole("listitem").map((item) => item.textContent);
 const group = (name: string) => within(controls()).getByRole("group", { name });
 const picker = () => screen.getByRole("combobox", { name: "Actor" });
 const state = () => screen.getByTestId("playground-tabs-state");
@@ -99,7 +104,9 @@ describe("Runtime v2", () => {
     expect(code).toHaveAttribute("aria-readonly", "true");
     expect(screen.getByTestId("project-read-only")).toHaveTextContent("A shipped example: read-only. Clone it to edit.");
     expect(screen.getByRole("button", { name: "Clone" })).toBeEnabled();
-    expect(screen.getByTestId("project-title")).toHaveTextContent("Draft: the station, gates and runs by request");
+    expect(trailText()).toEqual(["Examples", "Runtime v2", "Draft: the station, gates and runs by request", "main.ts"]);
+    // The entry's tab alone: a tab is a file opened, not every file of the project.
+    expect(tabNames()).toEqual(["main.ts (entry)"]);
     expect(within(fileTabs()).getByRole("tab", { name: "main.ts (entry)" })).toHaveAttribute("aria-selected", "true");
     // No way to close the entry, and nothing a clone has.
     expect(screen.queryByRole("button", { name: "Close main.ts" })).not.toBeInTheDocument();
@@ -234,6 +241,10 @@ describe("a shipped example's address", () => {
     expect(await screen.findByRole("button", { name: "שכפול" }, { timeout: 10000 })).toBeInTheDocument();
     expect(screen.getByTestId("project-read-only")).toHaveTextContent("דוגמה מובנית: לקריאה בלבד. שכפלו אותה כדי לערוך.");
     expect(await screen.findByRole("textbox", { name: "הקוד של main.ts" })).toHaveAttribute("aria-readonly", "true");
+    // The trail in the reader's words, the title and the file as written (the order mirrors with the page).
+    const trail = screen.getByRole("navigation", { name: "איפה הקובץ" });
+    expect(within(trail).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["דוגמאות", "יסודות", "התחלה: מצבים, תנאי, מצב הורה", "main.ts"]);
+    expect(screen.getByRole("button", { name: "שכפלו אותה כדי להוסיף קבצים" })).toBeDisabled();
   });
 });
 
@@ -244,7 +255,7 @@ describe("a clone", () => {
     const id = await cloneIt(user, router);
     expect(router.state.location.pathname).toBe(`/projects/${id}/main.ts`);
     expect(router.state.location.search).toBe("?tab=code");
-    expect(screen.getByTestId("project-title")).toHaveTextContent(`${STARTER_TITLE} (yours)`);
+    expect(trailText()).toEqual(["My projects", `${STARTER_TITLE} (yours)`, "main.ts"]);
     expect(await editor()).not.toHaveAttribute("aria-readonly");
     expect(within(nav()).getByRole("button", { name: "My projects" })).toHaveAttribute("aria-expanded", "true");
     expect(within(nav()).getByRole("link", { name: `${STARTER_TITLE} (yours)` })).toHaveAttribute("href", `/projects/${id}?tab=code`);
@@ -370,7 +381,7 @@ describe("a clone", () => {
     await user.type(title, "My machine");
     await user.click(screen.getByRole("button", { name: "Rename" }));
     expect(within(nav()).getByRole("link", { name: "My machine" })).toHaveAttribute("href", `/projects/${id}?tab=code`);
-    expect(screen.getByTestId("project-title")).toHaveTextContent("My machine");
+    expect(within(trail()).getByRole("link", { name: "My machine" })).toHaveAttribute("href", `/projects/${id}?tab=code`);
 
     await fromMenu(user, "Delete project");
     await user.click(await screen.findByRole("button", { name: "Delete" }));
@@ -382,6 +393,106 @@ describe("a clone", () => {
   it("goes back to the home page for a project the reader has not", async () => {
     const { router } = await openPage("", "/projects/nothing/main.ts");
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+  });
+});
+
+describe("the Code tab's tabs and trail", () => {
+  it("opens a tab per file opened; the entry's has no ×, any other closes by its ×, Delete or a middle click", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/runtime-v2");
+    await editor();
+    expect(tabNames()).toEqual(["main.ts (entry)"]);
+    expect(screen.queryByTestId("project-close-tab-main.ts")).not.toBeInTheDocument();
+    for (const file of ["station.ts", "events.ts", "ids.ts"]) await user.click(within(nav()).getByRole("link", { name: file }));
+    expect(tabNames()).toEqual(["main.ts (entry)", "station.ts", "events.ts", "ids.ts"]);
+    expect(router.state.location.pathname).toBe("/examples/runtime-v2/ids.ts");
+
+    // The ×, on the tab on screen: its neighbour takes over, at its address.
+    await user.click(screen.getByTestId("project-close-tab-ids.ts"));
+    expect(router.state.location.pathname).toBe("/examples/runtime-v2/events.ts");
+    expect(router.state.location.search).toBe("?tab=code");
+    expect(tabNames()).toEqual(["main.ts (entry)", "station.ts", "events.ts"]);
+    expect(within(fileTabs()).getByRole("tab", { name: "events.ts" })).toHaveAttribute("aria-selected", "true");
+    expect(await editor("events.ts")).toBeInTheDocument();
+
+    // Delete, on the tab with the focus: closed, the focus on the tab before it (now on screen).
+    within(fileTabs()).getByRole("tab", { name: "events.ts" }).focus();
+    await user.keyboard("{Delete}");
+    expect(router.state.location.pathname).toBe("/examples/runtime-v2/station.ts");
+    expect(tabNames()).toEqual(["main.ts (entry)", "station.ts"]);
+    expect(within(fileTabs()).getByRole("tab", { name: "station.ts" })).toHaveFocus();
+    // The entry's tab ignores it.
+    await user.keyboard("{ArrowLeft}");
+    expect(within(fileTabs()).getByRole("tab", { name: "main.ts (entry)" })).toHaveFocus();
+    await user.keyboard("{Delete}");
+    expect(tabNames()).toEqual(["main.ts (entry)", "station.ts"]);
+
+    // A middle click: a tab not on screen closes, the address left where it is; the one on screen hands over.
+    await user.click(within(nav()).getByRole("link", { name: "ids.ts" }));
+    expect(tabNames()).toEqual(["main.ts (entry)", "station.ts", "ids.ts"]);
+    await user.pointer({ keys: "[MouseMiddle]", target: within(fileTabs()).getByRole("tab", { name: "station.ts" }) });
+    expect(tabNames()).toEqual(["main.ts (entry)", "ids.ts"]);
+    expect(router.state.location.pathname).toBe("/examples/runtime-v2/ids.ts");
+    await user.pointer({ keys: "[MouseMiddle]", target: within(fileTabs()).getByRole("tab", { name: "ids.ts" }) });
+    expect(tabNames()).toEqual(["main.ts (entry)"]);
+    expect(router.state.location.pathname).toBe("/examples/runtime-v2/main.ts");
+    await expectNoAxeViolations(screen.getByRole("main"));
+  });
+
+  it("offers New file on a clone, which makes the file (a .ts when it names no type) and opens it in a tab", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/starter");
+    // On an example the + is off, saying why, as the read-only line does; it opens nothing.
+    const off = await screen.findByRole("button", { name: "Clone it to add files" });
+    expect(off).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "New file" })).not.toBeInTheDocument();
+
+    const id = await cloneIt(user, router);
+    // One New file, at the end of the tabs: none of its own in the header any more.
+    expect(screen.getAllByRole("button", { name: "New file" })).toHaveLength(1);
+    await newFile(user, "lib/helpers");
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${id}/lib/helpers.ts`));
+    expect(Object.keys(projectStore().get(id)!.files)).toEqual(["main.ts", "lib/helpers.ts"]);
+    expect(tabNames()).toEqual(["main.ts (entry)", "lib/helpers.ts"]);
+    expect(within(fileTabs()).getByRole("tab", { name: "lib/helpers.ts" })).toHaveAttribute("aria-selected", "true");
+    expect(trailText()).toEqual(["My projects", `${STARTER_TITLE} (yours)`, "lib/helpers.ts"]);
+  });
+
+  it("shows where the file is: an example's group, a clone's My projects, a Settle machine's; the project opens its entry", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/runtime-v2/station.ts");
+    await editor("station.ts");
+    expect(trailText()).toEqual(["Examples", "Runtime v2", "Draft: the station, gates and runs by request", "station.ts"]);
+    // Examples and the group have no page of their own: words, not links. The file is where the reader is.
+    expect(within(trail()).getAllByRole("link").map((link) => link.textContent)).toEqual(["Draft: the station, gates and runs by request"]);
+    expect(screen.getByTestId("project-breadcrumbs-current")).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("playground-compiled")).toHaveTextContent(/^TypeScript project: \d+ states$/);
+    await user.click(within(trail()).getByRole("link", { name: "Draft: the station, gates and runs by request" }));
+    expect(router.state.location.pathname).toBe("/examples/runtime-v2");
+    expect(router.state.location.search).toBe("?tab=code");
+    expect(await editor()).toBeInTheDocument();
+    expect(trailText().at(-1)).toBe("main.ts");
+
+    const settle = SHIPPED_PROJECTS.find((project) => project.group === "settle")!;
+    await router.navigate(`/examples/${settle.id}?tab=code`);
+    await waitFor(() => expect(trailText()).toEqual(["Examples", "Settle machines", settle.title.en, "main.ts"]));
+    expect(within(trail()).getByRole("link", { name: settle.title.en })).toHaveAttribute("href", `/examples/${settle.id}?tab=code`);
+
+    await router.navigate("/examples/starter?tab=code");
+    // Its files in (the trail knows the title before): Clone has something to copy.
+    await waitFor(async () => expect(EditorView.findFromDOM(await editor())!.state.doc.toString()).toBe(STARTER));
+    const id = await cloneIt(user, router);
+    expect(trailText()).toEqual(["My projects", `${STARTER_TITLE} (yours)`, "main.ts"]);
+    expect(within(trail()).getByRole("link", { name: `${STARTER_TITLE} (yours)` })).toHaveAttribute("href", `/projects/${id}?tab=code`);
+  });
+
+  it("draws a project in the sidebar as a folder, its entry as the file that runs", async () => {
+    await openPage("", "/examples/runtime-v2");
+    const project = within(nav()).getByRole("link", { name: "Draft: the station, gates and runs by request" });
+    expect(within(project).getByTestId("FolderRoundedIcon")).toBeInTheDocument();
+    expect(within(project).queryByTestId("DataObjectRoundedIcon")).not.toBeInTheDocument();
+    expect(within(within(nav()).getByRole("link", { name: "main.ts" })).getByTestId("PlayCircleOutlineRoundedIcon")).toBeInTheDocument();
+    expect(within(within(nav()).getByRole("link", { name: "station.ts" })).getByTestId("DescriptionOutlinedIcon")).toBeInTheDocument();
   });
 });
 

@@ -31,7 +31,7 @@ Each section is a folder with an `index.ts` that is its **whole public surface**
 | Feedback | `InlineAlert`, `SnackbarProvider` (+ `useSnackbar`), `StateBadge` (+ `STATE_PALETTE`, `STATE_ICON`) | [feedback.md](./sections/feedback.md) |
 | States | `EmptyState` | [states.md](./sections/states.md) |
 | Toolbars | `IconAction`, `PopoverIconAction`, `FloatingAction`, `ActionBar` | [toolbars.md](./sections/toolbars.md) |
-| Navigation | `NavDrawer`, `NavRail` | [navigation.md](./sections/navigation.md) |
+| Navigation | `Breadcrumbs`, `NavDrawer`, `NavRail` | [navigation.md](./sections/navigation.md) |
 | Tabs | `PanelTabs` | [tabs.md](./sections/tabs.md) |
 | Menus | `AnchoredMenu` | [menus.md](./sections/menus.md) |
 | Content | `CodeBlock` | [content.md](./sections/content.md) |

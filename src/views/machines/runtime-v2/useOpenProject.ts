@@ -244,6 +244,8 @@ export function useOpenProject() {
     project: current,
     /** Its title in the reader's words: an example's from its `settle.json`, a clone's as written. */
     title: stored?.title ?? (shipped === undefined ? undefined : localizedText(shipped.title, asAppLanguage(i18n.language))),
+    /** A shipped example's group, the folder it sits in under Examples (`EXAMPLE_GROUPS`); none for a clone. */
+    group: shipped?.group,
     /** A clone's files differ from its origin's: Reset changes has something to undo. */
     changed: current !== null && stored !== undefined && filesDiffer(current.files, stored.origin.files),
     files: current === null ? [] : orderedPaths(Object.keys(current.files)),

@@ -277,7 +277,12 @@ const en = {
       filesLabel: "The project's open files",
       /** After the entry's name in its tab. */
       entryMark: "(entry)",
+      /** The Close button after the tabs (seen while it has the focus), for the file on screen. */
       closeFile: "Close {{file}}",
+      /** A tab's ×, under the pointer: the key closes it too. */
+      closeFileHint: "Close {{file}} (Delete)",
+      /** The Code tab's trail: Examples › <group> › <project> › <file>. */
+      breadcrumbs: "Where the file is",
       editorLabel: "The code of {{file}}",
       /** The error's button: it opens the file at that place. */
       errorPlace: "{{file}}, line {{line}}, column {{column}}",
@@ -292,6 +297,8 @@ const en = {
       },
       newFile: {
         action: "New file",
+        /** The + at the end of the tabs, on a shipped example (read only). */
+        cloneFirst: "Clone it to add files",
         title: "New file",
         confirm: "Create",
       },

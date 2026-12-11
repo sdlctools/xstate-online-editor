@@ -2,6 +2,21 @@
 
 Moving between places. Import from `components/navigation`.
 
+## Breadcrumbs
+
+- **Purpose** — where the reader is in a nested tree: MUI's `Breadcrumbs`,
+  every step above a link-styled button (or a real link), the current place
+  text with `aria-current="page"`, names `dir="auto"`.
+- **Props** — `crumbs: { id, label, onClick?, link?, plain? }[]` (`plain`: a
+  step with no place of its own — a category — shown as text), `current`,
+  `ariaLabel`, `separator?` (default `/`), `testId` (each crumb
+  `<testId>-<id>`, the current one `-current`), `currentComponent?` (the
+  element the current place is — `"h1"` where the trail is a screen's title,
+ , and then it wraps anywhere; default a `p`).
+- **Variations** — a nested folder; the top alone; a chevron separator with
+  the steps as links; as a list screen's title (`ListScreenHeader`'s
+  `heading`, its current crumb the `h1`).
+
 ## NavDrawer
 
 - **Purpose** — a navigation sheet: what a rail becomes under a narrow window

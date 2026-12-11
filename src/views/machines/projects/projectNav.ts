@@ -6,11 +6,11 @@
  *   renamed or deleted, or a file of one, shows at once (the sidebar subscribes to the store, `navBranches.ts`).
  *
  * A project's folder is a destination of its own (`to`: its entry), so its name opens it and its chevron opens the
- * folder; each file is a screen at its own address. Every link keeps the page's query (the tab, the view).
+ * folder; it is drawn as the folder it is (the groups' icon), its entry as the file that runs. Each file is a screen at
+ * its own address. Every link keeps the page's query (the tab, the view).
  */
 import type { SvgIconComponent } from "@mui/icons-material";
 import AccountTreeRoundedIcon from "@mui/icons-material/AccountTreeRounded";
-import DataObjectRoundedIcon from "@mui/icons-material/DataObjectRounded";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
 import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
 import FolderSpecialRoundedIcon from "@mui/icons-material/FolderSpecialRounded";
@@ -48,11 +48,14 @@ const fileItem = (kind: ProjectKind, id: string, path: string, folder: string): 
   keepSearch: true,
 });
 
+/** A project's icon in the sidebar: a folder, as the groups' (a project is a folder of files). */
+export const PROJECT_ICON: SvgIconComponent = FolderRoundedIcon;
+
 /** A project as a folder of the sidebar, a destination of its own (its entry), its files as its screens. */
-function projectFolder(kind: ProjectKind, id: string, label: LocalizedText, paths: readonly string[], parent: string, icon: SvgIconComponent, items: NavItem[]): NavFolder {
+function projectFolder(kind: ProjectKind, id: string, label: LocalizedText, paths: readonly string[], parent: string, items: NavItem[]): NavFolder {
   const folder = `${parent}/${id}`;
   for (const path of paths) items.push(fileItem(kind, id, path, folder));
-  return { id: folder, labelKey: "nav.project", label, icon, to: projectRoute(kind, id), keepSearch: true, keepFolder: true };
+  return { id: folder, labelKey: "nav.project", label, icon: PROJECT_ICON, to: projectRoute(kind, id), keepSearch: true, keepFolder: true };
 }
 
 /** **The Examples branch**: a folder per group, in {@link EXAMPLE_GROUPS}' order, a folder per project in it. */
@@ -62,7 +65,7 @@ export function examplesNavBranch(projects: readonly ShippedProject[] = SHIPPED_
   const ungrouped: NavFolder[] = [];
   for (const project of projects) {
     if (project.group === undefined) {
-      ungrouped.push(projectFolder("example", project.id, project.title, project.files, EXAMPLES_FOLDER_ID, DataObjectRoundedIcon, items));
+      ungrouped.push(projectFolder("example", project.id, project.title, project.files, EXAMPLES_FOLDER_ID, items));
       continue;
     }
     const id = `${EXAMPLES_FOLDER_ID}/${project.group}`;
@@ -71,7 +74,7 @@ export function examplesNavBranch(projects: readonly ShippedProject[] = SHIPPED_
       group = { id, labelKey: EXAMPLE_GROUPS[project.group], icon: FolderRoundedIcon, keepFolder: true, children: [] };
       groups.push(group);
     }
-    group.children!.push(projectFolder("example", project.id, project.title, project.files, id, DataObjectRoundedIcon, items));
+    group.children!.push(projectFolder("example", project.id, project.title, project.files, id, items));
   }
   return { folder: { id: EXAMPLES_FOLDER_ID, labelKey: "nav.folders.examples", icon: AccountTreeRoundedIcon, children: [...groups, ...ungrouped] }, items };
 }
@@ -86,7 +89,7 @@ export function myProjectsNavBranch(projects: readonly StoredProject[]): NavBran
   const items: NavItem[] = [];
   const children = projects.map((project) => {
     const paths = orderedPaths(Object.keys(project.files));
-    return projectFolder("mine", project.id, { en: project.title, he: project.title }, paths, MY_PROJECTS_FOLDER_ID, DataObjectRoundedIcon, items);
+    return projectFolder("mine", project.id, { en: project.title, he: project.title }, paths, MY_PROJECTS_FOLDER_ID, items);
   });
   return { folder: { id: MY_PROJECTS_FOLDER_ID, labelKey: "nav.folders.myProjects", icon: FolderSpecialRoundedIcon, children }, items };
 }

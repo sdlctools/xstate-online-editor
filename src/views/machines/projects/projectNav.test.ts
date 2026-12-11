@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
+import PlayCircleOutlineRoundedIcon from "@mui/icons-material/PlayCircleOutlineRounded";
 
 import { folderPath, navTree, type NavTreeNode } from "../../main/navTree";
 import { EXAMPLES_FOLDER_ID, examplesNavBranch, MY_PROJECTS_FOLDER_ID, myProjectsNavBranch, projectRoute } from "./projectNav";
@@ -36,6 +38,11 @@ describe("the Examples branch", () => {
       ["examples/orchestration", "machines.projects.groups.orchestration", [["examples/orchestration/b", "/examples/b", true, { en: "b" }]]],
       ["examples/d", "nav.project", undefined],
     ]);
+    // A project is a folder, drawn as the groups are; its entry keeps the icon of the file that runs.
+    expect(branch.folder.children?.[0].icon).toBe(FolderRoundedIcon);
+    expect(branch.folder.children?.flatMap((folder) => (folder.children ?? [folder]).map((sub) => sub.icon))).toEqual(Array(4).fill(FolderRoundedIcon));
+    expect(branch.items.filter((item) => item.to.endsWith("/main.ts")).every((item) => item.icon === PlayCircleOutlineRoundedIcon)).toBe(true);
+    expect(branch.items.find((item) => item.to === "/examples/a/x.ts")?.icon).not.toBe(PlayCircleOutlineRoundedIcon);
     expect(branch.items.map((item) => [item.to, item.folder, item.label, item.keepSearch])).toEqual([
       ["/examples/a/main.ts", "examples/basics/a", { en: "main.ts" }, true],
       ["/examples/a/x.ts", "examples/basics/a", { en: "x.ts" }, true],
@@ -94,6 +101,7 @@ describe("the My projects branch", () => {
       ["projects/p1", "/projects/p1", { en: "Starter (yours)", he: "Starter (yours)" }],
       ["projects/p2", "/projects/p2", { en: "שלי", he: "שלי" }],
     ]);
+    expect(branch.folder.children?.map((folder) => folder.icon)).toEqual([FolderRoundedIcon, FolderRoundedIcon]);
     expect(branch.items.map((item) => item.to)).toEqual(["/projects/p1/main.ts", "/projects/p1/lib/a.ts", "/projects/p2/main.ts"]);
   });
 });

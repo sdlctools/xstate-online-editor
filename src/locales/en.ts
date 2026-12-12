@@ -72,6 +72,10 @@ const en = {
     collapseNav: "Collapse navigation",
     settings: "Settings",
     expandNav: "Expand navigation",
+    /** The header's link to the repository (`views/main/repository.ts`). */
+    github: "xstate-online-editor on GitHub",
+    /** The version badge beside the brand: a link to that version's release notes on GitHub. */
+    releaseNotes: "Release notes for v{{version}}",
   },
   /** Each language's name in this catalog's language — the language switch's list. */
   language: {

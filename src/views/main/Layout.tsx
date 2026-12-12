@@ -4,6 +4,7 @@ import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Toolbar from '@mui/material/Toolbar';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import GitHubIcon from '@mui/icons-material/GitHub';
 import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded';
 import { Link as RouterLink, Outlet, useLocation, useMatches } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +20,7 @@ import { useShellCompact } from './shellCompact';
 import { asksCollapsedSidebar, asksExpandedSidebar, screenIdOf, sidebarScopeOf } from './routeHandle';
 import { folderContents } from './navTree';
 import { BrandLink } from './BrandLink';
+import { REPOSITORY_URL } from './repository';
 import { SkipLink } from './SkipLink';
 import { useShellPage } from './shellPage';
 import { useSidebarCollapsed } from './sidebarState';
@@ -71,6 +73,14 @@ const Header = ({ compact, onOpenNav }: { compact: boolean; onOpenNav: () => voi
                 <BrandLink compact={compact} />
 
                 <Stack direction="row" spacing={compact ? 0.5 : 1} sx={{ alignItems: 'center' }}>
+                    {/* The repository (`repository.ts`), in a new tab: the editor stays as it is. */}
+                    <IconAction
+                        label={t('shell.github')}
+                        link={{ href: REPOSITORY_URL, target: '_blank', rel: 'noopener noreferrer' }}
+                        testId="layout-github-link"
+                    >
+                        <GitHubIcon fontSize="small" />
+                    </IconAction>
                     {/* Under the breakpoint, the language's short code. */}
                     <LanguageSwitch compact={compact} />
                     <ColorModeIconDropdown />

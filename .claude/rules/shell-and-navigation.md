@@ -17,7 +17,7 @@ machinery.
 
 ```text
 SkipLink                         first tab stop, visually hidden until focused; moves focus to <main>
-Header (AppBar)                  [menu button, compact only] brand link to "/" ... LanguageSwitch, ColorModeIconDropdown, Settings
+Header (AppBar)                  [menu button, compact only] brand link to "/", version badge ... GitHub, LanguageSwitch, ColorModeIconDropdown, Settings
 row
   sidebar rail, 280 px (56 px collapsed)  or, under the breakpoint, NavDrawer opened from the header (same <SideBar/> inside)
   <main id="main-content">       the screen; it scrolls, not the window; p: { xs: 2, md: 3 }
@@ -37,7 +37,10 @@ Footer                           only when SHELL_OPTIONS.footer (off here): the 
 - The root box is `height: 100vh; overflow: hidden`, and every flex child that must shrink has `minHeight: 0` /
   `minWidth: 0`. Remove one and the row grows past the viewport instead of scrolling inside `<main>`.
 - Under the breakpoint the brand name is `visuallyHidden`, not removed: it stays the home link's accessible name.
-  The brand is `BrandLink.tsx` (the logo icon is there), the skip link `SkipLink.tsx`.
+  The brand is `BrandLink.tsx`: the logo (`AppLogo.tsx`, line art in the text's colour; `public/favicon.svg` is the
+  same drawing) and the name, a link home, then the version (`__APP_VERSION__`), a pill linking to its release notes
+  on GitHub. The header's GitHub link and the release URL come from `repository.ts`; both open in a new tab. The skip
+  link is `SkipLink.tsx`.
 
 What the shell owes a page is one hook, `useShellPage()` (`shellPage.tsx`): the head (`DocumentHead`: `<title>` and
 the description), the title, `main`'s id / ref / name, the hidden `h1` unless the screen renders its own, the skip

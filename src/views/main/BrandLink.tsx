@@ -1,64 +1,75 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import AppsRoundedIcon from '@mui/icons-material/AppsRounded';
 import { Link as RouterLink } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { visuallyHidden } from '../../design-system/components/a11y';
+import { AppLogo } from './AppLogo';
+import { releaseUrl } from './repository';
 
 /**
- * **The brand** — the app's mark and name, a link home, at the start of both
- * layouts' headers (`Layout.tsx`, `FullPageLayout.tsx`). It pushes whatever
- * follows it to the bar's far end, in whichever direction that is. The mark
- * is the app's logo: replace `AppsRoundedIcon` when a new app starts
- * (`CLAUDE.md`, "Starting a new app").
+ * **The brand** — the app's logo and name, a link home, then the version, a link to its release notes on GitHub; at
+ * the start of the header (`Layout.tsx`). It pushes whatever follows it to the bar's far end, in whichever direction
+ * that is. The logo is `AppLogo`, in the text's colour; the version is `package.json`'s (`__APP_VERSION__`).
  */
 export const BrandLink = ({ compact }: { compact: boolean }) => {
     const { t } = useTranslation();
     return (
-        <Box
-            component={RouterLink}
-            to="/"
-            data-testid="layout-brand-link"
-            sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 1.25,
-                color: 'text.primary',
-                textDecoration: 'none',
-                minWidth: 0,
-                marginInlineEnd: 'auto',
-            }}
-        >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, minWidth: 0, marginInlineEnd: 'auto' }}>
             <Box
-                aria-hidden
+                component={RouterLink}
+                to="/"
+                data-testid="layout-brand-link"
                 sx={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 1,
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                    bgcolor: 'primary.main',
-                    color: 'primary.contrastText',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    color: 'text.primary',
+                    textDecoration: 'none',
+                    minWidth: 0,
                 }}
             >
-                <AppsRoundedIcon fontSize="small" />
+                <AppLogo aria-hidden sx={{ fontSize: 30, flexShrink: 0 }} />
+                {/*
+                    Under the breakpoint the name goes out of sight rather than
+                    away: the logo alone is the home link, and the words stay its
+                    accessible name.
+                */}
+                <Typography
+                    component="span"
+                    sx={{
+                        fontWeight: 800,
+                        letterSpacing: '-0.01em',
+                        ...(compact ? visuallyHidden : {}),
+                    }}
+                >
+                    {t('app.brandText')}
+                </Typography>
             </Box>
-            {/*
-                Under the breakpoint the name goes out of sight rather than
-                away: the mark alone is the home link, and the words stay its
-                accessible name.
-            */}
-            <Typography
-                component="span"
+            <Box
+                component="a"
+                href={releaseUrl(__APP_VERSION__)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={t('shell.releaseNotes', { version: __APP_VERSION__ })}
+                data-testid="layout-version-link"
+                dir="ltr"
                 sx={{
-                    fontWeight: 800,
-                    letterSpacing: '-0.01em',
-                    ...(compact ? visuallyHidden : {}),
+                    flexShrink: 0,
+                    paddingInline: 0.875,
+                    paddingBlock: 0.25,
+                    fontSize: 12,
+                    fontWeight: 500,
+                    lineHeight: 1.4,
+                    color: 'text.secondary',
+                    border: 1,
+                    borderColor: 'divider',
+                    borderRadius: 99,
+                    textDecoration: 'none',
+                    '&:hover': { color: 'text.primary', borderColor: 'text.secondary' },
                 }}
             >
-                {t('app.brandText')}
-            </Typography>
+                v{__APP_VERSION__}
+            </Box>
         </Box>
     );
 };

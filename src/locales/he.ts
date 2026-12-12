@@ -52,6 +52,8 @@ const he: typeof en = {
     collapseNav: "צמצום הניווט",
     settings: "הגדרות",
     expandNav: "הרחבת הניווט",
+    github: "xstate-online-editor ב-GitHub",
+    releaseNotes: "הערות השחרור של v{{version}}",
   },
   language: {
     en: "אנגלית",

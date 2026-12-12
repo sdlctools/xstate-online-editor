@@ -22,6 +22,18 @@ describe("the shell", () => {
     expect(getComputedStyle(screen.getByTestId("layout-root")).getPropertyValue(SHELL_FOOTER_HEIGHT_VAR)).toBe("");
   });
 
+  it("shows the version beside the brand, a link to its release notes, and a link to the repository at the bar's end", () => {
+    renderApp("/settings/appearance");
+    const version = screen.getByRole("link", { name: `Release notes for v${__APP_VERSION__}` });
+    expect(version).toHaveTextContent(`v${__APP_VERSION__}`);
+    expect(version).toHaveAttribute("href", `https://github.com/sdlctools/xstate-online-editor/releases/tag/v${__APP_VERSION__}`);
+    expect(version).toHaveAttribute("target", "_blank");
+    const github = screen.getByRole("link", { name: "xstate-online-editor on GitHub" });
+    expect(github).toHaveAttribute("href", "https://github.com/sdlctools/xstate-online-editor");
+    expect(github).toHaveAttribute("target", "_blank");
+    expect(github).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
   describe("with the footer turned on (SHELL_OPTIONS.footer)", () => {
     beforeEach(() => {
       SHELL_OPTIONS.footer = true;

@@ -1,0 +1,130 @@
+name: Release
+
+# On every push to main: if package.json's version isn't tagged yet, checks the app (lint, tests, build), tags
+# v<version> and creates the GitHub release (generated notes). A push that doesn't change the version does nothing.
+# To release, run Cut release (cut-release.yml), which bumps the version on a release branch. After a release, the
+# back-merge job opens the PR that brings main back into development. Nothing is published to npm: the app is
+# `private`, and pages.yml hosts it.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Check and say what would be released, but no tag or release'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Only main releases; a run started by hand elsewhere can only be a dry run.
+    if: github.ref == 'refs/heads/main' || inputs.dry-run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the tag and the GitHub release
+    outputs:
+      released: ${{ steps.release.outputs.released }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: yarn
+
+      - name: The version, and whether it is tagged
+        id: version
+        run: |
+          set -euo pipefail
+          version="$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/v${version}" >/dev/null; then
+            echo "v${version}: already tagged, nothing to release."
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "tagged=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - if: steps.version.outputs.tagged == 'false'
+        run: yarn install --frozen-lockfile
+      - name: Lint
+        if: steps.version.outputs.tagged == 'false'
+        run: yarn lint
+      - name: Test
+        if: steps.version.outputs.tagged == 'false'
+        run: yarn test:run
+      - name: Type-check and build
+        if: steps.version.outputs.tagged == 'false'
+        run: yarn build
+
+      - name: Tag and release
+        id: release
+        if: steps.version.outputs.tagged == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          DRY_RUN: ${{ inputs.dry-run && 'true' || 'false' }}
+        run: |
+          set -euo pipefail
+          if [ "$DRY_RUN" = true ]; then
+            echo "Dry run: would tag v${VERSION} at $(git rev-parse HEAD) and create its release."
+            exit 0
+          fi
+          gh release create "v${VERSION}" --target "$(git rev-parse HEAD)" --title "v${VERSION}" --generate-notes
+          echo "released=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "## v${VERSION} released" >> "$GITHUB_STEP_SUMMARY"
+
+  back-merge:
+    # After a release: the version bump (and any fix made on the release branch) back into development, by PR.
+    needs: release
+    if: needs.release.outputs.released != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # deleting the merged release branch
+      pull-requests: write # the PR into development
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The PR main → development
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.released }}
+        run: |
+          set -euo pipefail
+          git fetch origin development
+          if git merge-base --is-ancestor origin/main origin/development; then
+            echo "development has main already: no back-merge."
+          elif [ -n "$(gh pr list --base development --head main --state open --json number --jq '.[].number')" ]; then
+            echo "A PR main → development is open already."
+          else
+            body="$(cat <<EOF
+          v${VERSION} is released. This brings \`main\` back into \`development\`: the version bump, and any fix made on the
+          release branch. Without it, the next release would conflict in package.json.
+
+          **Merge it with a merge commit, not a squash**: a squash leaves main's commits out of development's history.
+          EOF
+          )"
+            gh pr create --base development --head main --title "Back-merge v${VERSION} into development" --body "$body"
+          fi
+      - name: Delete the merged release branch
+        env:
+          VERSION: ${{ needs.release.outputs.released }}
+        run: |
+          set -euo pipefail
+          branch="release/v${VERSION}"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "$branch"
+            if git merge-base --is-ancestor "origin/$branch" HEAD; then
+              git push origin --delete "$branch"
+            else
+              echo "::warning::$branch has commits that main hasn't: left in place."
+            fi
+          fi

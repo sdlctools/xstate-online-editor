@@ -88,6 +88,16 @@ from `~/projects/chess-app/chessapp-analyze-v1/node_modules/playwright`; elsewhe
 the script outside the repo (`/tmp/...`), collect console errors, prefer DOM checks (URL, `document.title`, `dir`,
 roles and names) to screenshots, and wait out MUI's transitions before one.
 
-## Git
+## Git, releases and the hosted site
 
-Branch `development`. Commit and push only when asked.
+Branch `development`. Commit and push only when asked. `main` is what is released and hosted:
+
+- **Cut release** (`.github/workflows/cut-release.yml`, Actions → Run workflow, patch / minor / major): branches
+  `release/v<next>` from `development`, bumps `package.json`'s version (the footer shows it), opens a **draft** PR into
+  `main`. Mark it ready (that runs CI), merge it.
+- **Release** (`release.yml`, every push to `main`): if the version isn't tagged, lint, tests and build, then the tag
+  `v<version>` and the GitHub release (generated notes); then a PR `main` → `development` (merge it with a merge
+  commit). No npm publish: the app is `private`.
+- **Site** (`pages.yml`, every push to `main`): built under the Pages path (`vite build --base /xstate-online-editor/`),
+  `404.html` a copy of `index.html` so a deep link loads the app; **https://sdlctools.github.io/xstate-online-editor/**.
+  The `github-pages` environment allows `main` (and `development`).

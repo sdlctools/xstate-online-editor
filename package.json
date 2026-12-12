@@ -1,7 +1,7 @@
 {
   "name": "xstate-online-editor",
   "description": "A spike of an online editor for XState machines: multi-file projects written in Monaco, drawn (Graph, Map, Linear) and simulated from any of their actors, in the browser or a local folder.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",

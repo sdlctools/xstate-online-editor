@@ -35,7 +35,7 @@ export const appRoutes: RouteObject[] = [
         handle: { title: "pages.machinesRuntimeV2" },
         // `/local/<id>/<file>`: a project of the Local folder, on disk (`yarn local`); with it off, the page sends the
         // address home (`useOpenProject.ts`), so nothing about it shows.
-        children: [{ index: true }, { path: "examples/:projectId/*" }, { path: "projects/:projectId/*" }, { path: "local/:projectId/*" }],
+        children: [{ index: true }, { path: "examples/*" }, { path: "projects/*" }, { path: "local/*" }],
       },
       // Its address before it was the home page: redirected there, its query (the tab, the view) kept.
       { path: "/machines/runtime-v2", element: <RedirectHome /> },

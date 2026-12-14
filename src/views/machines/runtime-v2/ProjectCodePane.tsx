@@ -122,6 +122,8 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
               { id: "delete-file", label: t("machines.projects.deleteFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "deleteFile", path: active }) },
               { id: "rename-project", label: t("machines.projects.renameProject.action"), onClick: () => setDialog({ kind: "renameProject" }) },
               { id: "move-project", label: t("machines.projects.moveProject.action"), onClick: () => setDialog({ kind: "moveProject" }) },
+              { id: "copy-to", label: t("machines.projects.transfer.copyAction"), onClick: () => setDialog({ kind: "copyTo" }) },
+              ...(project.places.length > 1 ? [{ id: "move-to", label: t("machines.projects.transfer.moveAction"), onClick: () => setDialog({ kind: "moveTo" }) }] : []),
               { id: "delete-project", label: t("machines.projects.deleteProject.action"), onClick: () => setDialog({ kind: "deleteProject" }) },
             ]}
             testId="project-menu"
@@ -142,8 +144,8 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
             variant="contained"
             startIcon={<ContentCopyRoundedIcon />}
             // Under `yarn local` it asks where to; otherwise it is My projects, at once.
-            onClick={() => (project.cloneTargets.length > 1 ? setDialog({ kind: "clone" }) : void project.clone())}
-            aria-haspopup={project.cloneTargets.length > 1 ? "dialog" : undefined}
+            onClick={() => (project.places.length > 1 ? setDialog({ kind: "clone" }) : void project.clone())}
+            aria-haspopup={project.places.length > 1 ? "dialog" : undefined}
             data-testid="project-clone"
           >
             {t("machines.projects.clone")}

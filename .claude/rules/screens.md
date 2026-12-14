@@ -60,12 +60,14 @@ Monaco (`projects/ProjectEditor.tsx`, Monaco itself lazily in `projects/monacoHo
 `projects/editorSetup.ts`), compiled by sucrase (`playground/compile.ts`), drawn by ELK
 (`playground/StatechartDiagram`, `chartLayout.ts`) or as the main path (`linear/`), mapped (`map/`), and run by an
 XState actor seen from any of its actors (`runtime-v1/actors.ts`, `session.ts`). What it runs is a **project**
-(`views/machines/projects/`): the address names it and the file open (`/examples/<id>/<file>`, a shipped example, read
-only; `/projects/<id>/<file>`, the reader's clone; `/local/<id>/<file>`, a Local folder project under `yarn local` (its id a path on disk, folders and all),
-`local-folder.md`; `runtime-v2/useOpenProject.ts`), the header shows where the project is (`Breadcrumbs`), the Code tab the files opened in
-tabs and its clone operations (`ProjectCodePane.tsx`, `ProjectDialogs.tsx`: the design system's `ConfirmDialog`,
-`TextInputField`, `AnchoredMenu`, `IconAction`), and a clone's edits save themselves to IndexedDB, declared as
-unsaved work until they are. The shipped list reads `examples/` (`projects/shipped.ts`).
+(`views/machines/projects/`, a folder holding `project.json` in a place's tree of folders, `projectPaths.ts`): the
+address names its place, its path and the file open (`/examples/<path>/<file>`, a shipped example, read only;
+`/projects/<path>/<file>`, the reader's, in IndexedDB; `/local/<path>/<file>`, one on disk under `yarn local`,
+`local-folder.md`; `runtime-v2/useOpenProject.ts`), the header shows where the project is (`Breadcrumbs`: the place,
+its folders, the project), the Code tab the files opened in tabs and the project's operations (`ProjectCodePane.tsx`,
+`ProjectDialogs.tsx`: the design system's `ConfirmDialog`, `TextInputField`, `RadioGroupField`, `AnchoredMenu`,
+`IconAction`; move to a folder, copy or move to another place, `transfer.ts`), and a project's edits save themselves
+to its place (`projectSpace.ts`), declared as unsaved work until they are. The shipped list reads `examples/` (`projects/shipped.ts`).
 
 ## 5. Data from a server
 

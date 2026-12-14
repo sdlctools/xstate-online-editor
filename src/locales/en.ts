@@ -25,6 +25,8 @@ const en = {
       confirm: "Switch",
       cancel: "Stay",
     },
+    /** A folder's ⋮ button, beside its row, opening its actions (`NavFolder.actions`). */
+    folderActions: "Actions for {{name}}",
     /** A folder that is a page of its own: its chevron, beside its name. */
     openFolder: "Open {{name}}",
     closeFolder: "Close {{name}}",
@@ -51,7 +53,7 @@ const en = {
       unknown: "{{file}} — not checked for machines: it fails when run on its own",
     },
     folders: {
-      /** The shipped example projects, a folder each, in their groups (`views/machines/projects/projectNav.ts`). */
+      /** The shipped example projects, a folder each, in folders (`views/machines/projects/projectNav.ts`). */
       examples: "Examples",
       /** The reader's own projects, their clones (`projectNav.ts`). */
       myProjects: "My projects",
@@ -65,6 +67,8 @@ const en = {
       localRefused: "The local server refused the list: {{message}}",
       localLoading: "Reading the folder…",
       localEmpty: "No project here yet: clone an example into it.",
+      /** My projects while it holds nothing. */
+      myProjectsEmpty: "No project yet: clone an example into it.",
     },
     settingsAppearance: "Appearance",
   },
@@ -283,13 +287,6 @@ const en = {
      * and the reader's own, their clones. A project's title and its files' names are data, shown as written.
      */
     projects: {
-      /** The groups of the shipped examples, folders of the sidebar's Examples (`projects/shipped.ts`). */
-      groups: {
-        runtimeV2: "Runtime v2",
-        runtimeV1: "Runtime v1",
-        basics: "Basics",
-        orchestration: "Orchestration",
-      },
       readOnly: "A shipped example: read-only. Clone it to edit.",
       clone: "Clone",
       /** Under `yarn local`, Clone asks where the clone is kept (`ProjectDialogs.tsx`). */
@@ -312,6 +309,7 @@ const en = {
         diskWon: "The project changed on disk: the files on disk are open now, and your last typing was dropped.",
         /** `problem` is the server's words (English). */
         notCloned: "Not cloned into the local folder: {{problem}}",
+        notCopied: "Not copied: {{problem}}",
         notMoved: "Not moved in the local folder: {{problem}}",
       },
       /** A clone's first title; `title` is the example's. Then `cloneTitleN`, from 2. */
@@ -381,11 +379,62 @@ const en = {
         helpLocal: "Folders separated by /, as deep as you like (team/drafts); empty for the top of the local folder. The project's folder moves on disk.",
         same: "The project is in this folder already.",
       },
-      /** What is wrong with a folder's path; `name` is it, as typed. */
+      /**
+       * What is wrong with a folder's (or a project's) path, or why a place didn't take one (`projectPaths.ts`); `name`
+       * is it, as typed. The same rules in the browser and on disk, so a folder made in one can be made in the other.
+       */
       folder: {
-        invalid: "{{name}}: each folder's name is up to 64 characters, with no control characters.",
-        invalidLocal: "{{name}}: each folder's name starts with a letter or a digit, then letters, digits, \".\", \"_\" and \"-\" (64 at most).",
-        tooDeep: "{{name}}: too many folders deep.",
+        empty: "Give the folder a name.",
+        invalid: "{{name}}: each folder's name starts with a letter or a digit, then letters, digits, \".\", \"_\" and \"-\" (64 at most).",
+        tooDeep: "{{name}}: more than 8 folders deep.",
+        same: "It is there already.",
+        exists: "{{name}}: something of that name is there already.",
+        intoItself: "{{name}}: a folder can't go into itself.",
+        intoProject: "{{name}}: inside a project — a project's folders are its files'.",
+        missing: "{{name}} isn't there any more.",
+      },
+      /** A place's refusal, in its words (English): `message`. */
+      failed: "Not done: {{message}}",
+      /** A folder's actions, in its ⋮ menu in the sidebar (`folderActions.ts`). */
+      folderActions: {
+        newFolder: "New folder",
+        rename: "Rename folder",
+        move: "Move folder",
+        delete: "Delete folder",
+      },
+      /** Their questions (`FolderDialogs.tsx`); `folder` is a folder's name or path (data). */
+      folderDialog: {
+        newTitle: "New folder",
+        newTitleIn: "New folder in {{folder}}",
+        name: "Folder name",
+        create: "Create",
+        renameTitle: "Rename {{folder}}",
+        rename: "Rename",
+        moveTitle: "Move {{folder}}",
+        into: "Into folder",
+        intoHelp: "Folders separated by /, as deep as you like (team/drafts); empty for the top.",
+        move: "Move",
+        deleteTitle: "Delete {{folder}}?",
+        deleteMessage_one: "The folder and the project in it are deleted from this browser.",
+        deleteMessage_two: "The folder and the {{count}} projects in it are deleted from this browser.",
+        deleteMessage_other: "The folder and the {{count}} projects in it are deleted from this browser.",
+        deleteMessageLocal_one: "The folder and the project in it are deleted from the local folder on disk; anything else in it stays.",
+        deleteMessageLocal_two: "The folder and the {{count}} projects in it are deleted from the local folder on disk; anything else in it stays.",
+        deleteMessageLocal_other: "The folder and the {{count}} projects in it are deleted from the local folder on disk; anything else in it stays.",
+        delete: "Delete",
+      },
+      /** A project to another place, or a copy of it (`ProjectDialogs.tsx`), and a clone of an example. */
+      transfer: {
+        copyAction: "Copy to…",
+        moveAction: "Move to…",
+        cloneTitle: "Clone to where?",
+        copyTitle: "Copy to where?",
+        moveTitle: "Move to where?",
+        clone: "Clone",
+        copy: "Copy",
+        move: "Move",
+        folder: "Folder",
+        folderHelp: "Folders separated by /, as deep as you like (team/drafts); empty for the top.",
       },
       deleteProject: {
         action: "Delete project",

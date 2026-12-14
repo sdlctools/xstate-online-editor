@@ -3,7 +3,10 @@ import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "../../../design-system/components/dialogs";
 import { RadioGroupField, TextInputField } from "../../../design-system/components/forms";
-import { fileNameProblem, folderPathProblem, normalFolder, withDefaultExtension } from "../projects/projectFiles";
+import NameDialog from "../projects/NameDialog";
+import { spaceOf } from "../projects/places";
+import { fileNameProblem, withDefaultExtension } from "../projects/projectFiles";
+import { isWithin, MAX_DEPTH, normalPath, pathProblem } from "../projects/projectPaths";
 import type { OpenProjectApi, ProjectPlace } from "./useOpenProject";
 
 /** The question open, if any: a name to give, or an operation to confirm. */
@@ -15,108 +18,71 @@ export type ProjectDialog =
   | { kind: "renameProject" }
   | { kind: "moveProject" }
   | { kind: "deleteProject" }
-  | { kind: "clone" };
+  | { kind: "clone" }
+  | { kind: "copyTo" }
+  | { kind: "moveTo" };
 
 /**
- * **A name asked for** — a new file's, a file's new one, the project's, the folder it moves to — in the design
- * system's confirm dialog: the field, what is wrong with it (said under it once something is typed, else the `help`),
- * and the confirm off until it is right. A name not `required` may be empty (a folder: the top).
+ * **Where a project goes** — a clone of the example open, a copy of the project open, or the project itself moved to
+ * the other place: the place (radios, when there are two: My projects, in this browser, or the Local folder, on disk,
+ * its path said) and the folder there (a path, as every place takes it; empty: the top), in the design system's
+ * confirm dialog.
  */
-function NameDialog({
-  title,
-  label,
-  confirm,
-  initial,
-  problemOf,
-  monospace,
-  onDone,
-  onClose,
-  testId,
-  help,
-  required = true,
-}: {
-  title: string;
-  label: string;
-  confirm: string;
-  initial: string;
-  /** What is wrong with a name, in words, or `null`. */
-  problemOf: (name: string) => string | null;
-  monospace: boolean;
-  onDone: (name: string) => void;
-  onClose: () => void;
-  testId: string;
-  help?: string;
-  required?: boolean;
-}) {
+function TransferDialog({ mode, project, onClose }: { mode: "clone" | "copy" | "move"; project: OpenProjectApi; onClose: () => void }) {
   const { t } = useTranslation();
-  const [name, setName] = useState(initial);
-  const problem = problemOf(name);
+  const places = mode === "move" ? project.places.filter((place) => place !== project.kind) : project.places;
+  const [to, setTo] = useState<ProjectPlace>(places[0] ?? "mine");
+  const [folder, setFolder] = useState("");
+  const target = spaceOf(to)?.snapshot();
+  const path = normalPath(folder);
+  const problem =
+    path === ""
+      ? null
+      : (pathProblem(path) ?? ((target?.projects ?? []).some((other) => isWithin(path, other.path)) ? "intoProject" : null));
+  const confirm = () => {
+    if (problem !== null) return;
+    void (mode === "clone" ? project.clone(to, path) : mode === "copy" ? project.copyTo(to, path) : project.moveTo(to, path));
+    onClose();
+  };
   return (
     <ConfirmDialog
       open
       onClose={onClose}
-      onConfirm={() => {
-        if (problem !== null) return;
-        onDone(name.trim());
-        onClose();
-      }}
-      title={title}
-      confirmLabel={confirm}
+      onConfirm={confirm}
+      title={t(`machines.projects.transfer.${mode}Title`)}
+      confirmLabel={t(`machines.projects.transfer.${mode}`)}
       cancelLabel={t("machines.projects.cancel")}
       confirmDisabled={problem !== null}
-      testId={testId}
+      testId={`project-${mode}-to`}
     >
+      {places.length > 1 && (
+        <RadioGroupField<ProjectPlace>
+          label={t("machines.projects.cloneTo.label")}
+          options={places.map((value) => ({ value, label: t(`machines.projects.cloneTo.${value}`) }))}
+          value={to}
+          onChange={setTo}
+          help={
+            to === "local" && project.localDir !== undefined ? (
+              <span>
+                {t("machines.projects.cloneTo.localHelp")}{" "}
+                <span dir="ltr">{project.localDir}</span>
+              </span>
+            ) : (
+              t(`machines.projects.cloneTo.${to}Help`)
+            )
+          }
+          testId={`project-${mode}-to-place`}
+        />
+      )}
       <TextInputField
-        label={label}
-        value={name}
-        onChange={setName}
-        error={problem !== null && name !== initial}
-        helperText={name !== initial ? (problem ?? help) : help}
-        dir={monospace ? "ltr" : "auto"}
-        monospace={monospace}
-        required={required}
-        testId={`${testId}-name`}
-      />
-    </ConfirmDialog>
-  );
-}
-
-/**
- * **Where a clone goes** (under `yarn local`): My projects, in this browser, or the Local folder, on disk (its path
- * said) — radios in the design system's confirm dialog, My projects first and chosen.
- */
-function CloneDialog({ project, onClose }: { project: OpenProjectApi; onClose: () => void }) {
-  const { t } = useTranslation();
-  const [to, setTo] = useState<ProjectPlace>("mine");
-  return (
-    <ConfirmDialog
-      open
-      onClose={onClose}
-      onConfirm={() => {
-        void project.clone(to);
-        onClose();
-      }}
-      title={t("machines.projects.cloneTo.title")}
-      confirmLabel={t("machines.projects.clone")}
-      cancelLabel={t("machines.projects.cancel")}
-      testId="project-clone-to"
-    >
-      <RadioGroupField<ProjectPlace>
-        label={t("machines.projects.cloneTo.label")}
-        options={project.cloneTargets.map((value) => ({ value, label: t(`machines.projects.cloneTo.${value}`) }))}
-        value={to}
-        onChange={setTo}
-        help={
-          to === "local" && project.localDir !== undefined ? (
-            <span>
-              {t("machines.projects.cloneTo.localHelp")}{" "}
-              <span dir="ltr">{project.localDir}</span>
-            </span>
-          ) : (
-            t(`machines.projects.cloneTo.${to}Help`)
-          )
-        }
-        testId="project-clone-to-place"
+        label={t("machines.projects.transfer.folder")}
+        value={folder}
+        onChange={setFolder}
+        error={problem !== null}
+        helperText={problem !== null ? t(`machines.projects.folder.${problem}`, { name: path }) : t("machines.projects.transfer.folderHelp")}
+        dir="ltr"
+        monospace
+        testId={`project-${mode}-to-folder`}
       />
     </ConfirmDialog>
   );
@@ -133,6 +99,7 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
   const files = project.project.files;
   // A Local folder project's files are deleted from disk, and nothing brings them back.
   const onDisk = project.kind === "local";
+  const place = project.kind === "example" ? null : project.kind;
   const fileProblem = (current?: string) => (name: string) => {
     const problem = fileNameProblem(name, files, current);
     return problem === null ? null : t(`machines.projects.fileName.${problem}`, { name: name.trim() });
@@ -182,7 +149,9 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
           testId="project-rename"
         />
       );
-    case "moveProject":
+    case "moveProject": {
+      const space = place === null ? null : spaceOf(place);
+      const tree = { folders: space?.snapshot().folders ?? [], projects: (space?.snapshot().projects ?? []).map((other) => other.path) };
       return (
         <NameDialog
           title={t("machines.projects.moveProject.title")}
@@ -190,19 +159,23 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
           confirm={t("machines.projects.moveProject.confirm")}
           initial={project.folder}
           problemOf={(name) => {
-            const problem = folderPathProblem(name, onDisk);
-            if (problem !== null) return t(problem === "invalid" && onDisk ? "machines.projects.folder.invalidLocal" : `machines.projects.folder.${problem}`, { name: name.trim() });
-            return normalFolder(name) === project.folder ? t("machines.projects.moveProject.same") : null;
+            const into = normalPath(name);
+            if (into === project.folder) return t("machines.projects.moveProject.same");
+            if (into === "") return null;
+            // A name taken there is no problem: the project takes the next free one (`starter-2`).
+            const problem =
+              pathProblem(into) ?? (tree.projects.some((other) => isWithin(into, other)) ? "intoProject" : into.split("/").length >= MAX_DEPTH ? "tooDeep" : null);
+            return problem === null ? null : t(`machines.projects.folder.${problem}`, { name: into });
           }}
-          // A folder on disk is a path, left to right; one of My projects is the reader's words.
-          monospace={onDisk}
-          onDone={(name) => void project.moveProject(name)}
+          monospace
+          onDone={(name) => void project.moveProject(normalPath(name))}
           onClose={onClose}
           help={t(onDisk ? "machines.projects.moveProject.helpLocal" : "machines.projects.moveProject.help")}
           required={false}
           testId="project-move"
         />
       );
+    }
     case "deleteFile":
       return (
         <ConfirmDialog
@@ -255,6 +228,10 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
         />
       );
     case "clone":
-      return <CloneDialog project={project} onClose={onClose} />;
+      return <TransferDialog mode="clone" project={project} onClose={onClose} />;
+    case "copyTo":
+      return <TransferDialog mode="copy" project={project} onClose={onClose} />;
+    case "moveTo":
+      return <TransferDialog mode="move" project={project} onClose={onClose} />;
   }
 }

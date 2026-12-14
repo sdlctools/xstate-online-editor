@@ -5,8 +5,8 @@ import { compileMachine } from "../playground/compile";
 import { exampleFiles } from "../../../test/exampleFiles";
 
 /** The shipped examples' code, as on disk (`examples/`). */
-const STARTER_CODE = exampleFiles("starter")["main.ts"];
-const ORCHESTRATOR_CODE = exampleFiles("orchestrator")["main.ts"];
+const STARTER_CODE = exampleFiles("basics/starter")["main.ts"];
+const ORCHESTRATOR_CODE = exampleFiles("orchestration/orchestrator")["main.ts"];
 import { linearModel, mainPathMeta, resolveMainPath } from "./linearModel";
 
 /** A module — or a machine config written as JSON, made into one (`createMachine(<config>)`). */

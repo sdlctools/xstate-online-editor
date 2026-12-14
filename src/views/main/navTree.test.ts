@@ -168,13 +168,13 @@ describe("the shipped tree", () => {
     expect(new Set(routes).size).toBe(routes.length);
   });
 
-  it("is Runtime v2, the home page, as one row, then the Examples folder; Settings is not in it", () => {
+  it("is Runtime v2, the home page, as one row, then the Examples folder and My projects; Settings is not in it", () => {
     const shipped = navTree();
-    // The Examples folder's contents are generated from the projects (`machines/projects/projectNav.test.ts`); My
-    // projects joins it once the reader has one.
-    expect(ids(shipped)).toEqual(["screen:/", "folder:examples"]);
+    // The places' contents are generated from their trees (`machines/projects/projectNav.test.ts`).
+    expect(ids(shipped)).toEqual(["screen:/", "folder:examples", "folder:projects"]);
     expect(shipped[0]).toMatchObject({ labelKey: "nav.machinesRuntimeV2", to: "/" });
     expect(shipped[1]).toMatchObject({ labelKey: "nav.folders.examples" });
+    expect(shipped[2]).toMatchObject({ labelKey: "nav.folders.myProjects" });
     expect(folderPath("/")).toEqual([]);
   });
 

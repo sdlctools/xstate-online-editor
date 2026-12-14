@@ -117,7 +117,7 @@ describe("which files define a machine", () => {
 
 describe("the shipped examples", () => {
   it("Runtime v2: its entry, the station, the agent session and the permission broker define machines; events and ids don't", () => {
-    expect(detectMachines(exampleFiles("runtime-v2"), PLAYGROUND_MODULES)).toEqual({
+    expect(detectMachines(exampleFiles("runtime-v2/draft"), PLAYGROUND_MODULES)).toEqual({
       "main.ts": ["machine"],
       "station.ts": ["station"],
       "agentSession.ts": ["agentSession"],
@@ -128,7 +128,7 @@ describe("the shipped examples", () => {
   });
 
   it("Runtime v1: its entry, the agent session and the permission broker; its scripts (promise actors) and types don't", () => {
-    expect(detectMachines(exampleFiles("runtime-v1"), PLAYGROUND_MODULES)).toEqual({
+    expect(detectMachines(exampleFiles("runtime-v1/draft"), PLAYGROUND_MODULES)).toEqual({
       "main.ts": ["machine"],
       "agentSession.ts": ["agentSession"],
       "permissions.ts": ["permissionBroker"],

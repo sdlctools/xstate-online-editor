@@ -37,12 +37,13 @@ describe("the route table", () => {
     const pageOf = (to: string) => (matchRoutes(appRoutes, to) ?? []).at(-2)?.route;
     expect(leafOf("/")).toMatchObject({ index: true });
     expect(pageOf("/")).toMatchObject({ handle: { title: "pages.machinesRuntimeV2" } });
-    for (const to of ["/examples/starter", "/examples/runtime-v2/main.ts", "/examples/x/lib/utils.ts", "/examples/runtime-v2-draft"]) {
-      expect(leafOf(to)?.path, to).toBe("examples/:projectId/*");
+    // Each place's address is the rest of the path: the project and the file are told apart by the projects there are.
+    for (const to of ["/examples/basics/starter", "/examples/runtime-v2/draft/main.ts", "/examples/x/lib/utils.ts", "/examples/runtime-v2-draft"]) {
+      expect(leafOf(to)?.path, to).toBe("examples/*");
       expect(pageOf(to), to).toBe(pageOf("/"));
     }
-    for (const to of ["/projects/abc", "/projects/abc/main.ts", "/projects/abc/lib/utils.ts"]) {
-      expect(leafOf(to)?.path, to).toBe("projects/:projectId/*");
+    for (const to of ["/projects/abc", "/projects/team/abc/main.ts", "/projects/abc/lib/utils.ts"]) {
+      expect(leafOf(to)?.path, to).toBe("projects/*");
       expect(pageOf(to), to).toBe(pageOf("/"));
     }
     // It no longer asks for the sidebar's rail: the sidebar holds its examples.

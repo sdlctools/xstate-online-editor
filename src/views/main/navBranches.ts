@@ -1,6 +1,7 @@
+import { folderActionsOf } from "../machines/projects/folderActions";
 import { localFolderSnapshot, subscribeLocalFolder } from "../machines/projects/localFolder";
 import { machineFilesSnapshot, subscribeMachineFiles } from "../machines/projects/machineFiles";
-import { myProjects, subscribeMyProjects } from "../machines/projects/myProjects";
+import { myProjectsSnapshot, subscribeMyProjects } from "../machines/projects/myProjects";
 import { examplesNavBranch, localNavBranch, myProjectsNavBranch } from "../machines/projects/projectNav";
 import type { NavFolder } from "./navFolders";
 import type { NavItem } from "./navItems";
@@ -19,12 +20,16 @@ export type NavBranch = { folder: NavFolder; items: readonly NavItem[] };
  * evaluated when the tree is asked for.
  */
 export const navBranches = (data: NavBranchData = navBranchesSnapshot()): readonly NavBranch[] => [
-  // The shipped examples, a folder per project and a route per file (`/examples/<id>/<file>`, `projectNav.ts`).
+  // The shipped examples in their folders, a route per file (`/examples/<path>/<file>`, `projectNav.ts`).
   examplesNavBranch(undefined, data.machines),
-  // The reader's own projects (`/projects/<id>/<file>`), once there is one; then, under `yarn local` only, the Local
-  // folder's (`/local/<id>/<file>`).
-  ...[myProjectsNavBranch(data.projects, data.machines), localNavBranch(data.local ?? null, data.machines)].filter((branch) => branch !== null),
+  // The reader's own projects (`/projects/<path>/<file>`); then, under `yarn local` only, the Local folder's
+  // (`/local/<path>/<file>`). Their folders carry actions (New folder, Rename, Move, Delete: `folderActions.ts`).
+  myProjectsNavBranch(data.projects, data.machines, folderActionsOf("mine")),
+  ...[localNavBranch(data.local ?? null, data.machines, folderActionsOf("local"))].filter((branch) => branch !== null),
 ];
+
+/** What the branches put beside the sidebar's tree: their folders' questions (`FolderDialogs.tsx`). */
+export { default as NavBranchesHost } from "../machines/projects/FolderDialogs";
 
 /**
  * What the branches are made of that changes: the reader's projects, the Local folder (`null` when it is off; left
@@ -32,7 +37,7 @@ export const navBranches = (data: NavBranchData = navBranchesSnapshot()): readon
  * registries (`navTree(data)`).
  */
 export type NavBranchData = {
-  projects: ReturnType<typeof myProjects>;
+  projects: ReturnType<typeof myProjectsSnapshot>;
   local?: ReturnType<typeof localFolderSnapshot>;
   machines: ReturnType<typeof machineFilesSnapshot>;
 };
@@ -56,7 +61,7 @@ export const subscribeNavBranches = (listener: () => void) => {
 /** The last snapshot made: the same object while neither part changed (`useSyncExternalStore` asks for that). */
 let lastData: NavBranchData | null = null;
 export const navBranchesSnapshot = (): NavBranchData => {
-  const projects = myProjects();
+  const projects = myProjectsSnapshot();
   const local = localFolderSnapshot();
   const machines = machineFilesSnapshot();
   if (lastData === null || lastData.projects !== projects || lastData.local !== local || lastData.machines !== machines) lastData = { projects, local, machines };

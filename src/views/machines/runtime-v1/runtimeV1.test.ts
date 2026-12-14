@@ -9,7 +9,7 @@ import { actorAt, actorsOf, chartFor, keyOf, pickActor, ROOT_KEY } from "./actor
 import { RuntimeSession } from "./session";
 
 /** Runtime v1's example project, as it is on disk (`examples/runtime-v1/`). */
-const RUNTIME_V1 = exampleFiles("runtime-v1");
+const RUNTIME_V1 = exampleFiles("runtime-v1/draft");
 
 const compiled = (files: ProjectFiles): Compiled => {
   const result = compileProject(files);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import FolderRoundedIcon from "@mui/icons-material/FolderRounded";
@@ -7,8 +7,8 @@ import { Link, MemoryRouter } from "react-router";
 import i18n from "../../i18n";
 import AppThemeWithLang from "../../theme/AppThemeWithLang";
 import { expectNoAxeViolations } from "../../test/axe";
-import { projectStore, resetProjectStore } from "../machines/projects/myProjects";
-import { memoryBackend } from "../machines/projects/projectStore";
+import { myProjectsSpace, resetMyProjects } from "../machines/projects/myProjects";
+import { memorySpaceBackend } from "../machines/projects/spaceBackend";
 import SideBar from "./Sidebar";
 import type { NavTreeNode } from "./navTree";
 
@@ -27,40 +27,48 @@ const folder = (name: string) => within(nav()).getByRole("button", { name });
 const link = (name: string) => within(nav()).queryByRole("link", { name });
 
 describe("the shipped sidebar", () => {
-  it("is Runtime v2, the home page, current there, then the Examples folder, shut", async () => {
+  it("is Runtime v2, the home page, current there, then the Examples folder and My projects, shut", async () => {
     renderAt("/");
     expect(link("Runtime v2")).toHaveAttribute("href", "/");
     expect(link("Runtime v2")).toHaveAttribute("aria-current", "page");
-    // The one folder: the examples, shut while no example is open.
-    expect(within(nav()).getAllByRole("button")).toEqual([folder("Examples")]);
+    // The places: the examples, and the reader's own (with its ⋮ menu), shut while nothing of theirs is open.
+    expect(within(nav()).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
+      "Examples",
+      "My projects",
+      "Actions for My projects",
+    ]);
     expect(folder("Examples")).toHaveAttribute("aria-expanded", "false");
+    expect(folder("My projects")).toHaveAttribute("aria-expanded", "false");
     await expectNoAxeViolations(nav());
   });
 
   it("opens the Examples folder down to the project on screen and its files, marks them, and keeps the page's query in their links", async () => {
     const user = userEvent.setup();
-    renderAt("/examples/starter?tab=graph");
+    renderAt("/examples/basics/starter?tab=graph");
     expect(folder("Examples")).toHaveAttribute("aria-expanded", "true");
-    expect(folder("Basics")).toHaveAttribute("aria-expanded", "true");
-    expect(folder("Runtime v1")).toHaveAttribute("aria-expanded", "false");
+    expect(folder("basics")).toHaveAttribute("aria-expanded", "true");
+    expect(folder("runtime-v1")).toHaveAttribute("aria-expanded", "false");
     // The project is a destination folder: its name opens it (its entry), its chevron opens its files.
     expect(link("Starter: states, a guard, a parent")).toHaveAttribute("aria-current", "page");
-    expect(link("Starter: states, a guard, a parent")).toHaveAttribute("href", "/examples/starter?tab=graph");
+    expect(link("Starter: states, a guard, a parent")).toHaveAttribute("href", "/examples/basics/starter?tab=graph");
     expect(folder("Close Starter: states, a guard, a parent")).toHaveAttribute("aria-expanded", "true");
-    expect(link("main.ts")).toHaveAttribute("href", "/examples/starter/main.ts?tab=graph");
-    expect(link("Runtime v2")).not.toHaveAttribute("aria-current");
-    // Runtime v2's own link is its example's entry, at the home page.
+    expect(link("main.ts")).toHaveAttribute("href", "/examples/basics/starter/main.ts?tab=graph");
+    // A project is marked as one (it holds project.json): its folder icon has a badge.
+    expect(within(link("Starter: states, a guard, a parent")!).getByTestId("ProjectBadge")).toBeInTheDocument();
+    expect(within(folder("basics")).queryByTestId("ProjectBadge")).toBeNull();
+    // The examples are read only: no ⋮ on their folders.
+    expect(within(nav()).queryByRole("button", { name: "Actions for basics" })).toBeNull();
     expect(link("Runtime v2")).toHaveAttribute("href", "/");
-    await user.click(folder("Runtime v2"));
-    expect(link("Draft: the station, gates and runs by request")).toHaveAttribute("href", "/examples/runtime-v2?tab=graph");
+    await user.click(folder("runtime-v2"));
+    expect(link("Draft: the station, gates and runs by request")).toHaveAttribute("href", "/examples/runtime-v2/draft?tab=graph");
     await expectNoAxeViolations(nav());
   });
 
   it("marks a project's file on screen, the chain down to it open", () => {
-    renderAt("/examples/runtime-v2/station.ts");
-    expect(folder("Runtime v2")).toHaveAttribute("aria-expanded", "true");
+    renderAt("/examples/runtime-v2/draft/station.ts");
+    expect(folder("runtime-v2")).toHaveAttribute("aria-expanded", "true");
     expect(link("station.ts")).toHaveAttribute("aria-current", "page");
-    expect(link("main.ts")).toHaveAttribute("href", "/examples/runtime-v2/main.ts");
+    expect(link("main.ts")).toHaveAttribute("href", "/examples/runtime-v2/draft/main.ts");
     expect(link("Draft: the station, gates and runs by request")).not.toHaveAttribute("aria-current");
     expect(within(nav()).getAllByRole("link").map((a) => a.textContent).filter((name) => name?.endsWith(".ts"))).toEqual([
       "main.ts",
@@ -72,64 +80,100 @@ describe("the shipped sidebar", () => {
     ]);
   });
 
-  it("holds My projects beside the examples once there is one, live: a clone added, renamed, given a file, deleted", async () => {
+  it("holds the reader's projects in My projects, live: one made, renamed, given a file in a folder of its own, deleted", async () => {
     renderAt("/");
-    expect(within(nav()).queryByRole("button", { name: "My projects" })).not.toBeInTheDocument();
-    const origin = { exampleId: "starter", files: { "main.ts": "// the starter" } };
-    const made = await act(() => projectStore().create({ title: "Starter (yours)", files: origin.files, origin }));
-    expect(within(nav()).getAllByRole("button").map((button) => button.textContent)).toEqual(["Examples", "My projects"]);
-    await act(() => projectStore().update(made.id, { title: "Mine", files: { "main.ts": "", "lib/utils.ts": "" } }));
     const user = userEvent.setup();
     await user.click(folder("My projects"));
-    expect(link("Mine")).toHaveAttribute("href", `/projects/${made.id}`);
+    expect(await within(nav()).findByRole("status")).toHaveTextContent("No project yet: clone an example into it.");
+    const space = myProjectsSpace();
+    await act(() => space.createProject("", "starter", { meta: { title: "Starter (yours)" }, files: { "main.ts": "" } }));
+    expect(within(nav()).queryByRole("status")).toBeNull();
+    await act(() => space.update("starter", { meta: { title: "Mine" }, files: { "main.ts": "", "lib/utils.ts": "" } }));
+    expect(link("Mine")).toHaveAttribute("href", "/projects/starter");
     await user.click(folder("Open Mine"));
     // A file in a folder of the project's is drawn in that folder, by its name.
     expect(within(nav()).queryByRole("link", { name: "lib/utils.ts" })).not.toBeInTheDocument();
     await user.click(folder("lib"));
-    expect(link("utils.ts")).toHaveAttribute("href", `/projects/${made.id}/lib/utils.ts`);
-    await act(() => projectStore().remove(made.id));
-    expect(within(nav()).queryByRole("button", { name: "My projects" })).not.toBeInTheDocument();
+    expect(link("utils.ts")).toHaveAttribute("href", "/projects/starter/lib/utils.ts");
+    await act(() => space.remove("starter"));
+    expect(link("Mine")).toBeNull();
   });
 
-  it("draws a clone moved into a folder in it, the folders nested, its address unchanged", async () => {
+  it("draws the reader's folders — empty ones too — nested, before the projects, and manages them from their ⋮ menu", async () => {
+    const backend = memorySpaceBackend({ projects: { "team/drafts/mine": { meta: { title: "Mine" }, files: { "main.ts": "" } }, other: { meta: { title: "Other" }, files: { "main.ts": "" } } } });
+    resetMyProjects(backend);
     renderAt("/");
-    const origin = { exampleId: "starter", files: { "main.ts": "" } };
-    const made = await act(() => projectStore().create({ title: "Mine", files: origin.files, origin }));
-    const other = await act(() => projectStore().create({ title: "Other", files: origin.files, origin }));
-    await act(() => projectStore().move(made.id, "team/drafts"));
     const user = userEvent.setup();
     await user.click(folder("My projects"));
-    // The folders first, then the projects at the top.
+    await within(nav()).findByRole("button", { name: "team" });
     expect(link("Mine")).toBeNull();
-    expect(link("Other")).toHaveAttribute("href", `/projects/${other.id}`);
-    await user.click(folder("team"));
-    await user.click(folder("drafts"));
-    expect(link("Mine")).toHaveAttribute("href", `/projects/${made.id}`);
-    // Back to the top: the folders it leaves empty are not drawn.
-    await act(() => projectStore().move(made.id, ""));
-    expect(within(nav()).queryByRole("button", { name: "team" })).not.toBeInTheDocument();
-    expect(link("Mine")).toHaveAttribute("href", `/projects/${made.id}`);
+    expect(link("Other")).toHaveAttribute("href", "/projects/other");
+
+    // New folder, at the top.
+    await user.click(folder("Actions for My projects"));
+    await user.click(await screen.findByRole("menuitem", { name: "New folder" }));
+    const name = await screen.findByRole("textbox", { name: "Folder name" });
+    await user.type(name, "Bad Name");
+    expect(screen.getByRole("dialog")).toHaveTextContent("Bad Name: each folder's name starts with a letter or a digit");
+    expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+    await user.clear(name);
+    await user.type(name, "team");
+    expect(screen.getByRole("dialog")).toHaveTextContent("team: something of that name is there already.");
+    await user.clear(name);
+    await user.type(name, "archive");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    expect(await within(nav()).findByRole("button", { name: "archive" })).toBeInTheDocument();
+    expect(backend.state.entries.get("archive")).toEqual({ path: "archive", kind: "folder" });
+
+    // Rename a folder: the projects in it go with it.
+    await user.click(folder("Actions for team"));
+    await user.click(await screen.findByRole("menuitem", { name: "Rename folder" }));
+    const renamed = await screen.findByRole("textbox", { name: "Folder name" });
+    await user.clear(renamed);
+    await user.type(renamed, "crew");
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    await within(nav()).findByRole("button", { name: "crew" });
+    expect(myProjectsSpace().get("crew/drafts/mine")).toBeDefined();
+
+    // Move it into another folder.
+    await user.click(folder("Actions for crew"));
+    await user.click(await screen.findByRole("menuitem", { name: "Move folder" }));
+    const into = await screen.findByRole("textbox", { name: "Into folder" });
+    await user.type(into, "crew/x");
+    expect(screen.getByRole("dialog")).toHaveTextContent("a folder can't go into itself.");
+    await user.clear(into);
+    await user.type(into, "archive");
+    await user.click(screen.getByRole("button", { name: "Move" }));
+    await vi.waitFor(() => expect(myProjectsSpace().get("archive/crew/drafts/mine")).toBeDefined());
+
+    // Delete it, with the project in it: the dialog says how much goes.
+    await user.click(folder("archive"));
+    await user.click(folder("Actions for crew"));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete folder" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete crew?" });
+    expect(dialog).toHaveTextContent("The folder and the project in it are deleted from this browser.");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await vi.waitFor(() => expect(myProjectsSpace().list().map((project) => project.path)).toEqual(["other"]));
+    expect(myProjectsSpace().snapshot().folders).toEqual(["archive"]);
+    await expectNoAxeViolations(nav());
   });
 
   it("opens the chain down to a project of the reader's once the projects are in (a reload at its address)", async () => {
-    const origin = { exampleId: "starter", files: { "main.ts": "" } };
-    const store = projectStore();
-    const made = await store.create({ title: "Mine", files: origin.files, origin });
-    // The store as a reload finds it: its list still to come when the sidebar first draws.
-    resetProjectStore(memoryBackend([made]));
-    renderAt(`/projects/${made.id}/main.ts`);
-    expect(within(nav()).queryByRole("button", { name: "My projects" })).not.toBeInTheDocument();
-    expect(await within(nav()).findByRole("button", { name: "My projects" })).toHaveAttribute("aria-expanded", "true");
+    resetMyProjects(memorySpaceBackend({ projects: { "team/mine": { meta: { title: "Mine" }, files: { "main.ts": "" } } } }));
+    renderAt("/projects/team/mine/main.ts");
+    expect(folder("My projects")).toHaveAttribute("aria-expanded", "false");
+    await vi.waitFor(() => expect(folder("My projects")).toHaveAttribute("aria-expanded", "true"));
+    expect(folder("team")).toHaveAttribute("aria-expanded", "true");
     expect(link("main.ts")).toHaveAttribute("aria-current", "page");
   });
 
-  it("names the examples' folders in Hebrew, and mirrors with the page", async () => {
+  it("names the examples' folders as they are in Hebrew, and mirrors with the page", async () => {
     await i18n.changeLanguage("he");
-    renderAt("/examples/starter");
+    renderAt("/examples/basics/starter");
     const hebrewNav = screen.getByRole("navigation", { name: "ניווט ראשי" });
     expect(within(hebrewNav).getByRole("button", { name: "דוגמאות" })).toHaveAttribute("aria-expanded", "true");
-    expect(within(hebrewNav).getByRole("button", { name: "יסודות" })).toHaveAttribute("aria-expanded", "true");
-    expect(within(hebrewNav).getByRole("button", { name: "סביבת ריצה v1" })).toHaveAttribute("aria-expanded", "false");
+    expect(within(hebrewNav).getByRole("button", { name: "basics" })).toHaveAttribute("aria-expanded", "true");
+    expect(within(hebrewNav).getByRole("button", { name: "פעולות על הפרויקטים שלי" })).toBeInTheDocument();
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
   });
 

@@ -23,6 +23,12 @@ import type { NavHint } from "./navItems";
  */
 export type NavFolderId = string;
 
+/**
+ * An action on a folder, in the ⋮ menu beside its row (`Sidebar.tsx`): its words (a catalog key and its values) and
+ * what it does. The folders of My projects and the Local folder have them (New folder, Rename, Move, Delete).
+ */
+export type NavAction = { id: string; labelKey: string; values?: Readonly<Record<string, string | number>>; onSelect: () => void };
+
 export type NavFolder = {
   id: NavFolderId;
   /** i18n key. */
@@ -61,6 +67,8 @@ export type NavFolder = {
    * Local folder's "the dev server isn't answering", "no project yet". On the rail, its menu's first, inactive entry.
    */
   note?: NavHint;
+  /** Actions on the folder, in a ⋮ menu beside its row (the wide sidebar and the drawer; not on the rail). */
+  actions?: readonly NavAction[];
 };
 
 /**

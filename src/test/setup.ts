@@ -7,7 +7,8 @@ import { cleanup, configure } from "@testing-library/react";
 import i18n from "../i18n";
 import { resetLocalFolder } from "../views/machines/projects/localFolder";
 import { resetMachineFiles } from "../views/machines/projects/machineFiles";
-import { resetProjectStore } from "../views/machines/projects/myProjects";
+import { resetMyProjects } from "../views/machines/projects/myProjects";
+import { closeFolderDialog } from "../views/machines/projects/folderActions";
 
 /*
   How long a `findBy…` / `waitFor` waits: 5 s, not testing-library's 1 s —
@@ -60,7 +61,8 @@ afterEach(async () => {
   installMatchMedia();
   localStorage.clear();
   // The reader's projects: none (made again, over memory, when the next case reads it).
-  resetProjectStore();
+  resetMyProjects();
+  closeFolderDialog();
   // The Local folder: off again (a case turns it on with a store of its own, `fakeLocalFolder.ts`).
   resetLocalFolder();
   // Which of the reader's projects' files define a machine: forgotten with them (the shipped examples' answers kept).

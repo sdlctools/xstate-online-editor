@@ -9,7 +9,7 @@ import { fakeEditorOf } from "../../../test/fakeMonacoHost";
 import { FAKE_LOCAL_DIR, fakeLocalFolder, type FakeLocalFolder } from "../../../test/fakeLocalFolder";
 import { renderApp } from "../../../test/renderApp";
 import { resetLocalFolder } from "../projects/localFolder";
-import { myProjects } from "../projects/myProjects";
+import { myProjectsSpace } from "../projects/myProjects";
 
 // jsdom can't run Monaco: the Code tab's editor is its stand-in, a textbox over the same models (`fakeMonacoHost.ts`).
 vi.mock("../projects/monacoHost", () => import("../../../test/fakeMonacoHost"));
@@ -21,7 +21,7 @@ vi.mock("../projects/monacoHost", () => import("../../../test/fakeMonacoHost"));
   reloading the open project, and the server gone. Then with it off, as plain `yarn dev` and a build have it.
 */
 
-const STARTER = exampleFiles("starter")["main.ts"];
+const STARTER = exampleFiles("basics/starter")["main.ts"];
 const STARTER_TITLE = "Starter: states, a guard, a parent";
 const DOWN = "The local server isn't answering — is yarn local running?";
 
@@ -40,6 +40,7 @@ const openPage = async (path: string) => {
 const nav = () => screen.getByRole("navigation", { name: "Main navigation" });
 const editor = (file = "main.ts") => screen.findByRole("textbox", { name: `The code of ${file}` });
 const trailText = () => within(screen.getByRole("navigation", { name: "Where the project is" })).getAllByRole("listitem").map((item) => item.textContent);
+const tabNames = () => within(screen.getByRole("tablist", { name: "The project's open files" })).getAllByRole("tab").map((tab) => tab.textContent);
 const typeInto = async (text: string) => {
   const fake = fakeEditorOf(await editor());
   act(() => fake.type(text));
@@ -103,7 +104,7 @@ describe("the Local folder in the sidebar", () => {
 });
 
 describe("a Local folder project", () => {
-  it("opens at /local/<id>/<file>, editable, under Local folder — without Reset changes — and saves an edit to disk", async () => {
+  it("opens at /local/<path>/<file>, editable, under Local folder — no Reset changes, as it says no example — and saves an edit to disk", async () => {
     const user = userEvent.setup();
     const local = withLocal();
     await openPage("/local/machine/main.ts?tab=code");
@@ -251,7 +252,7 @@ describe("Clone, with the Local folder on", () => {
   it("asks where to: My projects (chosen first) or the Local folder, its path said", async () => {
     const user = userEvent.setup();
     const local = withLocal({} as never);
-    const { router } = await openPage("/examples/starter?tab=code");
+    const { router } = await openPage("/examples/basics/starter?tab=code");
     await editor();
     const clone = screen.getByRole("button", { name: "Clone" });
     expect(clone).toHaveAttribute("aria-haspopup", "dialog");
@@ -266,23 +267,23 @@ describe("Clone, with the Local folder on", () => {
     await user.click(within(dialog).getByRole("button", { name: "Clone" }));
 
     await waitFor(() => expect(router.state.location.pathname).toBe("/local/starter/main.ts"));
-    expect(local.disk.get("starter")).toEqual({ title: `${STARTER_TITLE} (yours)`, files: { "main.ts": STARTER } });
+    expect(local.disk.get("starter")).toMatchObject({ meta: { title: `${STARTER_TITLE} (yours)`, origin: "examples/basics/starter" }, files: { "main.ts": STARTER } });
     await waitFor(() => expect(trailText()).toEqual(["Local folder", `${STARTER_TITLE} (yours)`]));
     expect(await editor()).not.toHaveAttribute("aria-readonly");
-    expect(myProjects()).toEqual([]);
+    expect(myProjectsSpace().list()).toEqual([]);
 
     // Into My projects, as before.
-    await router.navigate("/examples/starter?tab=code");
+    await router.navigate("/examples/basics/starter?tab=code");
     await user.click(await screen.findByRole("button", { name: "Clone" }));
     await user.click(within(await screen.findByRole("dialog", { name: "Clone to where?" })).getByRole("button", { name: "Clone" }));
-    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/projects\/[a-z0-9]+\/main\.ts$/));
-    expect(myProjects().map((project) => project.title)).toEqual([`${STARTER_TITLE} (yours)`]);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/starter/main.ts"));
+    expect(myProjectsSpace().list().map((project) => project.meta.title)).toEqual([`${STARTER_TITLE} (yours)`]);
   });
 
   it("says why a clone into the Local folder wasn't made, the example left open", async () => {
     const user = userEvent.setup();
     const local = withLocal({} as never);
-    const { router } = await openPage("/examples/starter?tab=code");
+    const { router } = await openPage("/examples/basics/starter?tab=code");
     await editor();
     local.setDown(true);
     await user.click(screen.getByRole("button", { name: "Clone" }));
@@ -290,14 +291,115 @@ describe("Clone, with the Local folder on", () => {
     await user.click(within(dialog).getByRole("radio", { name: "Local folder" }));
     await user.click(within(dialog).getByRole("button", { name: "Clone" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(DOWN);
-    expect(router.state.location.pathname).toBe("/examples/starter");
+    expect(router.state.location.pathname).toBe("/examples/basics/starter");
+  });
+
+  it("clones into a folder of the place chosen, made on the way", async () => {
+    const user = userEvent.setup();
+    const local = withLocal({} as never);
+    const { router } = await openPage("/examples/basics/starter?tab=code");
+    await editor();
+    await user.click(screen.getByRole("button", { name: "Clone" }));
+    const dialog = await screen.findByRole("dialog", { name: "Clone to where?" });
+    await user.click(within(dialog).getByRole("radio", { name: "Local folder" }));
+    const folder = within(dialog).getByRole("textbox", { name: "Folder" });
+    await user.type(folder, "Bad Name");
+    expect(within(dialog).getByRole("button", { name: "Clone" })).toBeDisabled();
+    await user.clear(folder);
+    await user.type(folder, "team/drafts");
+    await user.click(within(dialog).getByRole("button", { name: "Clone" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/local/team/drafts/starter/main.ts"));
+    expect(local.disk.has("team/drafts/starter")).toBe(true);
+  });
+});
+
+describe("a project between My projects and the Local folder", () => {
+  it("moves to the other place — the same project.json and files — and back, the page following", async () => {
+    const user = userEvent.setup();
+    const local = withLocal({ "team/machine": { title: "My machine", files: { "main.ts": STARTER, "lib/a.ts": "a" } } } as never);
+    const { router } = await openPage("/local/team/machine/lib/a.ts?tab=code");
+    await editor("lib/a.ts");
+    await user.click(screen.getByRole("button", { name: "Project actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move to…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Move to where?" });
+    // The other place only: a move within the Local folder is Move to folder.
+    expect(within(dialog).queryByRole("radio", { name: "Local folder" })).toBeNull();
+    await user.type(within(dialog).getByRole("textbox", { name: "Folder" }), "mine");
+    await user.click(within(dialog).getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/mine/machine/lib/a.ts"));
+    expect(local.disk.has("team/machine")).toBe(false);
+    expect(myProjectsSpace().get("mine/machine")).toMatchObject({ meta: { title: "My machine" }, files: { "main.ts": STARTER, "lib/a.ts": "a" } });
+    await waitFor(() => expect(trailText()).toEqual(["My projects", "mine", "My machine"]));
+
+    // And back, as it was.
+    await waitFor(() => expect(tabNames()).toContain("lib/a.ts"));
+    await user.click(screen.getByRole("button", { name: "Project actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move to…" }));
+    await user.click(within(await screen.findByRole("dialog", { name: "Move to where?" })).getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/local/machine/lib/a.ts"));
+    expect(local.disk.get("machine")).toMatchObject({ meta: { title: "My machine" }, files: { "main.ts": STARTER, "lib/a.ts": "a" } });
+    expect(myProjectsSpace().list()).toEqual([]);
+  });
+
+  it("is reset to the example it came from, on disk too", async () => {
+    const user = userEvent.setup();
+    const local = fakeLocalFolder({ projects: {} });
+    await local.store.createProject("", "starter", { meta: { title: "Mine", origin: "examples/basics/starter" }, files: { "main.ts": "// changed" } });
+    resetLocalFolder(local.store);
+    await openPage("/local/starter/main.ts?tab=code");
+    await editor();
+    const reset = await screen.findByRole("button", { name: "Reset changes" });
+    await waitFor(() => expect(reset).toBeEnabled());
+    await user.click(reset);
+    await user.click(within(await screen.findByRole("dialog", { name: "Reset changes?" })).getByRole("button", { name: "Reset" }));
+    await waitFor(() => expect(local.disk.get("starter")?.files).toEqual({ "main.ts": STARTER }));
+  });
+});
+
+describe("the Local folder's folders in the sidebar", () => {
+  it("are made, renamed and deleted on disk from their ⋮ menu", async () => {
+    const user = userEvent.setup();
+    const local = withLocal({ "team/machine": { title: "My machine", files: { "main.ts": STARTER } } } as never);
+    await openPage("/");
+    await user.click(within(nav()).getByRole("button", { name: "Local folder" }));
+    await user.click(await within(nav()).findByRole("button", { name: "Actions for Local folder" }));
+    await user.click(await screen.findByRole("menuitem", { name: "New folder" }));
+    await user.type(await screen.findByRole("textbox", { name: "Folder name" }), "drafts");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(local.disk.folders()).toContain("drafts"));
+    expect(local.calls.at(-1)).toBe("folder drafts");
+
+    await user.click(within(nav()).getByRole("button", { name: "Actions for team" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Delete folder" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete team?" });
+    expect(dialog).toHaveTextContent("The folder and the project in it are deleted from the local folder on disk; anything else in it stays.");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(local.disk.has("team/machine")).toBe(false));
+    expect(local.calls.at(-1)).toBe("remove team");
+  });
+
+  it("says so when the server isn't answering, the folder left as it was", async () => {
+    const user = userEvent.setup();
+    const local = withLocal({ "team/machine": { title: "My machine", files: { "main.ts": STARTER } } } as never);
+    await openPage("/");
+    await user.click(within(nav()).getByRole("button", { name: "Local folder" }));
+    await user.click(await within(nav()).findByRole("button", { name: "Actions for team" }));
+    local.setDown(true);
+    await user.click(await screen.findByRole("menuitem", { name: "Rename folder" }));
+    const name = await screen.findByRole("textbox", { name: "Folder name" });
+    await user.clear(name);
+    await user.type(name, "crew");
+    await user.click(screen.getByRole("button", { name: "Rename" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(DOWN);
+    local.setDown(false);
+    expect(local.disk.has("team/machine")).toBe(true);
   });
 });
 
 describe("with the Local folder off (plain yarn dev, a build)", () => {
   it("shows no Local folder, clones into My projects at once, and sends its addresses home", async () => {
     const user = userEvent.setup();
-    const { router } = await openPage("/examples/starter?tab=code");
+    const { router } = await openPage("/examples/basics/starter?tab=code");
     expect(within(nav()).queryByRole("button", { name: "Local folder" })).not.toBeInTheDocument();
     await editor();
     const clone = screen.getByRole("button", { name: "Clone" });

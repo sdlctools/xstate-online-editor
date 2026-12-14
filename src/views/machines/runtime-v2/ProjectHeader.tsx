@@ -7,14 +7,14 @@ import { useTranslation } from "react-i18next";
 import { Breadcrumbs, type Crumb } from "../../../design-system/components/navigation";
 import { useOwnPageHeading } from "../../main/pageTitle";
 import type { CompileError, Compiled } from "../playground/compile";
-import { folderSegments } from "../projects/projectFiles";
-import { EXAMPLE_GROUPS } from "../projects/shipped";
+import { segmentsOf } from "../projects/projectPaths";
 import type { OpenProjectApi } from "./useOpenProject";
 
 /**
  * **Runtime v2's header: where the project is**, the sidebar's path to it (the design system's `Breadcrumbs`):
- * `Examples › <group> › <project>` for a shipped example,
- * `My projects › <folders…> › <project>` for a clone, `Local folder › <folders…> › <project>` for one on disk (`yarn local`). Examples, My projects and a group have no page of their own, so they are
+ * the place and the folders it is in, then the project: `Examples › basics › <project>` for a shipped example,
+ * `My projects › <folders…> › <project>` for the reader's, `Local folder › <folders…> › <project>` for one on disk
+ * (`yarn local`). The places and the folders have no page of their own, so they are
  * words; the project is where the reader is, and **it is the page's `h1`**: the trail's current item
  * (`aria-current="page"`, its look) rendered as the heading (`currentComponent`), so the shell's hidden one steps
  * aside (`useOwnPageHeading`). The file open is not in it: its tab in the Code tab says which. After it, smaller,
@@ -36,17 +36,12 @@ export default function ProjectHeader({
   const { t } = useTranslation();
   const rtl = useTheme().direction === "rtl";
   useOwnPageHeading();
-  const crumbs: Crumb[] =
-    project.kind === "example"
-      ? [
-          { id: "examples", label: t("nav.folders.examples"), plain: true },
-          ...(project.group === undefined ? [] : [{ id: "group", label: t(EXAMPLE_GROUPS[project.group]), plain: true }]),
-        ]
-      : [
-          { id: project.kind, label: t(project.kind === "local" ? "nav.folders.local" : "nav.folders.myProjects"), plain: true },
-          // The folders it is in, as the sidebar draws them (data: their own names).
-          ...folderSegments(project.folder).map((name, at) => ({ id: `folder-${at}`, label: name, plain: true })),
-        ];
+  const place = project.kind === "example" ? "nav.folders.examples" : project.kind === "local" ? "nav.folders.local" : "nav.folders.myProjects";
+  const crumbs: Crumb[] = [
+    { id: project.kind, label: t(place), plain: true },
+    // The folders it is in, as the sidebar draws them (data: their own names).
+    ...segmentsOf(project.folder).map((name, at) => ({ id: `folder-${at}`, label: name, plain: true })),
+  ];
 
   return (
     <Box sx={{ display: "flex", alignItems: "baseline", columnGap: 1.5, rowGap: 0.5, flexWrap: "wrap", mb: 1.5 }} data-testid="runtime-v2-header">

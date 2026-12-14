@@ -18,13 +18,13 @@ import { KIND_SEGMENT, type ProjectFiles, type ProjectKind } from "./projectFile
 
 // ─── Models ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A project's folder among the models (`examples/starter`, `projects/k3x9`, `local/starter`): its address, so two never share one. */
+/** A project's folder among the models (`examples/basics/starter`, `projects/team/flow`, `local/starter`): its address, so two never share one (never a project in a project). */
 export const projectRootOf = (kind: ProjectKind, id: string) => `${KIND_SEGMENT[kind]}/${id}`;
 
-/** A file's model path, the `path` of its `file:` URI (`/examples/starter/main.ts`). */
+/** A file's model path, the `path` of its `file:` URI (`/examples/basics/starter/main.ts`). */
 export const modelPath = (root: string, path: string) => `/${root}/${path}`;
 
-/** A model's path back to the project's file (`/examples/starter/lib/a.ts` → `lib/a.ts`); `null` when it is not the project's. */
+/** A model's path back to the project's file (`/examples/basics/starter/lib/a.ts` → `lib/a.ts`); `null` when it is not the project's. */
 export function projectPathOf(root: string, uriPath: string): string | null {
   const prefix = `/${root}/`;
   return uriPath.startsWith(prefix) && uriPath.length > prefix.length ? uriPath.slice(prefix.length) : null;

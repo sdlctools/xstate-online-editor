@@ -17,13 +17,18 @@ routes, and a live reload the MDX editor hasn't.
 ## 1. What it is
 
 Projects kept **in a folder on disk** instead of the browser, beside My projects (IndexedDB), **only under
-`yarn local`**: the sidebar gets a third folder, **Local folder** (its tooltip the folder's path), a folder per project
-and its files; a project opens at `/local/<id>/<file>` and is edited as a clone is (autosave, new / rename / delete
-file, rename / delete project, the robots, Monaco's models). **Clone** on an example asks where to (My projects or
+`yarn local`**: the sidebar gets a third folder, **Local folder** (its tooltip the folder's path), the folders on disk
+that group projects, a folder per project and its files; a project opens at `/local/<id>/<file>` and is edited as a
+clone is (autosave, new / rename / delete file, rename / move / delete project, the robots, Monaco's models). **Clone** on an example asks where to (My projects or
 the Local folder). A file changed on disk — another editor, a coding assistant — reloads the open project.
 
-A **project** is a sub-folder of the folder with a `project.json` (`{ "title" }`) or a `main.ts`; its id is the
-folder's name. A folder from before the rename (agentic-state → xstate-online-editor) whose description is still
+A **project** is a folder of the folder, **at any depth** (`MAX_PROJECT_DEPTH`, 8, its own counted), with a
+`project.json` (`{ "title" }`) or a `main.ts`; its id is its **path** (`team/drafts/starter`), and the folders on the
+way, which are no projects, are drawn as folders in the sidebar (and the header's trail). Never a project in a project:
+a project's own folders are its files' (`lib/`, drawn as folders inside it). The address names the folders as they
+are, `/local/team/drafts/starter/main.ts`: `useOpenProject` (`localAddress`) tells the project from the file by the
+projects the store knows, so a nested address waits for the list. **Move to folder** (the project's menu) renames its
+folder on disk (`POST /moves`); its id and address change, the page follows with its file and tabs. A folder from before the rename (agentic-state → xstate-online-editor) whose description is still
 `agentic-state.json` (`LEGACY_META_FILE`) is read too: its title from it when there is no `project.json`, a rename
 written into it, a delete removing it; it is reserved like `project.json` (the handler and `fileNameProblem`), and
 never made anew. A clone's folder is named after the example (`starter`, then `starter-2` …).
@@ -65,7 +70,8 @@ dev server itself. The header comment has the shapes:
 | `GET /projects/:id` | `{ id, title?, files: { path: text } }` (a file over 1 MB left out); 404 when it is no project |
 | `POST /projects` `{ id, title, files }` | A new folder, its `project.json`, its files; 409 when anything of that name is there |
 | `PATCH /projects/:id` `{ title }` | `project.json`'s title, its other keys kept (made when missing) |
-| `DELETE /projects/:id` `{}` | Its files (the types below) and `project.json`; the folder when nothing else is left (`left` says what stayed) |
+| `DELETE /projects/:id` `{}` | Its files (the types below) and `project.json`; the folder when nothing else is left (`left` says what stayed), and the folders on the way it leaves empty |
+| `POST /moves` `{ id, to }` | The project's folder renamed to the path `to` (folders made on the way, the ones it leaves empty removed); 409 when anything is there; never into itself nor a project |
 | `PUT /files` `{ project, path, content, overwrite? }` | 201 new, 200 over one (with `overwrite`), 409 without |
 | `DELETE /files` `{ project, paths }` | All checked before any goes; folders left empty go too |
 
@@ -81,7 +87,7 @@ listens on loopback, but **any page the developer has open on any site can make 
 | An `Origin`, when sent, must be the server's own (`http(s)://<Host>`); a `Sec-Fetch-Site`, when sent, `same-origin` | Another site reading or writing, another local port included |
 | **Mounted ahead of Vite's CORS middleware** (Vite 8 runs it before plugins', reflecting any loopback origin): no `Access-Control-*` header is ever sent, a preflight under the prefix is the handler's (403 from elsewhere) | Another local port's preflight being granted |
 | Every method but GET must carry an `Origin` and be `Content-Type: application/json` | A form post or a `no-cors` fetch (JSON forces a preflight, never granted) |
-| Project ids: a letter or digit, then `[A-Za-z0-9_.-]`, 64 at most; a project folder that is a link is refused | Odd or escaping folders |
+| Project ids: a path of names, each a letter or digit, then `[A-Za-z0-9_.-]`, 64 at most, never `node_modules`; 8 deep at most; a project folder that is a link, a folder on the way that is a link or a file, or one that is a project is refused | Odd or escaping folders, a project inside a project |
 | Paths relative to the project only: no absolute path, drive letter, `..`, `.`, empty part, backslash, NUL; no hidden part (`.git`), no `node_modules` | Writing outside the project, into its tooling |
 | Types allow-list: `.ts`, `.tsx`, `.mts`, `.js`, `.mjs`, `.json`, `.md`; `project.json` only through its routes | Writing config or scripts |
 | Symlinks resolved (`realpath`) and kept inside the project; a link to nothing refused; listing never follows a link | Escaping through a link |
@@ -95,8 +101,11 @@ Remember the rest of the dev server serves the checkout to loopback anyway; the 
 
 - **The server**: `changeNotifier` hears the watcher's `add` / `change` / `unlink` under the folder, keeps a project's
   files (its types, its `project.json`), drops what the handler wrote itself (`createWriteLog`: the path and its
-  content for 3 s; still the same on disk = its own write), and sends a burst of changes (150 ms) as one
-  `server.ws.send({ type: "custom", event: "xstate-online-editor:local-changed", data: { project, paths } })` per project.
+  content for 3 s; still the same on disk = its own write; a move records every file it moves), and sends a burst of
+  changes (150 ms) as one
+  `server.ws.send({ type: "custom", event: "xstate-online-editor:local-changed", data: { project, paths } })` per project
+  — the nearest folder on the way that is a project now. A file in none (its project moved or deleted, or one made)
+  is sent as `project: null`, and the store reads the whole list again.
 - **The store** (`localFolderStore.ts`, `wireLiveReload` over `import.meta.hot`): the event reads the project again
   **in its queue** (after the writes under way) and takes it only when it differs from what the store knows is on
   disk (what it read or last wrote: `onDisk`), counting `diskRevision`; a read that ends while a change of the page's

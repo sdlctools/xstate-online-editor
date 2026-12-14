@@ -61,7 +61,7 @@ Monaco (`projects/ProjectEditor.tsx`, Monaco itself lazily in `projects/monacoHo
 (`playground/StatechartDiagram`, `chartLayout.ts`) or as the main path (`linear/`), mapped (`map/`), and run by an
 XState actor seen from any of its actors (`runtime-v1/actors.ts`, `session.ts`). What it runs is a **project**
 (`views/machines/projects/`): the address names it and the file open (`/examples/<id>/<file>`, a shipped example, read
-only; `/projects/<id>/<file>`, the reader's clone; `/local/<id>/<file>`, a Local folder project under `yarn local`,
+only; `/projects/<id>/<file>`, the reader's clone; `/local/<id>/<file>`, a Local folder project under `yarn local` (its id a path on disk, folders and all),
 `local-folder.md`; `runtime-v2/useOpenProject.ts`), the header shows where the project is (`Breadcrumbs`), the Code tab the files opened in
 tabs and its clone operations (`ProjectCodePane.tsx`, `ProjectDialogs.tsx`: the design system's `ConfirmDialog`,
 `TextInputField`, `AnchoredMenu`, `IconAction`), and a clone's edits save themselves to IndexedDB, declared as

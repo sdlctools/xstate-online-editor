@@ -326,14 +326,16 @@ function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: Na
   /*
     The tree made anew (a branch made from data changed: the reader's projects,
     which load after the first render): a route that had no chain before and
-    has one now — a reload at one of those projects' addresses — opens it. A
-    route that had one keeps the reader's folders as they are.
+    has one now — a reload at one of those projects' addresses — opens it, and
+    so does a route whose chain changed (its project moved to another folder),
+    so the screen is never left inside a shut one. A route whose chain is the
+    same keeps the reader's folders as they are.
   */
   if (seenTree !== tree) {
     setSeenTree(tree);
-    if (!expandAll && folderPath(pathname, seenTree).length === 0) {
+    if (!expandAll) {
       const ancestors = folderPath(pathname, tree);
-      if (ancestors.length > 0) setOpenPath(ancestors);
+      if (ancestors.length > 0 && ancestors.join("\n") !== folderPath(pathname, seenTree).join("\n")) setOpenPath(ancestors);
     }
   }
 

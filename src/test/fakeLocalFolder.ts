@@ -74,6 +74,16 @@ export function fakeLocalFolder({ dir = FAKE_LOCAL_DIR, projects = {} }: { dir?:
       found.title = title;
       return { kind: "done" };
     },
+    move: async (id, to) => {
+      if (down) return DOWN;
+      calls.push(`move ${id} ${to}`);
+      const found = project(id);
+      if (found === undefined) return { kind: "refused", message: `${id}: not a project.` };
+      if ([...disk.keys()].some((other) => other === to || other.startsWith(`${to}/`) || to.startsWith(`${other}/`))) return { kind: "exists", to };
+      disk.delete(id);
+      disk.set(to, found);
+      return { kind: "moved", to };
+    },
     deleteProject: async (id) => {
       if (down) return DOWN;
       calls.push(`delete project ${id}`);

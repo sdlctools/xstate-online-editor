@@ -8,11 +8,14 @@ import {
   examplesNavBranch,
   fileHint,
   MACHINE_FILE_ICON,
+  FILE_FOLDER_ICON,
+  localNavBranch,
   MY_PROJECTS_FOLDER_ID,
   myProjectsNavBranch,
   PLAIN_FILE_ICON,
   projectRoute,
 } from "./projectNav";
+import type { NavFolder } from "../../main/navFolders";
 import type { StoredProject } from "./projectStore";
 import type { ShippedProject } from "./shipped";
 
@@ -28,6 +31,8 @@ describe("the projects' addresses", () => {
     expect(projectRoute("example", "starter", "main.ts")).toBe("/examples/starter/main.ts");
     expect(projectRoute("mine", "ab12", "lib/utils.ts")).toBe("/projects/ab12/lib/utils.ts");
     expect(projectRoute("mine", "a b", "c d.ts")).toBe("/projects/a%20b/c%20d.ts");
+    // A Local folder project's id is its path: its folders as they are.
+    expect(projectRoute("local", "team/drafts/flow", "lib/a.ts")).toBe("/local/team/drafts/flow/lib/a.ts");
   });
 });
 
@@ -112,6 +117,71 @@ describe("the My projects branch", () => {
     expect(branch.folder.children?.map((folder) => folder.icon)).toEqual([FolderRoundedIcon, FolderRoundedIcon]);
     expect(branch.items.map((item) => item.to)).toEqual(["/projects/p1/main.ts", "/projects/p1/lib/a.ts", "/projects/p2/main.ts"]);
   });
+
+  it("draws a project's files in its folders, at any depth, each by its name", () => {
+    const branch = myProjectsNavBranch([stored("p1", "P", ["main.ts", "lib/a.ts", "lib/deep/b.ts", "api/c.ts", "z.ts"])])!;
+    const [p1] = branch.folder.children!;
+    expect(p1.children?.map((folder) => [folder.id, folder.label, folder.icon, folder.keepFolder])).toEqual([
+      ["projects/p1//api", { en: "api", he: "api" }, FILE_FOLDER_ICON, true],
+      ["projects/p1//lib", { en: "lib", he: "lib" }, FILE_FOLDER_ICON, true],
+    ]);
+    expect(p1.children?.[1].children?.map((folder) => folder.id)).toEqual(["projects/p1//lib/deep"]);
+    expect(branch.items.map((item) => [item.to, item.folder, item.label])).toEqual([
+      ["/projects/p1/main.ts", "projects/p1", { en: "main.ts" }],
+      ["/projects/p1/api/c.ts", "projects/p1//api", { en: "c.ts" }],
+      ["/projects/p1/lib/a.ts", "projects/p1//lib", { en: "a.ts" }],
+      ["/projects/p1/lib/deep/b.ts", "projects/p1//lib/deep", { en: "b.ts" }],
+      ["/projects/p1/z.ts", "projects/p1", { en: "z.ts" }],
+    ]);
+  });
+
+  it("draws the projects in their folders, nested, the folders first and by name", () => {
+    const branch = myProjectsNavBranch([
+      { ...stored("p1", "One", ["main.ts"]), folder: "team/drafts" },
+      stored("p2", "Two", ["main.ts"]),
+      { ...stored("p3", "Three", ["main.ts"]), folder: "team" },
+      { ...stored("p4", "Four", ["main.ts"]), folder: "archive" },
+    ])!;
+    const tree = (folders: readonly NavFolder[] | undefined): unknown[] => (folders ?? []).map((folder) => (folder.to !== undefined ? folder.id : { [folder.id]: tree(folder.children) }));
+    expect(tree(branch.folder.children)).toEqual([
+      { "projects/archive/": ["projects/p4"] },
+      { "projects/team/": [{ "projects/team/drafts/": ["projects/p1"] }, "projects/p3"] },
+      "projects/p2",
+    ]);
+    expect(branch.folder.children?.[1]).toMatchObject({ labelKey: "nav.folder", label: { en: "team", he: "team" }, icon: FolderRoundedIcon, keepFolder: true });
+  });
+});
+
+describe("the Local folder branch", () => {
+  const local = (ids: string[]) =>
+    localNavBranch({
+      projects: ids.map((id) => ({ id, title: id, files: { "main.ts": "" }, created: 0, updated: 0, diskRevision: 0 })),
+      dir: "/disk",
+      connection: "ok",
+      problem: undefined,
+    })!;
+
+  it("draws a project in its folders on disk, its address its path", () => {
+    const branch = local(["solo", "team/drafts/flow", "team/x"]);
+    const team = branch.folder.children![0];
+    expect(team).toMatchObject({ id: "local/team/", label: { en: "team" } });
+    expect(team.children?.map((folder) => folder.id)).toEqual(["local/team/drafts/", "local/team/x"]);
+    expect(team.children?.[0].children?.[0]).toMatchObject({ id: "local/team/drafts/flow", to: "/local/team/drafts/flow" });
+    expect(branch.items.map((item) => item.to)).toContain("/local/team/drafts/flow/main.ts");
+    expect(folderPath("/local/team/drafts/flow/main.ts", navTree({ projects: [], local: branchData(["team/drafts/flow"]), machines: {} }))).toEqual([
+      "local",
+      "local/team/",
+      "local/team/drafts/",
+      "local/team/drafts/flow",
+    ]);
+  });
+});
+
+const branchData = (ids: string[]) => ({
+  projects: ids.map((id) => ({ id, title: id, files: { "main.ts": "" }, created: 0, updated: 0, diskRevision: 0 })),
+  dir: "/disk",
+  connection: "ok" as const,
+  problem: undefined,
 });
 
 describe("a project's files, drawn as what they are", () => {

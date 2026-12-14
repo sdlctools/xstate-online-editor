@@ -24,6 +24,7 @@ const he: typeof en = {
     machinesRuntimeV2: "סביבת ריצה v2",
     project: "פרויקט",
     file: "קובץ",
+    folder: "תיקייה",
     fileHint: {
       machine_one: "{{file}} — מגדיר מכונה: {{names}}",
       machine_two: "{{file}} — מגדיר שתי מכונות: {{names}}",
@@ -266,6 +267,7 @@ const he: typeof en = {
         retry: "ניסיון נוסף",
         diskWon: "הפרויקט השתנה בדיסק: הקבצים מהדיסק פתוחים עכשיו, וההקלדה האחרונה שלך בוטלה.",
         notCloned: "לא שוכפל לתיקייה המקומית: {{problem}}",
+        notMoved: "לא הועבר בתיקייה המקומית: {{problem}}",
       },
       cloneTitle: "{{title}} (שלך)",
       cloneTitleN: "{{title}} (שלך {{n}})",
@@ -315,6 +317,20 @@ const he: typeof en = {
         label: "שם",
         confirm: "שינוי שם",
         empty: "תנו לפרויקט שם.",
+      },
+      moveProject: {
+        action: "העברה לתיקייה",
+        title: "העברה לתיקייה",
+        label: "תיקייה",
+        confirm: "העברה",
+        help: "תיקיות מופרדות ב־/, בכל עומק (team/drafts); ריק לראש 'הפרויקטים שלי'.",
+        helpLocal: "תיקיות מופרדות ב־/, בכל עומק (team/drafts); ריק לראש התיקייה המקומית. תיקיית הפרויקט עוברת בדיסק.",
+        same: "הפרויקט כבר בתיקייה הזו.",
+      },
+      folder: {
+        invalid: "{{name}}: שם כל תיקייה הוא עד 64 תווים, בלי תווי בקרה.",
+        invalidLocal: "{{name}}: שם כל תיקייה מתחיל באות או בספרה, ואחריהן אותיות, ספרות, \".\", \"_\" ו־\"-\" (עד 64).",
+        tooDeep: "{{name}}: יותר מדי תיקיות לעומק.",
       },
       deleteProject: {
         action: "מחיקת הפרויקט",

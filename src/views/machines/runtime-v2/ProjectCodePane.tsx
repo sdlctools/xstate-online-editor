@@ -121,6 +121,7 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
               { id: "rename-file", label: t("machines.projects.renameFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "renameFile", path: active }) },
               { id: "delete-file", label: t("machines.projects.deleteFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "deleteFile", path: active }) },
               { id: "rename-project", label: t("machines.projects.renameProject.action"), onClick: () => setDialog({ kind: "renameProject" }) },
+              { id: "move-project", label: t("machines.projects.moveProject.action"), onClick: () => setDialog({ kind: "moveProject" }) },
               { id: "delete-project", label: t("machines.projects.deleteProject.action"), onClick: () => setDialog({ kind: "deleteProject" }) },
             ]}
             testId="project-menu"

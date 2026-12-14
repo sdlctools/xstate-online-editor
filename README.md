@@ -42,9 +42,11 @@ yarn local --port 8893                      # Vite's flags pass on
 
 `yarn local` is `vite --mode local-folder` (`.env.local-folder` sets `VITE_XSTATE_EDITOR_LOCAL=1`; the mode is not
 named `local`, which would collide with Vite's `.env.local`). `XSTATE_EDITOR_DIR` can also go in
-`.env.local-folder.local`. The sidebar gets a **Local folder**: each sub-folder holding a `project.json`
-(`{ "title": "…" }`) or a `main.ts` is a project. **Clone** on an example asks where to put it; a project there is
-edited and saved like one of My projects (no Reset changes), and when one of its files changes on disk, the open
+`.env.local-folder.local`. The sidebar gets a **Local folder**: each folder holding a `project.json`
+(`{ "title": "…" }`) or a `main.ts` is a project, at any depth — the folders on the way group projects in the sidebar
+too (`team/drafts/starter` opens at `/local/team/drafts/starter/main.ts`). **Clone** on an example asks where to put
+it; a project there is edited and saved like one of My projects (no Reset changes), moved to another folder from its
+menu (**Move to folder**, which renames its folder on disk), and when one of its files changes on disk, the open
 project reloads. The dev server reads and writes the folder through `/__xstate-online-editor/`, for its own page on this
 machine only (`.claude/rules/local-folder.md`); `yarn dev` and `yarn build` have none of it.
 

@@ -34,6 +34,8 @@ const en = {
     project: "Project",
     /** The kind of a project's file named by its path (data): never shown, the path is. */
     file: "File",
+    /** The kind of a folder named by its own name (data: a folder of projects, a folder of a project's files): never shown. */
+    folder: "Folder",
     /**
      * A project's file's tooltip (and its row's description) in the sidebar, when it says more than the path:
      * `file` is the path, `names` the exports that are machines (data), `count` how many.
@@ -310,6 +312,7 @@ const en = {
         diskWon: "The project changed on disk: the files on disk are open now, and your last typing was dropped.",
         /** `problem` is the server's words (English). */
         notCloned: "Not cloned into the local folder: {{problem}}",
+        notMoved: "Not moved in the local folder: {{problem}}",
       },
       /** A clone's first title; `title` is the example's. Then `cloneTitleN`, from 2. */
       cloneTitle: "{{title}} (yours)",
@@ -367,6 +370,22 @@ const en = {
         label: "Name",
         confirm: "Rename",
         empty: "Give the project a name.",
+      },
+      /** A project into another folder of My projects (or of the local folder, on disk); `""` the top. */
+      moveProject: {
+        action: "Move to folder",
+        title: "Move to folder",
+        label: "Folder",
+        confirm: "Move",
+        help: "Folders separated by /, as deep as you like (team/drafts); empty for the top of My projects.",
+        helpLocal: "Folders separated by /, as deep as you like (team/drafts); empty for the top of the local folder. The project's folder moves on disk.",
+        same: "The project is in this folder already.",
+      },
+      /** What is wrong with a folder's path; `name` is it, as typed. */
+      folder: {
+        invalid: "{{name}}: each folder's name is up to 64 characters, with no control characters.",
+        invalidLocal: "{{name}}: each folder's name starts with a letter or a digit, then letters, digits, \".\", \"_\" and \"-\" (64 at most).",
+        tooDeep: "{{name}}: too many folders deep.",
       },
       deleteProject: {
         action: "Delete project",

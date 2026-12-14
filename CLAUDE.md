@@ -17,7 +17,8 @@ imports only `xstate`; `projects/loader.ts`), drawn (Graph by ELK, Map, Linear) 
 - **The Local folder** (dev only, **`yarn local`**): projects in a folder on disk (`XSTATE_EDITOR_DIR`, default
   `local-projects/`), read and saved through a handler `yarn local`'s dev server mounts under `/__xstate-online-editor/`
   (`plugins/localProjectsStorage.ts`), live-reloaded when a file changes on disk; a third sidebar folder, routes
-  `/local/<id>/<file>`, and Clone asking where to. Never in `yarn dev`, Vitest or a build (the build fails if it is).
+  `/local/<id>/<file>` (the id its path, projects nesting in folders), and Clone asking where to. Never in `yarn dev`,
+  Vitest or a build (the build fails if it is).
   [`local-folder.md`](.claude/rules/local-folder.md) has the switch, the routes and the guards.
 - **localStorage** keys are `xstate-online-editor.*` (the boilerplate's own `app.language`, `app.theme`, `app.sidebar`).
 - **From the boilerplate** (react-mui-app-boilerplate-2026): the shell, the themes and Settings → Appearance, English

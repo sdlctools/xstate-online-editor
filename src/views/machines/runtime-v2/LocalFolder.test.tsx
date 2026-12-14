@@ -152,6 +152,40 @@ describe("a Local folder project", () => {
     await waitFor(() => expect(local.disk.has("machine")).toBe(false));
   });
 
+  it("opens a project in folders on disk at its path, the folders in the trail and the sidebar", async () => {
+    withLocal({ "team/drafts/machine": { title: "Deep", files: { "main.ts": STARTER, "lib/a.ts": "export const a = 1;\n" } } } as never);
+    const { router } = await openPage("/local/team/drafts/machine/lib/a.ts?tab=code");
+    expect(await editor("lib/a.ts")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/local/team/drafts/machine/lib/a.ts");
+    expect(trailText()).toEqual(["Local folder", "team", "drafts", "Deep"]);
+    // The chain down to the file is open: the folders on disk, the project, its own folder.
+    for (const name of ["Local folder", "team", "drafts", "Close Deep", "lib"]) expect(within(nav()).getByRole("button", { name })).toHaveAttribute("aria-expanded", "true");
+    expect(within(nav()).getByRole("link", { name: "a.ts" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("moves to another folder on disk, the page following to its new address with its file open", async () => {
+    const user = userEvent.setup();
+    const local = withLocal();
+    const { router } = await openPage("/local/machine/main.ts?tab=code");
+    await editor();
+    await user.click(screen.getByRole("button", { name: "Project actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Move to folder" }));
+    const field = await screen.findByRole("textbox", { name: "Folder" });
+    expect(screen.getByRole("dialog")).toHaveTextContent("The project's folder moves on disk.");
+    await user.type(field, "Team A");
+    expect(screen.getByRole("dialog")).toHaveTextContent('Team A: each folder\'s name starts with a letter or a digit');
+    expect(screen.getByRole("button", { name: "Move" })).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, "team/drafts");
+    await user.click(screen.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/local/team/drafts/machine/main.ts"));
+    expect(router.state.location.search).toBe("?tab=code");
+    expect(local.disk.has("machine")).toBe(false);
+    expect(local.disk.get("team/drafts/machine")?.files["main.ts"]).toBe(STARTER);
+    expect(await editor()).toBeInTheDocument();
+    expect(trailText()).toEqual(["Local folder", "team", "drafts", "My machine"]);
+  });
+
   it("reloads when its files change on disk, as an edit saved reloads it", async () => {
     const user = userEvent.setup();
     const local = withLocal();

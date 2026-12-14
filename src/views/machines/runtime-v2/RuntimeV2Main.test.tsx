@@ -389,6 +389,33 @@ describe("a clone", () => {
     expect(within(nav()).queryByRole("button", { name: "My projects" })).not.toBeInTheDocument();
   });
 
+  it("moves to a folder of My projects — the sidebar's and the trail's — its address kept, and back to the top", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/starter");
+    const id = await cloneIt(user, router);
+    const at = router.state.location.pathname;
+    await fromMenu(user, "Move to folder");
+    const field = await screen.findByRole("textbox", { name: "Folder" });
+    expect(screen.getByRole("dialog")).toHaveTextContent("empty for the top of My projects");
+    // Already at the top: nothing to move.
+    expect(screen.getByRole("button", { name: "Move" })).toBeDisabled();
+    await user.type(field, "Team A / drafts");
+    await user.click(screen.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(projectStore().get(id)?.folder).toBe("Team A/drafts"));
+    expect(router.state.location.pathname).toBe(at);
+    expect(trailText()).toEqual(["My projects", "Team A", "drafts", "Starter: states, a guard, a parent (yours)"]);
+    for (const name of ["My projects", "Team A", "drafts"]) expect(within(nav()).getByRole("button", { name })).toHaveAttribute("aria-expanded", "true");
+
+    await fromMenu(user, "Move to folder");
+    const again = await screen.findByRole("textbox", { name: "Folder" });
+    expect(again).toHaveValue("Team A/drafts");
+    await user.clear(again);
+    await user.click(screen.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(projectStore().get(id)?.folder).toBeUndefined());
+    expect(within(nav()).queryByRole("button", { name: "Team A" })).not.toBeInTheDocument();
+    expect(trailText()).toEqual(["My projects", "Starter: states, a guard, a parent (yours)"]);
+  });
+
   it("goes back to the home page for a project the reader has not", async () => {
     const { router } = await openPage("", "/projects/nothing/main.ts");
     await waitFor(() => expect(router.state.location.pathname).toBe("/"));

@@ -12,7 +12,7 @@ import type { ProjectFiles } from "./projectFiles";
 /** Where the dev server answers — `LOCAL_PREFIX` in `plugins/localProjectsStorage.ts`. */
 export const LOCAL_STORAGE_URL = "/__xstate-online-editor";
 
-/** A project as the list names it: its id (the folder's name), its title when it says one, its files' paths. */
+/** A project as the list names it: its id (its folder's path, `team/starter`), its title when it says one, its files' paths. */
 export type LocalProjectSummary = { id: string; title?: string; files: string[] };
 /** A project read whole: its files' text. */
 export type LocalProjectFiles = { id: string; title?: string; files: Record<string, string> };
@@ -28,6 +28,7 @@ export type ReadResult = { kind: "project"; project: LocalProjectFiles } | { kin
 export type WriteResult = { kind: "written"; path: string; created: boolean } | { kind: "exists"; path: string } | Down | Refused;
 export type CreateResult = { kind: "created"; id: string } | { kind: "exists"; id: string } | Down | Refused;
 export type DoneResult = { kind: "done" } | Down | Refused;
+export type MoveResult = { kind: "moved"; to: string } | { kind: "exists"; to: string } | Down | Refused;
 
 const errorOf = async (response: Response): Promise<string> => {
   try {
@@ -118,6 +119,14 @@ export const renameLocalProject = async (id: string, title: string): Promise<Don
   return response.ok ? { kind: "done" } : { kind: "refused", message: await errorOf(response) };
 };
 
+/** A project's folder moved to the path `to` (`team/starter`): `exists` when something is there already. */
+export const moveLocalProject = async (id: string, to: string): Promise<MoveResult> => {
+  const response = await send("/moves", "POST", { id, to });
+  if (response === undefined) return { kind: "down" };
+  if (response.status === 409) return { kind: "exists", to };
+  return response.ok ? { kind: "moved", to } : { kind: "refused", message: await errorOf(response) };
+};
+
 /** A project's files and description deleted (its folder too, when nothing else is in it). */
 export const deleteLocalProject = async (id: string): Promise<DoneResult> => {
   const response = await send(projectPath(id), "DELETE", {});
@@ -133,6 +142,7 @@ export const localFolderClient = {
   deleteFiles: deleteLocalFiles,
   create: createLocalProject,
   rename: renameLocalProject,
+  move: moveLocalProject,
   deleteProject: deleteLocalProject,
 };
 export type LocalFolderClient = typeof localFolderClient;

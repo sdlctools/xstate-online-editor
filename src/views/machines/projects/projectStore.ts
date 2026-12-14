@@ -1,9 +1,10 @@
 /**
  * **My projects**: the reader's own projects, each a clone of a shipped example, kept in the browser.
  *
- * - **A stored project** is `{ id, title, files, origin: { exampleId, files }, created, updated }`: `origin` is what it
- *   was made from (the example's id and its files then, or `null` and the imported code), so "Reset changes" brings
- *   those files back exactly.
+ * - **A stored project** is `{ id, title, files, origin: { exampleId, files }, folder?, created, updated }`: `origin` is
+ *   what it was made from (the example's id and its files then, or `null` and the imported code), so "Reset changes"
+ *   brings those files back exactly; `folder` the folder of My projects it is in (`team/drafts`; none, the top), which
+ *   the sidebar draws and its address doesn't name (`/projects/<id>` wherever it is).
  * - **Behind an interface** ({@link ProjectBackend}): IndexedDB in the browser (`idbBackend.ts`), memory where there
  *   is none (jsdom: the tests, `memoryBackend`).
  * - **One store, read synchronously** ({@link ProjectStore}): it loads the list once (`ready`), then answers from
@@ -12,7 +13,7 @@
  * - **The same surface as the Local folder's** ({@link ProjectsStore}; `localFolderStore.ts`, under `yarn local`): the
  *   page edits a project of either through it.
  */
-import type { ProjectFiles } from "./projectFiles";
+import { normalFolder, type ProjectFiles } from "./projectFiles";
 
 /** A project the reader may edit, wherever it is kept: My projects (IndexedDB) or the Local folder (on disk). */
 export type ProjectRecord = {
@@ -28,6 +29,8 @@ export type ProjectRecord = {
 export type StoredProject = ProjectRecord & {
   /** What it was made from: a shipped example's id (`null`: imported code) and its files then. */
   origin: { exampleId: string | null; files: Record<string, string> };
+  /** The folder of My projects it is in (`team/drafts`); none, or `""`, the top. */
+  folder?: string;
 };
 
 /**
@@ -44,6 +47,11 @@ export interface ProjectsStore<P extends ProjectRecord = ProjectRecord> {
   subscribe(listener: () => void): () => void;
   create(made: NewProject): Promise<P | null>;
   update(id: string, change: { title?: string; files?: ProjectFiles }): Promise<void>;
+  /**
+   * The project moved into `folder` (`team/drafts`; `""`, the top): its id after the move — My projects' the same, the
+   * Local folder's its new path on disk — or `null` when it could not be moved (its store says why).
+   */
+  move(id: string, folder: string): Promise<string | null>;
   remove(id: string): Promise<void>;
 }
 
@@ -71,8 +79,8 @@ export function memoryBackend(initial: readonly StoredProject[] = []): ProjectBa
 /** A short random id, unique enough among one reader's projects (`/projects/<id>`). */
 const newId = () => Math.random().toString(36).slice(2, 10).padEnd(8, "0");
 
-/** What a new project is made of. */
-export type NewProject = { title: string; files: ProjectFiles; origin: { exampleId: string | null; files: ProjectFiles } };
+/** What a new project is made of, and the folder it goes in (none: the top). */
+export type NewProject = { title: string; files: ProjectFiles; origin: { exampleId: string | null; files: ProjectFiles }; folder?: string };
 
 /** The reader's projects, in the order they were made. */
 export class ProjectStore implements ProjectsStore<StoredProject> {
@@ -132,6 +140,7 @@ export class ProjectStore implements ProjectsStore<StoredProject> {
       title: made.title,
       files: { ...made.files },
       origin: { exampleId: made.origin.exampleId, files: { ...made.origin.files } },
+      ...(normalFolder(made.folder) !== "" ? { folder: normalFolder(made.folder) } : {}),
       created: now,
       updated: now,
     };
@@ -153,6 +162,19 @@ export class ProjectStore implements ProjectsStore<StoredProject> {
     };
     this.replace(this.projects.map((project) => (project.id === id ? next : project)));
     await this.backend.put(next);
+  }
+
+  /** The project into `folder` (`""`: the top): its id is its id wherever it is. */
+  async move(id: string, folder: string): Promise<string | null> {
+    await this.ready;
+    const current = this.get(id);
+    if (current === undefined) return null;
+    const { folder: _was, ...rest } = current;
+    const into = normalFolder(folder);
+    const next: StoredProject = { ...rest, ...(into !== "" ? { folder: into } : {}), updated: Date.now() };
+    this.replace(this.projects.map((project) => (project.id === id ? next : project)));
+    await this.backend.put(next);
+    return id;
   }
 
   async remove(id: string): Promise<void> {

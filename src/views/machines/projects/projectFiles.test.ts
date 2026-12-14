@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { cloneTitle, fileNameProblem, filesDiffer, orderedPaths, withDefaultExtension, withFile, without, withRenamed } from "./projectFiles";
+import {
+  cloneTitle,
+  fileNameProblem,
+  filesDiffer,
+  folderPathProblem,
+  lastSegment,
+  normalFolder,
+  orderedPaths,
+  parentFolder,
+  withDefaultExtension,
+  withFile,
+  without,
+  withRenamed,
+} from "./projectFiles";
 
 const files = { "main.ts": "m", "station.ts": "s", "lib/utils.ts": "u" };
 
@@ -52,6 +65,33 @@ describe("a clone's file operations", () => {
 
   it("lists the entry first, then the paths in order", () => {
     expect(orderedPaths(["b.ts", "main.ts", "a/z.ts", "a.ts"])).toEqual(["main.ts", "a.ts", "a/z.ts", "b.ts"]);
+  });
+});
+
+describe("a folder of projects", () => {
+  it("is written one way: trimmed, `/`-separated, no empty part; the top is empty", () => {
+    expect(normalFolder(" team / drafts/ ")).toBe("team/drafts");
+    expect(normalFolder("")).toBe("");
+    expect(normalFolder(undefined)).toBe("");
+    expect(parentFolder("team/drafts/starter")).toBe("team/drafts");
+    expect(parentFolder("starter")).toBe("");
+    expect(lastSegment("team/drafts/starter")).toBe("starter");
+  });
+
+  it("takes the reader's words in the browser, plain names on disk, and so many folders deep", () => {
+    expect(folderPathProblem("", false)).toBeNull();
+    expect(folderPathProblem("Team A/שלי", false)).toBeNull();
+    expect(folderPathProblem(`a${"\u0007"}b`, false)).toBe("invalid");
+    expect(folderPathProblem("x".repeat(65), false)).toBe("invalid");
+    expect(folderPathProblem(Array(8).fill("a").join("/"), false)).toBeNull();
+    expect(folderPathProblem(Array(9).fill("a").join("/"), false)).toBe("tooDeep");
+    expect(folderPathProblem("team/drafts-2", true)).toBeNull();
+    expect(folderPathProblem("Team A", true)).toBe("invalid");
+    expect(folderPathProblem(".hidden", true)).toBe("invalid");
+    expect(folderPathProblem("a/node_modules", true)).toBe("invalid");
+    // On disk the project's own folder counts too.
+    expect(folderPathProblem(Array(7).fill("a").join("/"), true)).toBeNull();
+    expect(folderPathProblem(Array(8).fill("a").join("/"), true)).toBe("tooDeep");
   });
 });
 

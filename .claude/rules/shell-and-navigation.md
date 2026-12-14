@@ -105,10 +105,16 @@ per group (`keepFolder`), in it a **destination folder** per project (its name l
 (`keepSearch`, on a destination folder too: the tab, the view); titles and file names are data labels. A third row,
 **My projects**, joins once the reader has a clone (`/projects/<id>/<file>`): the branches' data changes while the page
 is open, so `Sidebar` subscribes to it (`subscribeNavBranches`) and builds the tree anew (`navTree(data)`); a route
-that had no chain before the data came (a reload at a clone's address) opens its chain then. Under `yarn local` only, a
-fourth row, **Local folder** (`localNavBranch`, `local-folder.md`): always drawn then, its tooltip the folder's path
-(`hint`), a folder per project of it (`/local/<id>/<file>`), and a line in it (`note`) when it has none, is loading,
-or its server isn't answering. A new example is a folder in `examples/`, nothing here.
+whose chain changed with the data (a reload at a clone's address, which had none before; a project moved to another
+folder) opens its new chain then. Under `yarn local` only, a fourth row, **Local folder** (`localNavBranch`,
+`local-folder.md`): always drawn then, its tooltip the folder's path (`hint`), a folder per project of it
+(`/local/<id>/<file>`), and a line in it (`note`) when it has none, is loading, or its server isn't answering.
+**Folders nest at any depth** in both: a clone's `folder` (`team/drafts`, set by the project menu's Move to folder;
+its address unchanged), a Local folder project's path on disk (`team/drafts/starter`), drawn as folders before the
+projects, by name (`inFolders`). In every branch a project's files in folders of its own (`lib/utils.ts`) are drawn in
+those folders, by name, an outlined folder icon (`FILE_FOLDER_ICON`). Folder ids never meet: a group's ends in `/`
+(`local/team/`), a project's is its branch's and its id, a files' folder is the project's, `//`, its path
+(`projects/ab12//lib`). A new example is a folder in `examples/`, nothing here.
 The rest of the machinery (destination folders, the rail's menus of a destination) is kept and tested over fixture
 trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
 

@@ -7,7 +7,7 @@ import { asAppLanguage } from "../../../i18n";
 import { localizedText } from "../../../lib/localizedText";
 import { LOCAL_FOLDER_COMMAND, localFolderSnapshot, localStore, subscribeLocalFolder } from "../projects/localFolder";
 import { myProjects, projectStore, subscribeMyProjects } from "../projects/myProjects";
-import { cloneTitle, ENTRY_FILE, filesDiffer, orderedPaths, withFile, without, withRenamed, type ProjectFiles } from "../projects/projectFiles";
+import { cloneTitle, ENTRY_FILE, filesDiffer, normalFolder, orderedPaths, parentFolder, withFile, without, withRenamed, type ProjectFiles } from "../projects/projectFiles";
 import { projectRoute, type ProjectKind } from "../projects/projectNav";
 import type { ProjectsStore, StoredProject } from "../projects/projectStore";
 import { DEFAULT_PROJECT_ID, LEGACY_EXAMPLE_IDS, shippedProjectById } from "../projects/shipped";
@@ -52,6 +52,20 @@ const pathOf = (splat: string | undefined) => {
 };
 
 /**
+ * A Local folder address's project and file: its id is a path (`team/drafts/starter`), so the address
+ * (`/local/team/drafts/starter/main.ts`) is told apart by the projects the folder has — the one whose path it starts
+ * with (never a project in a project: at most one). None known (the list not in yet, or no such project): its first
+ * part, as for any other kind.
+ */
+export function localAddress(projects: readonly { id: string }[], first: string, rest: string | undefined): { id: string; file: string | undefined } {
+  const whole = rest === undefined ? first : `${first}/${rest}`;
+  const found = projects.find((project) => whole === project.id || whole.startsWith(`${project.id}/`));
+  if (found === undefined) return { id: first, file: rest };
+  const file = whole.slice(found.id.length + 1);
+  return { id: found.id, file: file === "" ? undefined : file };
+}
+
+/**
  * **The project the address names, opened**: Runtime v2's part that knows projects, apart from running them.
  *
  * - **The address decides** (`routes.tsx`): `/` is the default example's entry (Runtime v2's), `/examples/<id>/<file>`
@@ -70,7 +84,8 @@ const pathOf = (splat: string | undefined) => {
  * - **The tabs**: the files opened in each project this visit, the entry always first.
  * - **The operations**: clone an example (as "<title> (yours)", "(yours 2)" …, into My projects or the Local folder,
  *   and open it), and on a clone add, rename and delete a file (never the entry), reset every file to the origin's
- *   (My projects only: a Local folder project has no origin recorded), rename and delete the project.
+ *   (My projects only: a Local folder project has no origin recorded), rename, move to another folder and delete the
+ *   project. A Local folder project's id is its path on disk, so a move changes its address (its tabs kept).
  */
 export function useOpenProject() {
   const { t, i18n } = useTranslation();
@@ -79,11 +94,12 @@ export function useOpenProject() {
   const { pathname, search } = useLocation();
   const { projectId, "*": splat } = useParams();
   const kind = kindOf(pathname);
-  const id = projectId ?? DEFAULT_PROJECT_ID;
-  const activeFile = pathOf(splat) ?? ENTRY_FILE;
-  const key = `${kind}:${id}`;
   const projects = useSyncExternalStore(subscribeMyProjects, myProjects);
   const local = useSyncExternalStore(subscribeLocalFolder, localFolderSnapshot);
+  const address = kind === "local" && projectId !== undefined ? localAddress(local?.projects ?? [], pathOf(projectId) ?? projectId, pathOf(splat)) : { id: projectId ?? DEFAULT_PROJECT_ID, file: pathOf(splat) };
+  const id = address.id;
+  const activeFile = address.file ?? ENTRY_FILE;
+  const key = `${kind}:${id}`;
   const localProject = kind === "local" ? local?.projects.find((project) => project.id === id) : undefined;
   const stored: StoredProject | undefined = kind === "mine" ? projects.find((project) => project.id === id) : undefined;
   /** The reader's project open, wherever it is kept. */
@@ -147,6 +163,16 @@ export function useOpenProject() {
   // Leaving the page, or the project, writes what is due.
   useEffect(() => () => flush(), [key]);
 
+  /**
+   * A Local folder project on its way to another folder: until the address follows, the project at the old one is gone
+   * from the list, and that is no reason to go home.
+   */
+  const moving = useRef<{ to: string | null } | null>(null);
+  // The address is there: the move is over.
+  useEffect(() => {
+    if (moving.current !== null && moving.current.to === id) moving.current = null;
+  }, [id]);
+
   // ─── Opening the address's project ─────────────────────────────────────────────────────────────────────────────
   /** An example's old id: its project's address instead, the file the address named kept (read when it happens). */
   const toRenamed = useEffectEvent((renamed: string) => go(`${projectRoute("example", renamed)}${splat ? `/${splat}` : ""}`, true));
@@ -185,7 +211,9 @@ export function useOpenProject() {
       void store?.ready.then(() => {
         if (!live) return;
         const project = store.get(id);
-        if (project === undefined) goFromEffect("/");
+        if (project === undefined) {
+          if (moving.current === null) goFromEffect("/");
+        }
         else setOpen((prev) => (prev?.kind === kind && prev.id === id ? prev : { kind, id, files: project.files, readOnly: false, revision: (prev?.revision ?? 0) + 1, immediate: true }));
       });
     }
@@ -297,6 +325,38 @@ export function useOpenProject() {
   const renameProject = (title: string) => {
     if (own !== undefined && place !== null) void storeOf(place)?.update(own.id, { title });
   };
+  /**
+   * The project into `folder` (`team/drafts`; `""` the top). A Local folder project's folder moves on disk and its id
+   * with it: the page follows to its new address, the file and the tabs kept. When the server refuses or doesn't
+   * answer, a notice says so and the project stays.
+   */
+  const moveProject = async (folder: string) => {
+    if (own === undefined || place === null) return;
+    const store = storeOf(place);
+    if (store === null) return;
+    // The edits due are written where the project is now, before it goes.
+    flush();
+    moving.current = place === "local" ? { to: null } : null;
+    const from = own.id;
+    const to = await store.move(from, normalFolder(folder));
+    if (to === null) {
+      moving.current = null;
+      const problem = localFolderSnapshot()?.connection === "down" ? undefined : localFolderSnapshot()?.problem;
+      show({
+        message: problem === undefined ? t("machines.projects.local.down", { command: LOCAL_FOLDER_COMMAND }) : t("machines.projects.local.notMoved", { problem }),
+        severity: "error",
+      });
+      return;
+    }
+    if (to !== from) {
+      // The project open, its files and its tabs, under its new id: nothing to load again.
+      setOpen((prev) => (prev !== null && prev.kind === kind && prev.id === from ? { ...prev, id: to } : prev));
+      setTabs((prev) => ({ ...prev, [`${kind}:${to}`]: prev[`${kind}:${from}`] ?? [] }));
+      if (moving.current !== null) moving.current.to = to;
+      go(projectRoute(kind, to, activeFile), true);
+    } else moving.current = null;
+  };
+
   const deleteProject = () => {
     if (own === undefined || place === null) return;
     pending.current = null;
@@ -350,6 +410,8 @@ export function useOpenProject() {
     title: own?.title ?? (shipped === undefined ? undefined : localizedText(shipped.title, asAppLanguage(i18n.language))),
     /** A shipped example's group, the folder it sits in under Examples (`EXAMPLE_GROUPS`); none for a clone. */
     group: shipped?.group,
+    /** The reader's project's folder (`team/drafts`; `""` the top): My projects' as kept, the Local folder's on disk. */
+    folder: stored !== undefined ? normalFolder(stored.folder) : localProject !== undefined ? parentFolder(localProject.id) : "",
     /** Reset changes is offered: a clone in My projects, which keeps what it was made from. */
     canReset: stored !== undefined,
     /** A clone's files differ from its origin's: Reset changes has something to undo. */
@@ -376,6 +438,7 @@ export function useOpenProject() {
     deleteFile,
     reset,
     renameProject,
+    moveProject,
     deleteProject,
     clone,
   };

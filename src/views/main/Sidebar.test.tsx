@@ -83,9 +83,32 @@ describe("the shipped sidebar", () => {
     await user.click(folder("My projects"));
     expect(link("Mine")).toHaveAttribute("href", `/projects/${made.id}`);
     await user.click(folder("Open Mine"));
-    expect(link("lib/utils.ts")).toHaveAttribute("href", `/projects/${made.id}/lib/utils.ts`);
+    // A file in a folder of the project's is drawn in that folder, by its name.
+    expect(within(nav()).queryByRole("link", { name: "lib/utils.ts" })).not.toBeInTheDocument();
+    await user.click(folder("lib"));
+    expect(link("utils.ts")).toHaveAttribute("href", `/projects/${made.id}/lib/utils.ts`);
     await act(() => projectStore().remove(made.id));
     expect(within(nav()).queryByRole("button", { name: "My projects" })).not.toBeInTheDocument();
+  });
+
+  it("draws a clone moved into a folder in it, the folders nested, its address unchanged", async () => {
+    renderAt("/");
+    const origin = { exampleId: "starter", files: { "main.ts": "" } };
+    const made = await act(() => projectStore().create({ title: "Mine", files: origin.files, origin }));
+    const other = await act(() => projectStore().create({ title: "Other", files: origin.files, origin }));
+    await act(() => projectStore().move(made.id, "team/drafts"));
+    const user = userEvent.setup();
+    await user.click(folder("My projects"));
+    // The folders first, then the projects at the top.
+    expect(link("Mine")).toBeNull();
+    expect(link("Other")).toHaveAttribute("href", `/projects/${other.id}`);
+    await user.click(folder("team"));
+    await user.click(folder("drafts"));
+    expect(link("Mine")).toHaveAttribute("href", `/projects/${made.id}`);
+    // Back to the top: the folders it leaves empty are not drawn.
+    await act(() => projectStore().move(made.id, ""));
+    expect(within(nav()).queryByRole("button", { name: "team" })).not.toBeInTheDocument();
+    expect(link("Mine")).toHaveAttribute("href", `/projects/${made.id}`);
   });
 
   it("opens the chain down to a project of the reader's once the projects are in (a reload at its address)", async () => {

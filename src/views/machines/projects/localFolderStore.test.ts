@@ -8,6 +8,7 @@ import {
   deleteLocalProject,
   listLocalProjects,
   LOCAL_STORAGE_URL,
+  moveLocalProject,
   readLocalProject,
   renameLocalProject,
   writeLocalFile,
@@ -91,6 +92,19 @@ describe("the client", () => {
     }
   });
 
+  it("moves a project, and names a nested one in an address as one part", async () => {
+    let calls = stubFetch({ status: 200, body: { moved: "a", to: "team/a" } });
+    expect(await moveLocalProject("a", "team/a")).toEqual({ kind: "moved", to: "team/a" });
+    expect([calls[0].url, calls[0].init?.method, calls[0].init?.body]).toEqual(["/__xstate-online-editor/moves", "POST", JSON.stringify({ id: "a", to: "team/a" })]);
+    stubFetch({ status: 409, body: { error: "taken" } });
+    expect(await moveLocalProject("a", "team/a")).toEqual({ kind: "exists", to: "team/a" });
+    stubFetch("down");
+    expect(await moveLocalProject("a", "b")).toEqual({ kind: "down" });
+    calls = stubFetch({ status: 200, body: { files: {} } });
+    await readLocalProject("team/a");
+    expect(calls[0].url).toBe("/__xstate-online-editor/projects/team%2Fa");
+  });
+
   it("takes a dev server without the handler (plain yarn dev answers its HTML) for a refusal, not a list", async () => {
     stubFetch({ status: 200, body: "<!doctype html><html></html>" });
     expect(await listLocalProjects()).toEqual({ kind: "refused", message: "The dev server has no Local folder: is it yarn local?" });
@@ -137,6 +151,35 @@ describe("the store", () => {
     expect(local.store.snapshot().connection).toBe("down");
     expect(folderNameOf("Starter: states, a guard (yours 2)")).toBe("starter-states-a-guard-yours-2");
     expect(folderNameOf("שלום")).toBe("project");
+  });
+
+  it("clones into a folder, and moves a project to another — its id its new path, the next free name when taken — after its writes", async () => {
+    const local = fakeLocalFolder({ projects: { starter: STARTER, "team/starter": STARTER } });
+    await local.store.ready;
+    const made = await local.store.create({ title: "T", files: { "main.ts": "m" }, origin: { exampleId: "flow", files: {} }, folder: "team/drafts" });
+    expect(made?.id).toBe("team/drafts/flow");
+    // An edit queued before the move is written where the project was.
+    void local.store.update("starter", { files: { ...STARTER.files, "main.ts": "edited" } });
+    expect(await local.store.move("starter", "team")).toBe("team/starter-2");
+    expect(local.calls.slice(-2)).toEqual(["write starter/main.ts", "move starter team/starter-2"]);
+    expect(local.store.get("starter")).toBeUndefined();
+    expect(local.store.get("team/starter-2")?.files["main.ts"]).toBe("edited");
+    // What the store knows of the disk moved with it: an edit now writes only what changed, at the new path.
+    await local.store.update("team/starter-2", { files: { ...STARTER.files, "main.ts": "edited", "b.ts": "b" } });
+    expect(local.calls.at(-1)).toBe("write team/starter-2/b.ts");
+    expect(await local.store.move("team/starter-2", "team")).toBe("team/starter-2");
+    local.setDown(true);
+    expect(await local.store.move("team/starter-2", "")).toBeNull();
+  });
+
+  it("reads the list again on a change in no project (a project's folder moved or deleted on disk)", async () => {
+    const local = fakeLocalFolder({ projects: { starter: STARTER } });
+    await local.store.ready;
+    const project = local.disk.get("starter")!;
+    local.disk.delete("starter");
+    local.disk.set("team/starter", project);
+    local.emit(LOCAL_CHANGED_EVENT, { project: null, paths: ["starter/main.ts"] });
+    await vi.waitFor(() => expect(local.store.list().map((candidate) => candidate.id)).toEqual(["team/starter"]));
   });
 
   it("writes only what differs from the disk — a file changed, one new, one gone, the title — in the list before it is written", async () => {

@@ -63,6 +63,19 @@ describe("the project store", () => {
     expect((await backend.list())[0].origin.files["main.ts"]).toBe("a");
   });
 
+  it("makes a project in a folder, and moves one to another or to the top, its id kept", async () => {
+    const backend = memoryBackend();
+    const store = new ProjectStore(backend);
+    const made = await store.create({ title: "A", files: origin.files, origin, folder: " team / drafts " });
+    expect(made.folder).toBe("team/drafts");
+    expect(await store.move(made.id, "team")).toBe(made.id);
+    expect(store.get(made.id)?.folder).toBe("team");
+    expect(await store.move(made.id, "")).toBe(made.id);
+    expect(store.get(made.id)).not.toHaveProperty("folder");
+    expect((await backend.list())[0]).not.toHaveProperty("folder");
+    expect(await store.move("nothing", "x")).toBeNull();
+  });
+
   it("keeps a project made before the list came in", async () => {
     const store = new ProjectStore(memoryBackend());
     const made = await store.create({ title: "early", files: {}, origin });

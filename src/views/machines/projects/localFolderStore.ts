@@ -14,10 +14,13 @@
  *   it differs from what the store knows is there — so the store's own writes, which the server doesn't send back
  *   anyway, never come back as a change. A change taken counts in the project's `diskRevision`: the page reloads it.
  *   A change of the page's still queued to be written is not overwritten: the project is read again after its write.
+ *   A change in no project (a project's folder moved or deleted on disk, or made there) reads the list again.
+ * - **Folders**: a project's id is its path in the folder (`team/drafts/starter`); one is made in a folder
+ *   (`NewProject.folder`), or moved to another (`move`: its folder renamed on disk, its id with it).
  */
 import type { LocalFolderSnapshot, LocalProject, LocalProjectsStore } from "./localFolder";
 import { localFolderClient, type LocalFolderClient, type LocalProjectFiles } from "./localFolderClient";
-import { filesDiffer, type ProjectFiles } from "./projectFiles";
+import { filesDiffer, lastSegment, normalFolder, type ProjectFiles } from "./projectFiles";
 import type { NewProject } from "./projectStore";
 
 /** The HMR event a change on disk comes as — `LOCAL_CHANGED_EVENT` in `plugins/localProjectsStorage.ts`. */
@@ -37,7 +40,7 @@ const byId = (projects: readonly LocalProject[]) => [...projects].sort((a, b) =>
 
 /** A call's answer, as far as the store cares: through, or not (and why). */
 type Answer = { kind: string; message?: string };
-const THROUGH = new Set(["projects", "project", "missing", "written", "created", "done"]);
+const THROUGH = new Set(["projects", "project", "missing", "written", "created", "done", "moved"]);
 
 export class LocalFolderStore implements LocalProjectsStore {
   private state: LocalFolderSnapshot = { projects: [], dir: undefined, connection: "loading", problem: undefined };
@@ -206,9 +209,10 @@ export class LocalFolderStore implements LocalProjectsStore {
   async create(made: NewProject): Promise<LocalProject | null> {
     await this.ready;
     const base = folderNameOf(made.origin.exampleId ?? made.title);
+    const folder = normalFolder(made.folder);
     const taken = new Set(this.state.projects.map((project) => project.id));
     for (let n = 1; n <= 50; n++) {
-      const id = n === 1 ? base : `${base}-${n}`;
+      const id = `${folder === "" ? "" : `${folder}/`}${n === 1 ? base : `${base}-${n}`}`;
       if (taken.has(id)) continue;
       const answer = await this.client.create(id, made.title, made.files);
       if (answer.kind === "exists") continue;
@@ -239,6 +243,45 @@ export class LocalFolderStore implements LocalProjectsStore {
     await this.sync(id);
   }
 
+  /**
+   * A project's folder moved on disk into `folder` (`""`: the top), its name kept — or, when that is taken there, the
+   * first `<name>-2` … that isn't. After the writes queued for it; its id the new path from then on, in the list, what
+   * the store knows of the disk and its queue. `null` when it could not be moved (`problem`).
+   */
+  async move(id: string, folder: string): Promise<string | null> {
+    await this.ready;
+    const into = normalFolder(folder);
+    const name = lastSegment(id);
+    const pathOf = (n: number) => `${into === "" ? "" : `${into}/`}${n === 1 ? name : `${name}-${n}`}`;
+    if (pathOf(1) === id) return id;
+    let moved: string | null = null;
+    await this.enqueue(id, async () => {
+      if (this.get(id) === undefined) return;
+      const taken = new Set(this.state.projects.map((project) => project.id));
+      for (let n = 1; n <= 50; n++) {
+        const to = pathOf(n);
+        if (taken.has(to)) continue;
+        const answer = await this.client.move(id, to);
+        if (answer.kind === "exists") continue;
+        if (!this.settle(answer, true)) return;
+        moved = to;
+        break;
+      }
+      if (moved === null) {
+        if (this.state.problem === undefined) this.set({ problem: `No free folder name for ${name} in ${into || "the local folder"}.` });
+        return;
+      }
+      const to: string = moved;
+      for (const map of [this.onDisk, this.titleOnDisk] as Map<string, unknown>[]) {
+        if (map.has(id)) map.set(to, map.get(id));
+        map.delete(id);
+      }
+      this.queues.set(to, this.queues.get(id) ?? Promise.resolve());
+      this.set({ projects: byId(this.state.projects.map((project) => (project.id === id ? { ...project, id: to, updated: Date.now() } : project))) });
+    });
+    return moved;
+  }
+
   /** A project deleted from disk: out of the list at once, back in it if the server didn't delete it. */
   async remove(id: string): Promise<void> {
     await this.ready;
@@ -258,13 +301,15 @@ export class LocalFolderStore implements LocalProjectsStore {
 export type HotEvents = { on(event: string, listener: (data: unknown) => void): void };
 
 /**
- * **Live reload**: a change on disk (`{ project, paths }`) reads the project again; the dev server's socket back
- * after it was gone (the store `down`) reads everything again.
+ * **Live reload**: a change on disk (`{ project, paths }`) reads the project again, one in no project (`project`
+ * `null`: a project's folder moved, deleted or made) the list; the dev server's socket back after it was gone (the
+ * store `down`) reads everything again.
  */
 export function wireLiveReload(store: LocalProjectsStore, hot: HotEvents) {
   hot.on(LOCAL_CHANGED_EVENT, (data) => {
     const project = typeof data === "object" && data !== null ? (data as { project?: unknown }).project : undefined;
     if (typeof project === "string") void store.reloadProject(project);
+    else if (project === null) void store.refresh();
   });
   hot.on("vite:ws:connect", () => {
     if (store.snapshot().connection === "down") void store.refresh();

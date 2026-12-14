@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "../../../design-system/components/dialogs";
 import { RadioGroupField, TextInputField } from "../../../design-system/components/forms";
-import { fileNameProblem, withDefaultExtension } from "../projects/projectFiles";
+import { fileNameProblem, folderPathProblem, normalFolder, withDefaultExtension } from "../projects/projectFiles";
 import type { OpenProjectApi, ProjectPlace } from "./useOpenProject";
 
 /** The question open, if any: a name to give, or an operation to confirm. */
@@ -13,12 +13,14 @@ export type ProjectDialog =
   | { kind: "deleteFile"; path: string }
   | { kind: "reset" }
   | { kind: "renameProject" }
+  | { kind: "moveProject" }
   | { kind: "deleteProject" }
   | { kind: "clone" };
 
 /**
- * **A name asked for** — a new file's, a file's new one, the project's — in the design system's confirm dialog: the
- * field, what is wrong with it (said under it once something is typed), and the confirm off until it is right.
+ * **A name asked for** — a new file's, a file's new one, the project's, the folder it moves to — in the design
+ * system's confirm dialog: the field, what is wrong with it (said under it once something is typed, else the `help`),
+ * and the confirm off until it is right. A name not `required` may be empty (a folder: the top).
  */
 function NameDialog({
   title,
@@ -30,6 +32,8 @@ function NameDialog({
   onDone,
   onClose,
   testId,
+  help,
+  required = true,
 }: {
   title: string;
   label: string;
@@ -41,6 +45,8 @@ function NameDialog({
   onDone: (name: string) => void;
   onClose: () => void;
   testId: string;
+  help?: string;
+  required?: boolean;
 }) {
   const { t } = useTranslation();
   const [name, setName] = useState(initial);
@@ -65,10 +71,10 @@ function NameDialog({
         value={name}
         onChange={setName}
         error={problem !== null && name !== initial}
-        helperText={name !== initial ? (problem ?? undefined) : undefined}
+        helperText={name !== initial ? (problem ?? help) : help}
         dir={monospace ? "ltr" : "auto"}
         monospace={monospace}
-        required
+        required={required}
         testId={`${testId}-name`}
       />
     </ConfirmDialog>
@@ -174,6 +180,27 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
           onDone={project.renameProject}
           onClose={onClose}
           testId="project-rename"
+        />
+      );
+    case "moveProject":
+      return (
+        <NameDialog
+          title={t("machines.projects.moveProject.title")}
+          label={t("machines.projects.moveProject.label")}
+          confirm={t("machines.projects.moveProject.confirm")}
+          initial={project.folder}
+          problemOf={(name) => {
+            const problem = folderPathProblem(name, onDisk);
+            if (problem !== null) return t(problem === "invalid" && onDisk ? "machines.projects.folder.invalidLocal" : `machines.projects.folder.${problem}`, { name: name.trim() });
+            return normalFolder(name) === project.folder ? t("machines.projects.moveProject.same") : null;
+          }}
+          // A folder on disk is a path, left to right; one of My projects is the reader's words.
+          monospace={onDisk}
+          onDone={(name) => void project.moveProject(name)}
+          onClose={onClose}
+          help={t(onDisk ? "machines.projects.moveProject.helpLocal" : "machines.projects.moveProject.help")}
+          required={false}
+          testId="project-move"
         />
       );
     case "deleteFile":

@@ -304,7 +304,11 @@ describe("projects: made, renamed, deleted", () => {
     const post = (body: unknown) => handle(request("POST", "/projects", body));
     expect(post({ id: "../out", title: "T", files: {} }).status).toBe(400);
     expect(post({ id: ".hidden", title: "T", files: {} }).status).toBe(400);
-    expect(post({ id: "a/b", title: "T", files: {} }).status).toBe(400);
+    expect(post({ id: "a//b", title: "T", files: {} }).status).toBe(400);
+    expect(post({ id: "a/../b", title: "T", files: {} }).status).toBe(400);
+    expect(post({ id: "a/node_modules/b", title: "T", files: {} }).status).toBe(400);
+    expect(post({ id: "a/b/", title: "T", files: {} }).status).toBe(400);
+    expect(post({ id: Array(9).fill("a").join("/"), title: "T", files: {} }).status).toBe(400);
     expect(post({ id: "x".repeat(65), title: "T", files: {} }).status).toBe(400);
     expect(post({ id: "fine", title: "", files: {} }).status).toBe(400);
     expect(post({ id: "fine", title: "two\nlines", files: {} }).status).toBe(400);
@@ -421,6 +425,102 @@ describe("the watcher's side", () => {
     notify("change", join(root, "bare", "main.ts"));
     vi.advanceTimersByTime(20);
     expect(sent).toEqual([]);
+    vi.useRealTimers();
+  });
+});
+
+describe("folders of projects", () => {
+  /** `team/drafts/flow` (a project two folders deep) and `team/solo` beside its folder; `team` itself none. */
+  const nest = () => {
+    mkdirSync(join(root, "team", "drafts", "flow", "lib"), { recursive: true });
+    writeFileSync(join(root, "team", "drafts", "flow", "project.json"), '{ "title": "Flow" }\n');
+    writeFileSync(join(root, "team", "drafts", "flow", "main.ts"), "export const machine = 3;\n");
+    writeFileSync(join(root, "team", "drafts", "flow", "lib", "a.ts"), "export const a = 1;\n");
+    mkdirSync(join(root, "team", "solo"));
+    writeFileSync(join(root, "team", "solo", "main.ts"), "export const machine = 4;\n");
+  };
+
+  it("lists a project at any depth by its path, never one in a project (its folders are its files')", () => {
+    nest();
+    // A main.ts in a project's own folder makes no project of it.
+    writeFileSync(join(root, "starter", "lib", "main.ts"), "x");
+    expect(listProjects(root).map((project) => project.id)).toEqual(["bare", "starter", "team/drafts/flow", "team/solo"]);
+    expect(listProjects(root).find((project) => project.id === "team/drafts/flow")).toEqual({ id: "team/drafts/flow", title: "Flow", files: ["lib/a.ts", "main.ts"] });
+  });
+
+  it("reads, writes and renames a nested project by its path, %-encoded in the address or not", () => {
+    nest();
+    const handle = createStorageHandler({ root });
+    expect(bodyOf(handle(get("/projects/team%2Fdrafts%2Fflow")))).toMatchObject({ id: "team/drafts/flow", files: { "main.ts": "export const machine = 3;\n" } });
+    expect(bodyOf(handle(get("/projects/team/solo")))).toMatchObject({ id: "team/solo" });
+    expect(handle(put({ project: "team/drafts/flow", path: "lib/b.ts", content: "b" })).status).toBe(201);
+    expect(read("team/drafts/flow/lib/b.ts")).toBe("b");
+    expect(handle(request("PATCH", "/projects/team%2Fsolo", { title: "Solo" })).status).toBe(200);
+    expect(JSON.parse(read("team/solo/project.json"))).toEqual({ title: "Solo" });
+    // A folder that is no project, and a project's own folder, are not projects.
+    expect(handle(get("/projects/team")).status).toBe(404);
+    expect(handle(get("/projects/starter%2Flib")).status).toBe(400);
+  });
+
+  it("makes a project in folders (made on the way), never in a project nor through a link", () => {
+    const handle = createStorageHandler({ root });
+    const post = (id: string) => handle(request("POST", "/projects", { id, title: "T", files: { "main.ts": "m" } }));
+    expect(post("a/b/c").status).toBe(201);
+    expect(read("a/b/c/main.ts")).toBe("m");
+    expect(listProjects(root).map((project) => project.id)).toContain("a/b/c");
+    expect(post("starter/inner").status).toBe(400);
+    expect(existsSync(join(root, "starter", "inner"))).toBe(false);
+    symlinkSync(join(work, "outside"), join(root, "linked"));
+    expect(post("linked/p").status).toBe(400);
+    expect(existsSync(join(work, "outside", "p"))).toBe(false);
+  });
+
+  it("moves a project's folder to another path, the folders it leaves empty gone — never onto something, into itself or out", () => {
+    nest();
+    const writes = createWriteLog();
+    const handle = createStorageHandler({ root, writes });
+    const move = (id: string, to: unknown) => handle(request("POST", "/moves", { id, to }));
+    expect(bodyOf(move("team/drafts/flow", "flow"))).toEqual({ moved: "team/drafts/flow", to: "flow" });
+    expect(read("flow/lib/a.ts")).toBe("export const a = 1;\n");
+    // `drafts` held only it, and went; `team` holds `solo`, and stays.
+    expect(existsSync(join(root, "team", "drafts"))).toBe(false);
+    expect(existsSync(join(root, "team", "solo"))).toBe(true);
+    // Its files' moves are the handler's own: the watcher won't send them back.
+    expect(writes.isEcho(join(root, "flow", "main.ts"))).toBe(true);
+    expect(writes.isEcho(join(root, "team", "drafts", "flow", "main.ts"))).toBe(true);
+    expect(move("flow", "x/y/z").status).toBe(200);
+    expect(existsSync(join(root, "x", "y", "z", "main.ts"))).toBe(true);
+    expect(move("bare", "starter").status).toBe(409);
+    expect(move("bare", "bare/inner").status).toBe(400);
+    expect(move("bare", "../out").status).toBe(400);
+    expect(move("bare", "starter/lib/bare").status).toBe(400);
+    expect(move("team", "elsewhere").status).toBe(404);
+    expect(read("bare/main.ts")).toBe("export const machine = 2;\n");
+  });
+
+  it("deletes a nested project, and the folders it leaves empty", () => {
+    nest();
+    const handle = createStorageHandler({ root });
+    expect(handle(request("DELETE", "/projects/team%2Fdrafts%2Fflow", {})).status).toBe(200);
+    expect(existsSync(join(root, "team", "drafts"))).toBe(false);
+    expect(existsSync(join(root, "team", "solo", "main.ts"))).toBe(true);
+  });
+
+  it("sends a change as its nearest project's, and one in no project (now) as the folder's", () => {
+    nest();
+    vi.useFakeTimers();
+    const sent: LocalChange[] = [];
+    const notify = changeNotifier({ root, send: (change) => sent.push(change), delayMs: 100 });
+    notify("change", join(root, "team", "drafts", "flow", "lib", "a.ts"));
+    notify("change", join(root, "starter", "lib", "util.ts"));
+    // A project gone (its folder moved away): its files are in none now.
+    notify("unlink", join(root, "gone", "deep", "main.ts"));
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual([
+      { project: "team/drafts/flow", paths: ["lib/a.ts"] },
+      { project: "starter", paths: ["lib/util.ts"] },
+      { project: null, paths: ["gone/deep/main.ts"] },
+    ]);
     vi.useRealTimers();
   });
 });

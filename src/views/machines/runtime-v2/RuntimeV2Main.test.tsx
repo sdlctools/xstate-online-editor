@@ -662,8 +662,11 @@ describe("the header", () => {
     await editor("station.ts");
     const draft = "Draft: the station, gates and runs by request";
     expect(trailText()).toEqual(["Examples", "runtime-v2", draft]);
-    // Examples and the group have no page of their own: words, not links; the project is where the reader is.
-    expect(within(trail()).queryAllByRole("link")).toEqual([]);
+    // The place and each folder link to their page, the query kept; the project is where the reader is.
+    expect(within(trail()).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Examples", "/examples?tab=code"],
+      ["runtime-v2", "/examples/runtime-v2?tab=code"],
+    ]);
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1).toHaveTextContent(draft);
     expect(h1).toHaveAttribute("aria-current", "page");

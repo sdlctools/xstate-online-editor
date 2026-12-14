@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "../../../design-system/components/dialogs";
 import { useSnackbar } from "../../../design-system/components/feedback";
-import { closeFolderDialog, folderDialogSnapshot, subscribeFolderDialog } from "./folderActions";
+import { closeFolderDialog, folderDialogSnapshot, subscribeFolderDialog, useFolderDialogHost } from "./folderActions";
 import { LOCAL_FOLDER_COMMAND } from "./localFolder";
 import NameDialog from "./NameDialog";
 import { spaceOf } from "./places";
@@ -14,13 +14,15 @@ import type { SpaceOutcome } from "./projectSpace";
  * **The folders' questions** (`folderActions.ts`): a new folder's name, a folder's new name, where it moves, and the
  * confirmation before it is deleted with all it holds — said how much, and, in the Local folder, that it goes from disk.
  * Each name judged as every place judges it (`projectPaths.ts`) before it is sent; what the place answers otherwise
- * (something there after all, the dev server gone, a refusal) said in a notice. Mounted once beside the sidebar's tree.
+ * (something there after all, the dev server gone, a refusal) said in a notice. Mounted beside the sidebar's tree and
+ * in a folder's page; the first mounted asks (`useFolderDialogHost`).
  */
 export default function FolderDialogs() {
   const { t } = useTranslation();
   const { show } = useSnackbar();
   const dialog = useSyncExternalStore(subscribeFolderDialog, folderDialogSnapshot);
-  if (dialog === null) return null;
+  const asks = useFolderDialogHost();
+  if (dialog === null || !asks) return null;
   const space = spaceOf(dialog.place);
   if (space === null) return null;
   const { folders, projects } = space.snapshot();

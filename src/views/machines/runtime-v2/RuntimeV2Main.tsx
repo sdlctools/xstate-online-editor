@@ -30,6 +30,8 @@ import GroupedControlsEvents from "./GroupedControlsEvents";
 import ProjectCodePane from "./ProjectCodePane";
 import ProjectHeader from "./ProjectHeader";
 import { readSaved, storeSaved } from "./storage";
+import FolderView from "./FolderView";
+import { useFolderAddress } from "./useFolderAddress";
 import { useOpenProject } from "./useOpenProject";
 
 /** The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). */
@@ -63,7 +65,8 @@ const sessionOf = (machine: Compiled["machine"]) => RuntimeSession.of(machine, {
 const noVersion = () => 0;
 
 /**
- * **Runtime v2** (`/`; `/examples/<id>/<file>`, a shipped example; `/projects/<id>/<file>`, one of the reader's): Runtime
+ * **Runtime v2** (`/`; `/examples/<id>/<file>`, a shipped example; `/projects/<id>/<file>`, one of the reader's; a folder
+ * of either, or a place's top, `/projects/team`, `/examples`: that folder's page, `FolderView.tsx`): Runtime
  * v1 — the tabbed Playground seen from any actor of the machine, its actor picker, session and views imported as
  * they are — over a **project**: a folder of files whose entry, `main.ts`, exports the machine (`../projects/`).
  * It opens on Runtime v2's example (`examples/runtime-v2/`: namespaced events, one station at the root, runs as
@@ -84,6 +87,13 @@ const noVersion = () => 0;
  *   first.
  */
 export default function RuntimeV2Main() {
+  // A folder's page (the trail's links, a folder card's), else the project the address names.
+  const folder = useFolderAddress();
+  return folder !== null ? <FolderView kind={folder.kind} path={folder.path} /> : <ProjectPage />;
+}
+
+/** The project the address names, open: its header, its tabs, its machine run (see {@link RuntimeV2Main}). */
+function ProjectPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   // The project the address names, its files, and what may be done with them.

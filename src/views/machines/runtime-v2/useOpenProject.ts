@@ -21,8 +21,11 @@ export const AUTOSAVE_DELAY_MS = 500;
 
 export type { ProjectPlace };
 
-/** The kind the address names: `/projects/…` the browser's, `/local/…` the Local folder's, anything else an example. */
-const kindOf = (pathname: string): ProjectKind => (pathname.startsWith("/projects/") ? "mine" : pathname.startsWith("/local/") ? "local" : "example");
+/** Is `pathname` at `/<segment>` or under it? */
+const under = (pathname: string, segment: string) => pathname === `/${segment}` || pathname.startsWith(`/${segment}/`);
+
+/** The kind the address names: `/projects…` the browser's, `/local…` the Local folder's, anything else an example. */
+export const kindOf = (pathname: string): ProjectKind => (under(pathname, "projects") ? "mine" : under(pathname, "local") ? "local" : "example");
 
 /**
  * The project open on the page: which one (its kind and path), its files, and why they last changed — `immediate`
@@ -50,7 +53,7 @@ const loadShipped = async (id: string): Promise<ProjectFiles | undefined> => {
 };
 
 /** The address's path after its place (`team/starter/lib/utils.ts`), decoded. */
-const pathOf = (splat: string | undefined) => {
+export const pathOf = (splat: string | undefined) => {
   if (splat === undefined || splat === "") return "";
   try {
     return splat.split("/").map(decodeURIComponent).join("/");

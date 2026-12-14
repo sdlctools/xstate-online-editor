@@ -7,8 +7,10 @@ statechart laid out by ELK in the Graph view, the Map, the Linear view) and runs
 actors (the actor picker), its controls grouped by the events' namespaces. It ships example projects (`examples/`:
 Runtime v2, Runtime v1, a starter, an orchestrator), read only, and keeps the reader's own clones of them in the
 browser (IndexedDB) — or, run locally with `yarn local`, in a folder on disk. Everywhere projects live in folders, as on
-disk: a project is a folder holding `project.json`, folders nest at any depth (the sidebar's ⋮ on a folder makes,
-renames, moves and deletes them), and a project moves between the browser and the disk as it is.
+disk: a project is a folder holding `project.json`, folders nest at any depth, and a project moves between the browser
+and the disk as it is. The page's trail links to each folder's page: its folders and projects as cards (each project's
+map drawn small), where **New folder** makes one, and each folder's ⋮ (there and in the sidebar) renames, moves and
+deletes it.
 
 Its sibling is **agentic-state**, the coming product that executes such machines on a server: a Django backend, a
 React frontend, and the machines run server-side by XState in a Node service. This editor is its design tool: the

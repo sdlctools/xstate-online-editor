@@ -64,6 +64,12 @@ const encodePath = (path: string) => path.split("/").map(encodeURIComponent).joi
 export const projectRoute = (kind: ProjectKind, id: string, path?: string) =>
   `/${KIND_SEGMENT[kind]}/${encodePath(id)}${path === undefined ? "" : `/${encodePath(path)}`}`;
 
+/** A place's name (a catalog key), as its row in the sidebar says it. */
+export const placeNameKey = (kind: ProjectKind) => (kind === "example" ? "nav.folders.examples" : kind === "local" ? "nav.folders.local" : "nav.folders.myProjects");
+
+/** A folder's page (`""`: the place's top): `/projects/team/drafts`, `/examples`. */
+export const folderRoute = (kind: ProjectKind, path: string) => `/${KIND_SEGMENT[kind]}${path === "" ? "" : `/${encodePath(path)}`}`;
+
 /**
  * The icons of a project's files: its entry (the root machine: the robot with a badge, `EntryMachineIcon`), a file
  * that defines a machine (the same robot: the same kind of thing), any other file (a page).

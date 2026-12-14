@@ -1,8 +1,12 @@
 /**
- * **The folders' actions in the sidebar** — the ⋮ menu beside a folder of My projects or the Local folder (and beside
- * the place's own row): New folder, Rename, Move, Delete. Choosing one opens its question (`FolderDialogs.tsx`, mounted
- * once beside the sidebar's tree), through the small store here, so the shell's sidebar knows nothing of projects.
+ * **The folders' actions** — the ⋮ menu beside a folder of My projects or the Local folder in the sidebar (and beside
+ * the place's own row), and on a folder's card in a folder's page: New folder, Rename, Move, Delete; and a folder's
+ * page's New folder. Choosing one opens its question (`FolderDialogs.tsx`), through the small store here, so the
+ * shell's sidebar knows nothing of projects. The questions are mounted beside the sidebar's tree and in a folder's
+ * page — the sidebar may be a drawer, closed — and asked by one of them only, the first mounted ({@link useFolderDialogHost}).
  */
+import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+
 import type { NavAction } from "../../main/navFolders";
 import type { ProjectPlace } from "./places";
 
@@ -40,3 +44,27 @@ export const folderActionsOf =
     const action = (kind: FolderDialog["kind"]): NavAction => ({ id: kind, labelKey: `machines.projects.folderActions.${kind}`, onSelect: () => openFolderDialog({ kind, place, path }) });
     return path === "" ? [action("newFolder")] : [action("newFolder"), action("rename"), action("move"), action("delete")];
   };
+
+/** The mounted hosts of the questions, in the order they were mounted: the first asks. */
+const hosts: symbol[] = [];
+const hostListeners = new Set<() => void>();
+const subscribeHosts = (listener: () => void) => {
+  hostListeners.add(listener);
+  return () => {
+    hostListeners.delete(listener);
+  };
+};
+
+/** Is this host of the questions the one that asks them (the first of those mounted)? */
+export function useFolderDialogHost(): boolean {
+  const [me] = useState(() => Symbol("folder-dialog-host"));
+  useLayoutEffect(() => {
+    hosts.push(me);
+    for (const listener of hostListeners) listener();
+    return () => {
+      hosts.splice(hosts.indexOf(me), 1);
+      for (const listener of hostListeners) listener();
+    };
+  }, [me]);
+  return useSyncExternalStore(subscribeHosts, () => hosts[0] === me);
+}

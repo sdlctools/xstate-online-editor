@@ -286,6 +286,28 @@ const en = {
      * The projects (`views/machines/projects/`, `runtime-v2/ProjectCodePane.tsx`): the shipped examples, read only,
      * and the reader's own, their clones. A project's title and its files' names are data, shown as written.
      */
+    /** A folder's page (`runtime-v2/FolderView.tsx`): its folders and its projects as cards. */
+    folderView: {
+      breadcrumbs: "Where the folder is",
+      newFolder: "New folder",
+      folders: "Folders",
+      projects: "Projects",
+      empty: "Nothing in this folder yet.",
+      emptyMine: "Nothing in this folder yet: make a folder, or clone an example into it.",
+      loading: "Loading the folder…",
+      folderCount_one: "{{count}} folder",
+      folderCount_two: "{{count}} folders",
+      folderCount_other: "{{count}} folders",
+      projectCount_one: "{{count}} project",
+      projectCount_two: "{{count}} projects",
+      projectCount_other: "{{count}} projects",
+      emptyFolder: "Empty",
+      states_one: "{{count}} state",
+      states_two: "{{count}} states",
+      states_other: "{{count}} states",
+      previewLoading: "Drawing its map…",
+      previewError: "Its code doesn't compile.",
+    },
     projects: {
       readOnly: "A shipped example: read-only. Clone it to edit.",
       clone: "Clone",

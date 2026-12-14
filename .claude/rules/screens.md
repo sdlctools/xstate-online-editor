@@ -63,8 +63,13 @@ XState actor seen from any of its actors (`runtime-v1/actors.ts`, `session.ts`).
 (`views/machines/projects/`, a folder holding `project.json` in a place's tree of folders, `projectPaths.ts`): the
 address names its place, its path and the file open (`/examples/<path>/<file>`, a shipped example, read only;
 `/projects/<path>/<file>`, the reader's, in IndexedDB; `/local/<path>/<file>`, one on disk under `yarn local`,
-`local-folder.md`; `runtime-v2/useOpenProject.ts`), the header shows where the project is (`Breadcrumbs`: the place,
-its folders, the project), the Code tab the files opened in tabs and the project's operations (`ProjectCodePane.tsx`,
+`local-folder.md`; `runtime-v2/useOpenProject.ts`), the header shows where the project is (`PlaceTrail`, the
+design system's `Breadcrumbs`: the place and its folders, each a link to **its folder's page**, then the project). A
+folder's address (`/projects/team`, `/examples/basics`, a place's top `/projects`) is that page
+(`runtime-v2/FolderView.tsx`, chosen by `useFolderAddress.ts`): its folders and its projects as cards, each project's
+machine drawn small (`map/MapPreview.tsx`, compiled after paint, `useProjectPreview.ts`), New folder in the folder on
+screen, the cards' ⋮ (`folderActions.ts`); a folder renamed while on screen is followed, a deleted one left for the
+nearest still there. The sidebar stays the tree to browse without changing the page; the Code tab the files opened in tabs and the project's operations (`ProjectCodePane.tsx`,
 `ProjectDialogs.tsx`: the design system's `ConfirmDialog`, `TextInputField`, `RadioGroupField`, `AnchoredMenu`,
 `IconAction`; move to a folder, copy or move to another place, `transfer.ts`), and a project's edits save themselves
 to its place (`projectSpace.ts`), declared as unsaved work until they are. The shipped list reads `examples/` (`projects/shipped.ts`).

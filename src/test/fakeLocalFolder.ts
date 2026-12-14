@@ -17,14 +17,16 @@ import { ProjectSpace } from "../views/machines/projects/projectSpace";
 import { memorySpaceBackend, type Entry, type ProjectSpaceBackend } from "../views/machines/projects/spaceBackend";
 
 /** A project on the pretend disk: its `project.json`'s title (none: an empty `project.json`), its files. */
-export type FakeDiskProject = { title?: string; files: Record<string, string> };
+export type FakeDiskProject = { title?: string; files: Record<string, string>; folders?: string[] };
 
 export const FAKE_LOCAL_DIR = "/home/reader/machines";
 
 export function fakeLocalFolder({ dir = FAKE_LOCAL_DIR, projects = {}, folders = [] }: { dir?: string; projects?: Record<string, FakeDiskProject>; folders?: string[] } = {}) {
   const memory = memorySpaceBackend({
     folders,
-    projects: Object.fromEntries(Object.entries(projects).map(([path, project]) => [path, { meta: project.title === undefined ? {} : { title: project.title }, files: project.files }])),
+    projects: Object.fromEntries(
+      Object.entries(projects).map(([path, project]) => [path, { meta: project.title === undefined ? {} : { title: project.title }, files: project.files, ...(project.folders !== undefined ? { folders: project.folders } : {}) }]),
+    ),
   });
   let down = false;
   /** What the store asked of the server, in order (`write starter/main.ts`, `move starter team/starter` …). */
@@ -45,6 +47,7 @@ export function fakeLocalFolder({ dir = FAKE_LOCAL_DIR, projects = {}, folders =
     writeMeta: through("meta", memory.writeMeta),
     writeFile: through("write", memory.writeFile, (path, file) => `${path}/${file}`),
     deleteFiles: through("delete", memory.deleteFiles, (path, files) => files.map((file) => `${path}/${file}`).join(" ")),
+    writeFolders: through("folders", memory.writeFolders, (path, folders) => `${path} [${folders.join(" ")}]`),
     createFolder: through("folder", memory.createFolder),
     move: through("move", memory.move, (from, to) => `${from} ${to}`),
     remove: through("remove", memory.remove),
@@ -69,7 +72,7 @@ export function fakeLocalFolder({ dir = FAKE_LOCAL_DIR, projects = {}, folders =
       const entry = memory.state.entries.get(path);
       if (entry?.kind !== "project") return undefined;
       const title = typeof entry.meta.title === "string" ? entry.meta.title : undefined;
-      return { ...(title !== undefined ? { title } : {}), meta: { ...entry.meta }, files: { ...entry.files } };
+      return { ...(title !== undefined ? { title } : {}), meta: { ...entry.meta }, files: { ...entry.files }, folders: [...(entry.folders ?? [])] };
     },
     has: (path: string) => memory.state.entries.get(path)?.kind === "project",
     folders: () => [...memory.state.entries.values()].filter((entry) => entry.kind === "folder").map((entry) => entry.path),

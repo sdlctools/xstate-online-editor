@@ -87,6 +87,59 @@ export function filesDiffer(a: ProjectFiles, b: ProjectFiles): boolean {
   return keys.length !== Object.keys(b).length || keys.some((path) => !Object.hasOwn(b, path) || a[path] !== b[path]);
 }
 
+// ─── A project's own folders ─────────────────────────────────────────────────────────────────────────────────────
+// A project's folders are real folders, as on disk: made by a file in them (`lib/utils.ts` makes `lib`) or on their
+// own, and kept when emptied, until deleted. Stored, each place keeps only what its files don't say: **its empty
+// folders**, the deepest of each line (`lib/guards`, not `lib` too) — `ProjectData.folders`.
+
+/** Every folder on the way to `path` (`lib/guards/auth.ts` → `lib`, `lib/guards`), the nearest last. */
+const foldersTo = (path: string): string[] => {
+  const parts = path.split("/");
+  return parts.slice(0, -1).map((_, at) => parts.slice(0, at + 1).join("/"));
+};
+
+/**
+ * **A project's folders, all of them**: those its files are in, those it keeps (`kept`: its empty ones, or any), and
+ * every folder on the way to each — in path order.
+ */
+export function projectFolders(files: Iterable<string>, kept: Iterable<string> = []): string[] {
+  const folders = new Set<string>();
+  for (const file of files) for (const folder of foldersTo(file)) folders.add(folder);
+  for (const folder of kept) for (const at of [...foldersTo(folder), folder]) if (at !== "") folders.add(at);
+  return [...folders].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * **What a place keeps of a project's folders**: those of `folders` (with the ones on their way) that hold no file
+ * and no other folder — what its files can't say; in path order.
+ */
+export function emptyFolders(files: Iterable<string>, folders: Iterable<string>): string[] {
+  const paths = [...files];
+  const all = projectFolders([], folders);
+  const holds = (folder: string, path: string) => path.startsWith(`${folder}/`);
+  return all.filter((folder) => !paths.some((file) => holds(folder, file)) && !all.some((other) => holds(folder, other)));
+}
+
+/** Do two lists of a project's kept folders differ? */
+export const foldersDiffer = (a: readonly string[] = [], b: readonly string[] = []): boolean => a.length !== b.length || a.some((folder, at) => folder !== b[at]);
+
+/** The files outside `folder` (and so not in it, at any depth). */
+export const withoutFolder = (files: ProjectFiles, folder: string): Record<string, string> =>
+  Object.fromEntries(Object.entries(files).filter(([path]) => !path.startsWith(`${folder}/`)));
+
+/** Why a name can't be a new folder's in a project: worded by the screen (`machines.projects.folderName.<reason>`). */
+export type FolderNameProblem = "empty" | "invalid" | "taken";
+
+/** What is wrong with `path` as a new folder of a project with `files` and `folders` (`null`: nothing). */
+export function folderNameProblem(path: string, files: ProjectFiles, folders: readonly string[]): FolderNameProblem | null {
+  if (path === "") return "empty";
+  if (path.split("/").some((segment) => !FILE_SEGMENT.test(segment) || SKIPPED_NAMES.has(segment))) return "invalid";
+  if (folders.includes(path) || Object.hasOwn(files, path) || META_FILES.includes(path)) return "taken";
+  // A file on the way (`main.ts/x`): no folder can be in a file.
+  if (foldersTo(path).some((folder) => Object.hasOwn(files, folder))) return "invalid";
+  return null;
+}
+
 /** The entry first, then every other path in order. */
 export const orderedPaths = (paths: Iterable<string>): string[] =>
   [...paths].sort((a, b) => (a === ENTRY_FILE ? -1 : b === ENTRY_FILE ? 1 : a.localeCompare(b)));

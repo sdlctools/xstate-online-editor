@@ -72,19 +72,21 @@ export const readLocalProject = async (path: string): Promise<ReadResult> => {
   if (response === undefined) return { kind: "down" };
   if (response.status === 404) return { kind: "missing" };
   if (!response.ok) return { kind: "refused", message: await errorOf(response) };
-  const body = await jsonOf<{ meta?: ProjectMeta; files?: Record<string, string> }>(response);
+  const body = await jsonOf<{ meta?: ProjectMeta; files?: Record<string, string>; folders?: string[] }>(response);
   if (body === undefined || typeof body.files !== "object" || body.files === null) return notTheHandler;
-  return { kind: "project", project: { meta: body.meta ?? {}, files: body.files } };
+  const folders = Array.isArray(body.folders) ? body.folders.filter((folder) => typeof folder === "string") : [];
+  return { kind: "project", project: { meta: body.meta ?? {}, files: body.files, ...(folders.length > 0 ? { folders } : {}) } };
 };
 
 /** The client as a place's storage: what the Local folder's store is given (a test hands it another). */
 export const localFolderClient: ProjectSpaceBackend = {
   tree: localTree,
   read: readLocalProject,
-  createProject: async (path, project) => doneOf(await send("/projects", "POST", { path, meta: project.meta, files: project.files })),
+  createProject: async (path, project) => doneOf(await send("/projects", "POST", { path, meta: project.meta, files: project.files, folders: project.folders ?? [] })),
   writeMeta: async (path, meta) => doneOf(await send("/meta", "PUT", { path, meta })),
   writeFile: async (path, file, text) => doneOf(await send("/files", "PUT", { project: path, path: file, content: text, overwrite: true })),
   deleteFiles: async (path, files) => doneOf(await send("/files", "DELETE", { project: path, paths: files })),
+  writeFolders: async (path, folders) => doneOf(await send("/project-folders", "PUT", { project: path, folders })),
   createFolder: async (path) => doneOf(await send("/folders", "POST", { path })),
   move: async (from, to) => doneOf(await send("/moves", "POST", { from, to })),
   remove: async (path) => doneOf(await send("/entries", "DELETE", { path })),

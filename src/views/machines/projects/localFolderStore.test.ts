@@ -41,6 +41,9 @@ describe("the client", () => {
     calls = stubFetch({ status: 200, body: { path: "team/a", meta: { title: "A" }, files: { "main.ts": "m" } } });
     expect(await readLocalProject("team/a")).toEqual({ kind: "project", project: { meta: { title: "A" }, files: { "main.ts": "m" } } });
     expect(calls[0].url).toBe("/__xstate-online-editor/projects/team%2Fa");
+    // Its empty folders, when it has any.
+    stubFetch({ status: 200, body: { path: "team/a", meta: {}, files: { "main.ts": "m" }, folders: ["docs"] } });
+    expect(await readLocalProject("team/a")).toEqual({ kind: "project", project: { meta: {}, files: { "main.ts": "m" }, folders: ["docs"] } });
     stubFetch({ status: 404, body: { error: "no" } });
     expect(await readLocalProject("x")).toEqual({ kind: "missing" });
   });
@@ -49,10 +52,11 @@ describe("the client", () => {
     const calls = stubFetch({ status: 200, body: {} });
     const client = localFolderClient;
     for (const result of [
-      await client.createProject("team/a", { meta: { title: "A" }, files: { "main.ts": "m" } }),
+      await client.createProject("team/a", { meta: { title: "A" }, files: { "main.ts": "m" }, folders: ["docs"] }),
       await client.writeMeta("team/a", { title: "B" }),
       await client.writeFile("team/a", "lib/x.ts", "x"),
       await client.deleteFiles("team/a", ["lib/x.ts"]),
+      await client.writeFolders("team/a", ["lib"]),
       await client.createFolder("drafts"),
       await client.move("team/a", "drafts/a"),
       await client.remove("drafts"),
@@ -60,10 +64,11 @@ describe("the client", () => {
       expect(result).toEqual({ kind: "done" });
     }
     expect(calls.map((call) => `${call.init?.method} ${call.url} ${String(call.init?.body)}`)).toEqual([
-      'POST /__xstate-online-editor/projects {"path":"team/a","meta":{"title":"A"},"files":{"main.ts":"m"}}',
+      'POST /__xstate-online-editor/projects {"path":"team/a","meta":{"title":"A"},"files":{"main.ts":"m"},"folders":["docs"]}',
       'PUT /__xstate-online-editor/meta {"path":"team/a","meta":{"title":"B"}}',
       'PUT /__xstate-online-editor/files {"project":"team/a","path":"lib/x.ts","content":"x","overwrite":true}',
       'DELETE /__xstate-online-editor/files {"project":"team/a","paths":["lib/x.ts"]}',
+      'PUT /__xstate-online-editor/project-folders {"project":"team/a","folders":["lib"]}',
       'POST /__xstate-online-editor/folders {"path":"drafts"}',
       'POST /__xstate-online-editor/moves {"from":"team/a","to":"drafts/a"}',
       'DELETE /__xstate-online-editor/entries {"path":"drafts"}',

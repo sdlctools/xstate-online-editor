@@ -16,16 +16,18 @@
  *
  * Every operation answers an {@link SpaceOutcome}: done (and where), or why not, for the screen to word.
  */
-import { filesDiffer, type ProjectFiles } from "./projectFiles";
+import { emptyFolders, filesDiffer, foldersDiffer, projectFolders, type ProjectFiles } from "./projectFiles";
 import { metaDiffers, type ProjectMeta } from "./projectMeta";
 import { freePath, isWithin, joinPath, moveProblem, parentPath, pathProblem, type MoveProblem } from "./projectPaths";
 import type { DoneResult, ProjectData, ProjectSpaceBackend } from "./spaceBackend";
 
-/** A project of the place: its path, its `project.json`, its files' text. */
+/** A project of the place: its path, its `project.json`, its files' text, its empty folders. */
 export type SpaceProject = {
   path: string;
   meta: ProjectMeta;
   files: Readonly<Record<string, string>>;
+  /** Its own folders that hold nothing, the deepest of each line (`projectFiles.ts`' `emptyFolders`). */
+  folders: readonly string[];
   /** Counts the times it was found changed in its storage by someone else (the disk): the page reloads it then. */
   diskRevision: number;
 };
@@ -155,9 +157,10 @@ export class ProjectSpace {
   private take(path: string, read: ProjectData): boolean {
     const known = this.get(path);
     const stored = this.stored.get(path);
-    if (known !== undefined && stored !== undefined && !filesDiffer(stored.files, read.files) && !metaDiffers(stored.meta, read.meta)) return false;
-    this.stored.set(path, { meta: read.meta, files: read.files });
-    const project: SpaceProject = { path, meta: read.meta, files: { ...read.files }, diskRevision: known === undefined ? 0 : known.diskRevision + 1 };
+    const folders = emptyFolders(Object.keys(read.files), read.folders ?? []);
+    if (known !== undefined && stored !== undefined && !filesDiffer(stored.files, read.files) && !metaDiffers(stored.meta, read.meta) && !foldersDiffer(stored.folders, folders)) return false;
+    this.stored.set(path, { meta: read.meta, files: read.files, folders });
+    const project: SpaceProject = { path, meta: read.meta, files: { ...read.files }, folders, diskRevision: known === undefined ? 0 : known.diskRevision + 1 };
     this.set({ projects: byPath([...this.state.projects.filter((candidate) => candidate.path !== path), project]) });
     return true;
   }
@@ -230,12 +233,18 @@ export class ProjectSpace {
         this.stored.set(path, { ...now, files: { ...now.files, [file]: text } });
       }
       const gone = Object.keys(this.stored.get(path)?.files ?? {}).filter((file) => !Object.hasOwn(project.files, file));
-      if (gone.length === 0) return;
-      if (!this.wrote(await this.backend.deleteFiles(path, gone))) return;
-      const now = this.stored.get(path)!;
-      const rest = { ...now.files };
-      for (const file of gone) delete rest[file];
-      this.stored.set(path, { ...now, files: rest });
+      if (gone.length > 0) {
+        if (!this.wrote(await this.backend.deleteFiles(path, gone))) return;
+        const now = this.stored.get(path)!;
+        const rest = { ...now.files };
+        for (const file of gone) delete rest[file];
+        this.stored.set(path, { ...now, files: rest });
+      }
+      // Its empty folders last, its files in place: a folder emptied by a delete above is kept, or goes, as it says.
+      if (foldersDiffer(this.stored.get(path)?.folders, project.folders)) {
+        if (!this.wrote(await this.backend.writeFolders(path, project.folders))) return;
+        this.stored.set(path, { ...this.stored.get(path)!, folders: project.folders });
+      }
     });
   }
 
@@ -272,8 +281,9 @@ export class ProjectSpace {
         if (answer.kind === "exists") continue;
         const outcome = this.outcome(answer, path);
         if (outcome.kind === "done") {
-          this.stored.set(path, { meta: project.meta, files: { ...project.files } });
-          this.set({ folders: this.withFoldersTo(path), projects: byPath([...this.state.projects, { path, meta: project.meta, files: { ...project.files }, diskRevision: 0 }]) });
+          const folders = emptyFolders(Object.keys(project.files), project.folders ?? []);
+          this.stored.set(path, { meta: project.meta, files: { ...project.files }, folders });
+          this.set({ folders: this.withFoldersTo(path), projects: byPath([...this.state.projects, { path, meta: project.meta, files: { ...project.files }, folders, diskRevision: 0 }]) });
         }
         return outcome;
       }
@@ -286,10 +296,13 @@ export class ProjectSpace {
    * queued at once too, so an operation asked for after it (a move) runs after its write. A project not in the list
    * (the tree not in yet) is let be.
    */
-  update(path: string, change: { meta?: ProjectMeta; files?: ProjectFiles }): Promise<void> {
+  update(path: string, change: { meta?: ProjectMeta; files?: ProjectFiles; folders?: readonly string[] }): Promise<void> {
     const current = this.get(path);
     if (current === undefined) return Promise.resolve();
-    const next: SpaceProject = { ...current, ...(change.meta !== undefined ? { meta: change.meta } : {}), ...(change.files !== undefined ? { files: { ...change.files } } : {}) };
+    const files = change.files !== undefined ? { ...change.files } : current.files;
+    // Its folders as they were, unless the change says them: a folder emptied of its files stays, as on disk.
+    const folders = emptyFolders(Object.keys(files), change.folders ?? projectFolders(Object.keys(current.files), current.folders));
+    const next: SpaceProject = { ...current, ...(change.meta !== undefined ? { meta: change.meta } : {}), files, folders };
     this.set({ projects: this.state.projects.map((project) => (project.path === path ? next : project)) });
     return this.sync(path);
   }

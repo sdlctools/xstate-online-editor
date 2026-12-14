@@ -1,6 +1,6 @@
 /**
  * **A project from one place to another** — or to another folder of the same place: the same `project.json` and the
- * same files, as they are (`projectMeta.ts`, `projectPaths.ts`), so a project moves between My projects and the Local
+ * same files and empty folders, as they are (`projectMeta.ts`, `projectPaths.ts`), so a project moves between My projects and the Local
  * folder losslessly. Cloning a shipped example is a copy from a read-only place, its `project.json` made anew: the
  * clone's title and the example it came from (`origin`, what Reset changes brings back).
  */
@@ -15,7 +15,7 @@ import type { ProjectData } from "./spaceBackend";
  * Its name is `name` when given (a clone's, from its example's).
  */
 export const copyProject = (project: ProjectData & { path: string }, to: ProjectSpace, folder: string, name = lastSegment(project.path)): Promise<SpaceOutcome> =>
-  to.createProject(folder, name, { meta: project.meta, files: project.files });
+  to.createProject(folder, name, { meta: project.meta, files: project.files, ...(project.folders !== undefined ? { folders: project.folders } : {}) });
 
 /**
  * `path` of `from` moved into `folder` of `to`: copied there, then deleted where it was once the copy is in. In the

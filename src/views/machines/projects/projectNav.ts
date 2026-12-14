@@ -39,7 +39,7 @@ import EntryMachineIcon from "./EntryMachineIcon";
 import { LOCAL_FOLDER_COMMAND, type LocalFolderSnapshot } from "./localFolder";
 import type { FileMachines } from "./machineExports";
 import { machineFilesKey, type MachineFilesSnapshot } from "./machineFiles";
-import { ENTRY_FILE, KIND_SEGMENT, orderedPaths, type ProjectKind } from "./projectFiles";
+import { ENTRY_FILE, KIND_SEGMENT, orderedPaths, projectFolders, type ProjectKind } from "./projectFiles";
 import { titleOf } from "./projectMeta";
 import { lastSegment, parentPath } from "./projectPaths";
 import ProjectFolderIcon from "./ProjectFolderIcon";
@@ -129,10 +129,19 @@ const namedFolder = (id: string, name: string, icon: SvgIconComponent, actions?:
 
 /**
  * A project as a folder of the sidebar (`id`: the folder's), a destination of its own (its entry), its files as its
- * screens — in a folder of their own for each folder of the project's (`lib/utils.ts` in `lib`), at any depth — each
- * drawn by what `machines` says of it.
+ * screens — in a folder of their own for each folder of the project's (`lib/utils.ts` in `lib`), at any depth, and its
+ * empty folders (`kept`) too — each drawn by what `machines` says of it.
  */
-function projectFolder(kind: ProjectKind, projectId: string, label: LocalizedText, paths: readonly string[], id: string, items: NavItem[], machines: MachineFilesSnapshot): NavFolder {
+function projectFolder(
+  kind: ProjectKind,
+  projectId: string,
+  label: LocalizedText,
+  paths: readonly string[],
+  kept: readonly string[],
+  id: string,
+  items: NavItem[],
+  machines: MachineFilesSnapshot,
+): NavFolder {
   const own = machines[machineFilesKey(kind, projectId)];
   const dirs = new Map<string, NavFolder>();
   const top: NavFolder[] = [];
@@ -152,8 +161,8 @@ function projectFolder(kind: ProjectKind, projectId: string, label: LocalizedTex
     }
     return folder.id;
   };
-  // Every folder first, in path order, so their order is their names' whatever the files'.
-  for (const dir of [...new Set(paths.map(parentPath))].sort((a, b) => a.localeCompare(b))) folderOf(dir);
+  // Every folder first — its files', and its empty ones — in path order, so their order is their names' whatever the files'.
+  for (const dir of projectFolders(paths, kept)) folderOf(dir);
   for (const path of paths) items.push(fileItem(kind, projectId, path, folderOf(parentPath(path)), own));
   return { id, labelKey: "nav.project", label, icon: PROJECT_ICON, to: projectRoute(kind, projectId), keepSearch: true, keepFolder: true, ...(top.length > 0 ? { children: top } : {}) };
 }
@@ -161,7 +170,7 @@ function projectFolder(kind: ProjectKind, projectId: string, label: LocalizedTex
 /** A place's tree as the sidebar takes it: its folders, and its projects with their titles and files' paths. */
 export type PlaceTree = {
   folders: readonly string[];
-  projects: readonly { path: string; title: LocalizedText; files: readonly string[] }[];
+  projects: readonly { path: string; title: LocalizedText; files: readonly string[]; folders?: readonly string[] }[];
 };
 
 /** How a place is drawn: its kind, its row (id, name, icon, tooltip, line), and its folders' actions (`""`: its own row's). */
@@ -201,7 +210,9 @@ export function placeNavBranch(place: PlaceBranch, tree: PlaceTree, machines: Ma
   };
   for (const folder of tree.folders) groupOf(folder);
   for (const project of [...tree.projects].sort((a, b) => a.path.localeCompare(b.path))) {
-    groupOf(parentPath(project.path)).projects.push(projectFolder(place.kind, project.path, project.title, orderedPaths(project.files), `${place.id}/${project.path}`, items, machines));
+    groupOf(parentPath(project.path)).projects.push(
+      projectFolder(place.kind, project.path, project.title, orderedPaths(project.files), project.folders ?? [], `${place.id}/${project.path}`, items, machines),
+    );
   }
   const contents = (group: Group): NavFolder[] => [
     ...[...group.groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, sub]) => ({ ...sub.node, children: contents(sub) })),
@@ -234,7 +245,7 @@ export function examplesNavBranch(projects: readonly ShippedProject[] = SHIPPED_
 /** A place's snapshot as the sidebar takes it: each project titled by its `project.json`. */
 const treeOf = (snapshot: SpaceSnapshot): PlaceTree => ({
   folders: snapshot.folders,
-  projects: snapshot.projects.map((project) => ({ path: project.path, title: titleOf(project.meta, project.path), files: Object.keys(project.files) })),
+  projects: snapshot.projects.map((project) => ({ path: project.path, title: titleOf(project.meta, project.path), files: Object.keys(project.files), folders: project.folders })),
 });
 
 /**

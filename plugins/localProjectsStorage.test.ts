@@ -292,7 +292,7 @@ describe("writing and deleting files", () => {
     expect(readFileSync(join(work, "outside", "proj", "main.ts"), "utf8")).toBe("keep");
   });
 
-  it("deletes the files asked for — all of them, or none when one is refused — and the folders they leave empty", () => {
+  it("deletes the files asked for — all of them, or none when one is refused — keeping the folders they leave empty", () => {
     const handle = createStorageHandler({ root });
     const del = (paths: unknown[]) => handle(request("DELETE", "/files", { project: "starter", paths }));
     const refused = del(["lib/util.ts", "lib/missing.ts"]);
@@ -310,8 +310,83 @@ describe("writing and deleting files", () => {
     const deleted = del(["lib/util.ts"]);
     expect(deleted.status).toBe(200);
     expect(bodyOf(deleted)).toEqual({ deleted: ["lib/util.ts"] });
-    expect(existsSync(join(root, "starter", "lib"))).toBe(false);
+    // The folder stays, as a file system's does: the project's empty folder now.
+    expect(existsSync(join(root, "starter", "lib"))).toBe(true);
     expect(existsSync(join(root, "starter", "main.ts"))).toBe(true);
+    expect(bodyOf(handle(get("/projects/starter"))).folders).toEqual(["lib"]);
+  });
+});
+
+describe("a project's own folders", () => {
+  it("are listed when empty — the deepest of each line — in the tree and in the project", () => {
+    mkdirSync(join(root, "starter", "docs", "drafts"), { recursive: true });
+    mkdirSync(join(root, "starter", "lib", "old"));
+    mkdirSync(join(root, "starter", "tests"));
+    // Not the project's: a hidden folder, node_modules; a folder holding a file of another type is empty to it.
+    mkdirSync(join(root, "starter", ".git"));
+    mkdirSync(join(root, "starter", "node_modules"));
+    mkdirSync(join(root, "starter", "assets"));
+    writeFileSync(join(root, "starter", "assets", "logo.png"), "x");
+    const handle = createStorageHandler({ root });
+    expect(treeOf(root).projects.find((project) => project.path === "starter")?.folders).toEqual(["assets", "docs/drafts", "lib/old", "tests"]);
+    expect(bodyOf(handle(get("/projects/starter"))).folders).toEqual(["assets", "docs/drafts", "lib/old", "tests"]);
+    // None: no `folders` at all.
+    expect(treeOf(root).projects.find((project) => project.path === "bare")).not.toHaveProperty("folders");
+  });
+
+  it("are made with a new project", () => {
+    const handle = createStorageHandler({ root });
+    const made = handle(request("POST", "/projects", { path: "fresh", meta: { title: "Fresh" }, files: { "main.ts": "x" }, folders: ["lib/guards", "docs"] }));
+    expect(made.status).toBe(201);
+    expect(existsSync(join(root, "fresh", "lib", "guards"))).toBe(true);
+    expect(bodyOf(handle(get("/projects/fresh"))).folders).toEqual(["docs", "lib/guards"]);
+    expect(handle(request("POST", "/projects", { path: "bad", meta: {}, files: {}, folders: ["../out"] })).status).toBe(400);
+    expect(handle(request("POST", "/projects", { path: "bad", meta: {}, files: {}, folders: "lib" })).status).toBe(400);
+    expect(existsSync(join(root, "bad"))).toBe(false);
+  });
+
+  it("are kept as PUT /project-folders says: the listed made, an empty one not listed removed, anything else left", () => {
+    mkdirSync(join(root, "starter", "stale", "deeper"), { recursive: true });
+    mkdirSync(join(root, "starter", "assets"));
+    writeFileSync(join(root, "starter", "assets", "logo.png"), "x");
+    const handle = createStorageHandler({ root });
+    const kept = handle(request("PUT", "/project-folders", { project: "starter", folders: ["docs/drafts", "lib/new"] }));
+    expect(kept.status).toBe(200);
+    expect(bodyOf(kept)).toEqual({ made: ["docs/drafts", "lib/new"], removed: ["stale", "stale/deeper"] });
+    expect(existsSync(join(root, "starter", "docs", "drafts"))).toBe(true);
+    expect(existsSync(join(root, "starter", "stale"))).toBe(false);
+    // A folder holding something that is not the project's stays; one holding its files is the files'.
+    expect(existsSync(join(root, "starter", "assets", "logo.png"))).toBe(true);
+    expect(existsSync(join(root, "starter", "lib", "util.ts"))).toBe(true);
+    expect(bodyOf(handle(get("/projects/starter"))).folders).toEqual(["assets", "docs/drafts", "lib/new"]);
+    // None listed: the empty ones go.
+    expect(bodyOf(handle(request("PUT", "/project-folders", { project: "starter", folders: [] }))).removed).toEqual(["docs", "docs/drafts", "lib/new"]);
+  });
+
+  it("refuses a folder that leaves the project, goes through a link or a file, or is no plain name — making none of them", () => {
+    const handle = createStorageHandler({ root });
+    const keep = (folders: unknown) => handle(request("PUT", "/project-folders", { project: "starter", folders }));
+    for (const folders of [["../out"], ["/abs"], [".git"], ["node_modules"], ["a//b"], ["main.ts/x"], "lib", [1]]) expect(keep(folders).status, JSON.stringify(folders)).toBe(400);
+    symlinkSync(join(work, "outside"), join(root, "starter", "escape"));
+    expect(keep(["ok", "escape/in"]).status).toBe(400);
+    expect(existsSync(join(root, "starter", "ok"))).toBe(false);
+    expect(existsSync(join(work, "outside", "in"))).toBe(false);
+    expect(handle(request("PUT", "/project-folders", { project: "scratch", folders: ["x"] })).status).toBe(404);
+  });
+
+  it("send a change of the reader's to the project, never the handler's own", () => {
+    vi.useFakeTimers();
+    const writes = createWriteLog();
+    const sent: LocalChange[] = [];
+    const notify = changeNotifier({ root, writes, send: (change) => sent.push(change), delayMs: 100 });
+    const handle = createStorageHandler({ root, writes });
+    handle(request("PUT", "/project-folders", { project: "starter", folders: ["mine"] }));
+    notify("addDir", join(root, "starter", "mine"));
+    mkdirSync(join(root, "starter", "theirs"));
+    notify("addDir", join(root, "starter", "theirs"));
+    vi.advanceTimersByTime(100);
+    expect(sent).toEqual([{ project: "starter", paths: ["theirs"] }]);
+    vi.useRealTimers();
   });
 });
 
@@ -453,9 +528,10 @@ describe("the watcher's side", () => {
     notify("add", join(root, "starter", "lib", "b.ts"));
     notify("unlink", join(root, "bare", "main.ts"));
     notify("change", join(root, "starter", "project.json"));
-    // Not a project file, a project's own folder, outside, hidden, node_modules, the folder's own file.
-    notify("change", join(root, "starter", "notes.txt"));
+    // A project's own folder made: its project's change too.
     notify("addDir", join(root, "starter", "lib"));
+    // Not a project file, outside, hidden, node_modules, the folder's own file.
+    notify("change", join(root, "starter", "notes.txt"));
     notify("change", join(work, "outside", "x.ts"));
     notify("change", join(root, "starter", ".git", "x.json"));
     notify("change", join(root, "starter", "node_modules", "x.js"));
@@ -463,7 +539,7 @@ describe("the watcher's side", () => {
     expect(sent).toEqual([]);
     vi.advanceTimersByTime(100);
     expect(sent).toEqual([
-      { project: "starter", paths: ["lib/b.ts", "main.ts", "project.json"] },
+      { project: "starter", paths: ["lib", "lib/b.ts", "main.ts", "project.json"] },
       { project: "bare", paths: ["main.ts"] },
     ]);
     vi.useRealTimers();

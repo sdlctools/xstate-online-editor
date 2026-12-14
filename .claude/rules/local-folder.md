@@ -22,13 +22,14 @@ tree as every place's** (`src/views/machines/projects/projectPaths.ts`, imported
 the disk judge a name alike): folders at any depth (`MAX_DEPTH`, 8, a project's own counted), empty ones too, and
 **projects — a folder holding `project.json`** (`projectMeta.ts`: `{ "title", "description"?, "origin"? }`, kept as
 the JSON object it is, unknown keys and all). A folder with only a `main.ts` is a folder, not a project. Never a
-project in a project: a project's own folders are its files' (`lib/`, drawn inside it). A project's id is its **path**
+project in a project: a project's own folders are its files' (`lib/`, drawn inside it) and the empty ones it keeps. A project's id is its **path**
 (`team/drafts/starter`), and so is its address (`/local/team/drafts/starter/main.ts`: `projectPaths.ts`' `addressOf`
 tells the project from the file by the projects the store knows, so an address waits for the tree).
 
 A project there is edited as one of My projects is (autosave, new / rename / delete file, rename / move / delete
-project, Reset changes when its `project.json` says the example it came from, the robots, Monaco's models); the
-sidebar's ⋮ on its folders makes, renames, moves and deletes them on disk (`folderActions.ts`, `FolderDialogs.tsx`);
+project, its own folders — empty ones kept, as real folders — Reset changes when its `project.json` says the example it
+came from, the robots, Monaco's models); the
+sidebar's ⋮ on its folders renames, moves and deletes them on disk, a folder's page makes them (`folderActions.ts`, `FolderDialogs.tsx`);
 **Clone** on an example, and **Copy to… / Move to…** on a project, ask which place and folder (`transfer.ts`: the same
 `project.json` and files land there). A folder is the reader's until deleted: a project moved or deleted leaves the
 folders it was in. A file changed on disk — another editor, a coding assistant — reloads the open project.
@@ -71,15 +72,16 @@ dev server itself. The header comment has the shapes:
 
 | Route | Does |
 | --- | --- |
-| `GET /tree` | `{ dir, folders, projects: [{ path, meta, files }] }`: every folder that is no project (empty ones too), every project with its `project.json` and its files' paths |
-| `GET /projects/:path` | `{ path, meta, files: { file: text } }` (the path `%`-encoded or not; a file over 1 MB left out); 404 when it is no project |
-| `POST /projects` `{ path, meta, files }` | A new project (the folders on the way made), its `project.json`, its files; 409 when anything is at that path |
+| `GET /tree` | `{ dir, folders, projects: [{ path, meta, files, folders? }] }`: every folder that is no project (empty ones too), every project with its `project.json`, its files' paths and its own empty folders (the deepest of each line) |
+| `GET /projects/:path` | `{ path, meta, files: { file: text }, folders? }` (the path `%`-encoded or not; a file over 1 MB left out); 404 when it is no project |
+| `POST /projects` `{ path, meta, files, folders? }` | A new project (the folders on the way made), its `project.json`, its files, its empty folders; 409 when anything is at that path |
 | `PUT /meta` `{ path, meta }` | The project's `project.json` (or its old name), as sent |
 | `POST /folders` `{ path }` | A folder (and the folders on the way); 409 when anything is there |
 | `POST /moves` `{ from, to }` | A project or a folder renamed to `to`, with what it holds; 409 when anything is there; never into itself, into a project, or deeper than 8 for what it holds |
 | `DELETE /entries` `{ path }` | A project: its files (the types below) and `project.json`, its folder when nothing else is left; a folder: each project in it so, then its folders left empty. Anything else stays (`left`) |
 | `PUT /files` `{ project, path, content, overwrite? }` | 201 new, 200 over one (with `overwrite`), 409 without |
-| `DELETE /files` `{ project, paths }` | All checked before any goes; folders left empty go too |
+| `DELETE /files` `{ project, paths }` | All checked before any goes; the folders they leave empty stay, as a file system's |
+| `PUT /project-folders` `{ project, folders }` | The project's empty folders as listed: each made (no link, no file on the way, inside the project); an empty one neither listed nor on the way to one removed — only an empty one |
 
 No git route: the folder's history is the reader's (a git checkout or none), and the studio runs no git command.
 `localFolderClient.ts` calls the same origin, as a place's storage (`spaceBackend.ts`' `ProjectSpaceBackend`, the
@@ -111,7 +113,8 @@ Remember the rest of the dev server serves the checkout to loopback anyway; the 
   content for 3 s; still the same on disk = its own write; a move records every file it moves), and sends a burst of
   changes (150 ms) as one
   `server.ws.send({ type: "custom", event: "xstate-online-editor:local-changed", data: { project, paths } })` per project
-  — the nearest folder on the way that is a project now. A file in none (its project moved or deleted, or one made),
+  — the nearest folder on the way that is a project now; a folder of a project's own made or gone (`addDir`,
+  `unlinkDir`, not the handler's: `FOLDER_MADE` in its log) is its project's change too. A file in none (its project moved or deleted, or one made),
   and a folder of the tree's made or gone (`addDir`, `unlinkDir`), is sent as `project: null`, and the store reads the
   whole tree again.
 - **The store** (`projectSpace.ts`, the same as My projects'; `localFolderStore.ts` wires it to the dev server:

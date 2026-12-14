@@ -54,6 +54,35 @@ describe("a place's store", () => {
     expect(local.store.get("starter")?.diskRevision).toBe(0);
   });
 
+  it("keeps a project's own folders as on disk: made empty, kept when emptied, gone when it says — written last", async () => {
+    const local = fakeLocalFolder({ projects: { starter: { ...STARTER, folders: ["docs"] } } });
+    await local.store.ready;
+    expect(local.store.get("starter")?.folders).toEqual(["docs"]);
+    // A folder made: written, alone.
+    await local.store.update("starter", { folders: ["docs", "lib", "tests/unit"] });
+    expect(local.calls).toEqual(["folders starter [docs tests/unit]"]);
+    expect(local.disk.get("starter")?.folders).toEqual(["docs", "tests/unit"]);
+    // A file into it: it holds something now, no longer kept.
+    await local.store.update("starter", { files: { ...STARTER.files, "tests/unit/a.test.ts": "t" } });
+    expect(local.store.get("starter")?.folders).toEqual(["docs"]);
+    // Its last file deleted, no folders said: the folder stays, as on disk, written after the delete.
+    local.calls.length = 0;
+    await local.store.update("starter", { files: { "main.ts": STARTER.files["main.ts"] } });
+    expect(local.calls).toEqual(["delete starter/lib/a.ts starter/tests/unit/a.test.ts", "folders starter [docs lib tests/unit]"]);
+    expect(local.store.get("starter")?.folders).toEqual(["docs", "lib", "tests/unit"]);
+    // A folder deleted: said by the folders the change gives.
+    await local.store.update("starter", { folders: ["docs"] });
+    expect(local.disk.get("starter")?.folders).toEqual(["docs"]);
+  });
+
+  it("copies a project's empty folders with it to another place", async () => {
+    const mine = new ProjectSpace(memorySpaceBackend({ projects: { flow: { ...data("F"), folders: ["lib/empty"] } } }));
+    const local = fakeLocalFolder();
+    await Promise.all([mine.ready, local.store.ready]);
+    expect(await copyProject(mine.get("flow")!, local.store, "")).toEqual({ kind: "done", path: "flow" });
+    expect(local.disk.get("flow")?.folders).toEqual(["lib/empty"]);
+  });
+
   it("makes, renames, moves and deletes folders — what they hold with them — and follows a path it held", async () => {
     const space = new ProjectSpace(memorySpaceBackend({ projects: { "team/drafts/flow": data("F"), "team/solo": data("S") } }));
     expect(await space.createFolder("archive/2025")).toEqual({ kind: "done", path: "archive/2025" });

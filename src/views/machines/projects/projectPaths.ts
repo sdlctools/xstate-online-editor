@@ -92,6 +92,22 @@ export function filePathProblem(path: string): FilePathProblem | null {
   return META_FILES.includes(path) ? "reserved" : null;
 }
 
+/** Why a path can't be a project's own folder: empty, leaving the project, or a part that is no plain name. */
+export type ProjectFolderProblem = "empty" | "outside" | "invalid";
+
+/**
+ * What is wrong with `path` as a folder of a project (`null`: nothing) — as a file's folders are judged
+ * ({@link filePathProblem}), without a type: empty; leaving the project; a part that is not a plain name, hidden or
+ * `node_modules`.
+ */
+export function projectFolderProblem(path: string): ProjectFolderProblem | null {
+  if (path.trim() === "") return "empty";
+  if (path.includes("\0") || path.includes("\\") || path.startsWith("/") || /^[A-Za-z]:/.test(path)) return "outside";
+  const parts = path.split("/");
+  if (parts.some((part) => part === "" || part === "." || part === "..")) return "outside";
+  return parts.some((part) => !FILE_SEGMENT.test(part) || SKIPPED_NAMES.has(part)) ? "invalid" : null;
+}
+
 /**
  * **Which project an address names, and which file of it**: `rest` is the address after the place
  * (`team/drafts/starter/lib/a.ts`); the project is the one of `projects` the address starts with (never a project in

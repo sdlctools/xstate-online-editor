@@ -29,7 +29,7 @@ const folders = (nodes: readonly NavFolder[] | undefined): unknown[] => (nodes ?
 const project = (id: string, files: string[]): ShippedProject => ({ id, title: { en: id }, meta: {}, files, load: async () => ({}) });
 const place = (projects: Record<string, string[]>, extra: Partial<SpaceSnapshot> = {}): SpaceSnapshot => ({
   folders: [],
-  projects: Object.entries(projects).map(([path, files]) => ({ path, meta: { title: `T ${path}` }, files: Object.fromEntries(files.map((file) => [file, ""])), diskRevision: 0 })),
+  projects: Object.entries(projects).map(([path, files]) => ({ path, meta: { title: `T ${path}` }, files: Object.fromEntries(files.map((file) => [file, ""])), folders: [], diskRevision: 0 })),
   dir: undefined,
   connection: "ok",
   problem: undefined,
@@ -116,6 +116,15 @@ describe("the My projects branch", () => {
       ["/projects/p1/lib/deep/b.ts", "projects/p1//lib/deep", { en: "b.ts" }],
       ["/projects/p1/z.ts", "projects/p1", { en: "z.ts" }],
     ]);
+  });
+
+  it("draws a project's empty folders too, among its files' ones", () => {
+    const snapshot = place({ p1: ["main.ts", "lib/a.ts"] });
+    const withEmpty = { ...snapshot, projects: snapshot.projects.map((project) => ({ ...project, folders: ["docs/drafts", "lib/old"] })) };
+    const [p1] = myProjectsNavBranch(withEmpty).folder.children!;
+    expect(p1.children?.map((folder) => folder.id)).toEqual(["projects/p1//docs", "projects/p1//lib"]);
+    expect(p1.children?.[0].children?.map((folder) => [folder.id, folder.children])).toEqual([["projects/p1//docs/drafts", []]]);
+    expect(p1.children?.[1].children?.map((folder) => folder.id)).toEqual(["projects/p1//lib/old"]);
   });
 
   it("draws the projects in their folders, empty ones too, the folders first and by name, each with its actions", () => {

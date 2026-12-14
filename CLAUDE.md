@@ -9,7 +9,8 @@ a folder of TypeScript files whose entry, `main.ts`, exports the machine — wri
 types; `projects/ProjectEditor.tsx`), loaded by the project loader (sucrase, relative imports resolved as on disk, bare
 imports only `xstate`; `projects/loader.ts`), drawn (Graph by ELK, Map, Linear) and run, seen from any of its actors.
 The header's trail links to a **folder's page** (`runtime-v2/FolderView.tsx`): its folders and projects as cards, each
-project's map drawn small, New folder made there.
+project's map drawn small, New folder made there. A project's own folders are real ones (empty ones kept, in every
+place): New folder / Delete folder in the Code tab's menu, New file asks which folder.
 
 - **Projects** (`views/machines/projects/`): **one tree in every place** (`projectPaths.ts`): folders at any depth
   and projects — **a folder holding `project.json`** (`projectMeta.ts`: title, description, `origin`) — by path, a

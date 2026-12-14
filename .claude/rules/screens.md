@@ -71,7 +71,9 @@ gallery's glimpse of the projects in it (up to four maps, the last under "+N"), 
 screen, the cards' ⋮ (`folderActions.ts`); a folder renamed while on screen is followed, a deleted one left for the
 nearest still there. The sidebar stays the tree to browse without changing the page; the Code tab the files opened in tabs and the project's operations (`ProjectCodePane.tsx`,
 `ProjectDialogs.tsx`: the design system's `ConfirmDialog`, `TextInputField`, `RadioGroupField`, `AnchoredMenu`,
-`IconAction`; move to a folder, copy or move to another place, `transfer.ts`), and a project's edits save themselves
+`IconAction`; New file in a folder of the project's, picked, and New folder / Delete folder: a project's own folders
+are real, empty ones kept, `projectFiles.ts`' `projectFolders` / `emptyFolders`; move to a folder, copy or move to
+another place, `transfer.ts`), and a project's edits save themselves
 to its place (`projectSpace.ts`), declared as unsaved work until they are. The shipped list reads `examples/` (`projects/shipped.ts`).
 
 ## 5. Data from a server

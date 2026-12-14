@@ -370,6 +370,33 @@ const en = {
         cloneFirst: "Clone it to add files",
         title: "New file",
         confirm: "Create",
+        /** The folder it is made in: the project's own (`lib`), or its top. */
+        folder: "Folder",
+        top: "The project's top",
+        placeholder: "utils.ts",
+        help: "A / in the name makes folders too (lib/utils.ts).",
+      },
+      /** A folder of the project's own (`ProjectDialogs.tsx`), made empty, kept as on disk. */
+      newFolder: {
+        action: "New folder",
+        title: "New folder in the project",
+        confirm: "Create",
+        in: "In folder",
+        name: "Folder name",
+        placeholder: "lib",
+        help: "Folders separated by / make the ones on the way too (lib/guards).",
+      },
+      /** A folder of the project's own deleted, with all it holds. `folder` is its path (data). */
+      deleteFolder: {
+        action: "Delete folder…",
+        title: "Delete a folder of the project",
+        which: "Folder",
+        messageEmpty: "{{folder}} is deleted: it holds no file.",
+        message_one: "{{folder}} is deleted, with the file in it.",
+        message_two: "{{folder}} is deleted, with the {{count}} files in it.",
+        message_other: "{{folder}} is deleted, with the {{count}} files in it.",
+        fromDisk: "They go from the project's folder on disk.",
+        confirm: "Delete",
       },
       renameFile: {
         action: "Rename {{file}}",
@@ -464,6 +491,12 @@ const en = {
         message: "The project and its files are deleted from this browser. The example it was cloned from stays.",
         messageLocal: "The project's files are deleted from the local folder on disk; anything else in its folder stays.",
         confirm: "Delete",
+      },
+      /** A new folder's name in a project (`projectFiles.ts`' `folderNameProblem`). */
+      folderName: {
+        empty: "Give the folder a name.",
+        invalid: "Use letters, digits, “.”, “_” and “-”, with folders separated by “/” (lib/guards) — never inside a file.",
+        taken: "The project already has a folder or a file of that name.",
       },
       fileName: {
         label: "File name",

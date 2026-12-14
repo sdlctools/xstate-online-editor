@@ -547,6 +547,52 @@ describe("the Code tab's tabs", () => {
     expect(trailText()).toEqual(["My projects", `${STARTER_TITLE} (yours)`]);
   });
 
+  it("makes folders in a clone as on disk: kept empty, a new file put in one, deleted with what they hold", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/basics/starter");
+    await waitFor(async () => expect(await editorText()).toBe(STARTER));
+    const id = await cloneIt(user, router);
+    const stored = () => myProjectsSpace().get(id)!;
+
+    // A folder, its name a path: the folders on the way too, kept though empty, drawn in the sidebar.
+    await fromMenu(user, "New folder");
+    const name = await screen.findByRole("textbox", { name: "Folder name" });
+    expect(name).toHaveFocus();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Folders separated by / make the ones on the way too (lib/guards).");
+    await user.type(name, "main.ts");
+    expect(screen.getByRole("dialog")).toHaveTextContent("The project already has a folder or a file of that name.");
+    await user.clear(name);
+    await user.type(name, "lib/guards{Enter}");
+    await waitFor(() => expect(stored().folders).toEqual(["lib/guards"]));
+    expect(within(nav()).getByRole("button", { name: "lib" })).toBeInTheDocument();
+
+    // A file in it: its folder picked in New file, its name a placeholder's shape.
+    await user.click(screen.getByRole("button", { name: "New file" }));
+    const fileName = await screen.findByRole("textbox", { name: "File name" });
+    expect(fileName).toHaveAttribute("placeholder", "utils.ts");
+    expect(screen.getByRole("dialog")).toHaveTextContent("A / in the name makes folders too (lib/utils.ts).");
+    await user.click(screen.getByRole("combobox", { name: "Folder" }));
+    await user.click(await screen.findByRole("option", { name: "lib/guards" }));
+    await user.type(screen.getByRole("textbox", { name: "File name" }), "auth{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${id}/lib/guards/auth.ts`));
+    expect(Object.keys(stored().files)).toEqual(["main.ts", "lib/guards/auth.ts"]);
+    expect(stored().folders).toEqual([]);
+
+    // Its file deleted: the folder stays, as on disk.
+    await fromMenu(user, "Delete lib/guards/auth.ts");
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(Object.keys(stored().files)).toEqual(["main.ts"]));
+    expect(stored().folders).toEqual(["lib/guards"]);
+
+    // A folder deleted, with what it holds; said first.
+    await fromMenu(user, "Delete folder…");
+    const dialog = await screen.findByRole("dialog", { name: "Delete a folder of the project" });
+    expect(within(dialog).getByTestId("project-delete-folder-message")).toHaveTextContent("lib is deleted: it holds no file.");
+    await user.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(stored().folders).toEqual([]));
+    expect(within(nav()).queryByRole("button", { name: "lib" })).toBeNull();
+  });
+
   it("has no trail of its own: the file open is its selected tab", async () => {
     await openPage("?tab=code", "/examples/runtime-v2/draft/station.ts");
     await editor("station.ts");

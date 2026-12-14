@@ -8,7 +8,7 @@ import { localizedText } from "../../../lib/localizedText";
 import { LOCAL_FOLDER_COMMAND, localFolderSnapshot, localStore, subscribeLocalFolder } from "../projects/localFolder";
 import { myProjectsSnapshot, subscribeMyProjects } from "../projects/myProjects";
 import { spaceOf, type ProjectPlace } from "../projects/places";
-import { cloneTitle, ENTRY_FILE, filesDiffer, orderedPaths, withFile, without, withRenamed, type ProjectFiles } from "../projects/projectFiles";
+import { cloneTitle, ENTRY_FILE, filesDiffer, orderedPaths, projectFolders, withFile, without, withoutFolder, withRenamed, type ProjectFiles } from "../projects/projectFiles";
 import { originOf, titleOf, withTitle } from "../projects/projectMeta";
 import { projectRoute, type ProjectKind } from "../projects/projectNav";
 import { addressOf, isWithin, parentPath } from "../projects/projectPaths";
@@ -36,6 +36,8 @@ export type OpenProject = {
   kind: ProjectKind;
   id: string;
   files: Readonly<Record<string, string>>;
+  /** Its own folders, all of them (its files' and its empty ones, `projectFiles.ts`' `projectFolders`), in path order. */
+  folders: readonly string[];
   /** A shipped example: read only, cloned to be edited. */
   readOnly: boolean;
   revision: number;
@@ -82,7 +84,8 @@ export const pathOf = (splat: string | undefined) => {
  *   that isn't there.
  * - **The tabs**: the files opened in each project this visit, the entry always first.
  * - **The operations**: clone an example (as "<title> (yours)", "(yours 2)" …, into a place and a folder, and open
- *   it); on a reader's project add, rename and delete a file (never the entry), reset every file to the example it
+ *   it); on a reader's project add, rename and delete a file (never the entry), add a folder (kept empty, as on disk)
+ *   and delete one with all it holds (a file's folder stays when the file goes), reset every file to the example it
  *   came from (`project.json`'s `origin`), rename it, move it to another folder, copy or move it to another place, and
  *   delete it. A move changes its path, and so its address: the page follows, its file and tabs kept.
  */
@@ -147,11 +150,11 @@ export function useOpenProject() {
     pending.current = { place: at, id: projectId, files, timer: setTimeout(() => flush(), AUTOSAVE_DELAY_MS) };
     setSaving(true);
   };
-  const saveNow = (at: ProjectPlace, projectId: string, files: ProjectFiles) => {
+  const saveNow = (at: ProjectPlace, projectId: string, files: ProjectFiles, folders?: readonly string[]) => {
     if (pending.current !== null) clearTimeout(pending.current.timer);
     pending.current = null;
     setSaving(false);
-    void spaceOf(at)?.update(projectId, { files });
+    void spaceOf(at)?.update(projectId, { files, ...(folders !== undefined ? { folders } : {}) });
   };
   /** A save due dropped, unsaved (the disk's version won): was there one? */
   const dropPending = () => {
@@ -191,7 +194,7 @@ export function useOpenProject() {
     setTabs({ ...tabs, [`${kind}:${movedTo}`]: tabs[`${kind}:${open.id}`] ?? [] });
   }
   if (placeReady && own !== undefined && (open === null || open.kind !== kind || open.id !== id)) {
-    setOpen({ kind, id, files: own.files, readOnly: false, revision: (open?.revision ?? 0) + 1, immediate: true });
+    setOpen({ kind, id, files: own.files, folders: projectFolders(Object.keys(own.files), own.folders), readOnly: false, revision: (open?.revision ?? 0) + 1, immediate: true });
   }
 
   useEffect(() => {
@@ -207,7 +210,7 @@ export function useOpenProject() {
         void loadShipped(id).then((files) => {
           // Another address since (Back, Forward, another project): its own load wins.
           if (!live || files === undefined) return;
-          setOpen((prev) => ({ kind, id, files, readOnly: true, revision: (prev?.revision ?? 0) + 1, immediate: true }));
+          setOpen((prev) => ({ kind, id, files, folders: projectFolders(Object.keys(files)), readOnly: true, revision: (prev?.revision ?? 0) + 1, immediate: true }));
         });
       }
     } else if (!placeOn) {
@@ -239,17 +242,18 @@ export function useOpenProject() {
   // the machine at once, the editor's text replaced. The disk wins over typing not saved yet, and a notice says so.
   const seenDisk = useRef<{ key: string; revision: number } | null>(null);
   const diskRevision = own?.diskRevision;
-  const onDiskChange = useEffectEvent((files: ProjectFiles) => {
+  const onDiskChange = useEffectEvent((files: ProjectFiles, kept: readonly string[]) => {
     if (current === null || current.readOnly) return;
     const dropped = pending.current?.place === current.kind && pending.current.id === current.id && dropPending();
-    setOpen((prev) => (prev !== null && prev.kind === current.kind && prev.id === current.id ? { ...prev, files, revision: prev.revision + 1, immediate: true } : prev));
+    const folders = projectFolders(Object.keys(files), kept);
+    setOpen((prev) => (prev !== null && prev.kind === current.kind && prev.id === current.id ? { ...prev, files, folders, revision: prev.revision + 1, immediate: true } : prev));
     if (dropped) show({ message: t("machines.projects.local.diskWon"), severity: "warning" });
   });
   useEffect(() => {
     if (diskRevision === undefined || own === undefined) return;
     const seen = seenDisk.current;
     seenDisk.current = { key, revision: diskRevision };
-    if (seen !== null && seen.key === key && seen.revision !== diskRevision) onDiskChange(own.files);
+    if (seen !== null && seen.key === key && seen.revision !== diskRevision) onDiskChange(own.files, own.folders);
   }, [key, diskRevision, own]);
 
   // A file the project hasn't (mistyped, or gone in a reset): its entry instead.
@@ -298,11 +302,14 @@ export function useOpenProject() {
   };
 
   // ─── Editing a reader's project ────────────────────────────────────────────────────────────────────────────────
-  /** The project's files changed: held, and saved now or a moment later. */
-  const change = (files: Record<string, string>, immediate: boolean) => {
+  /**
+   * The project's files changed (and its folders: by default those it had, with any a new file is in — a folder
+   * emptied stays, as on disk): held, and saved now or a moment later.
+   */
+  const change = (files: Record<string, string>, immediate: boolean, folders: readonly string[] = projectFolders(Object.keys(files), current?.folders ?? [])) => {
     if (current === null || current.readOnly || place === null) return;
-    setOpen({ ...current, files, revision: current.revision + 1, immediate });
-    if (immediate) saveNow(place, current.id, files);
+    setOpen({ ...current, files, folders, revision: current.revision + 1, immediate });
+    if (immediate) saveNow(place, current.id, files, folders);
     else saveLater(place, current.id, files);
   };
 
@@ -342,9 +349,25 @@ export function useOpenProject() {
       go(projectRoute(kind, id, ENTRY_FILE), true);
     }
   };
-  /** Every file back as the example it came from has it now. */
+  /** A folder in the project (`lib/guards`: the ones on the way too), empty until a file goes in. */
+  const addFolder = (path: string) => {
+    if (current === null) return;
+    change({ ...current.files }, true, projectFolders([], [...current.folders, path]));
+  };
+  /** A folder of the project deleted, with every file and folder in it; their tabs closed, the entry on screen if one was. */
+  const deleteFolder = (path: string) => {
+    if (current === null) return;
+    const inside = (candidate: string) => candidate.startsWith(`${path}/`);
+    change(withoutFolder(current.files, path), true, current.folders.filter((folder) => folder !== path && !inside(folder)));
+    setOpened((paths) => paths.filter((candidate) => !inside(candidate)));
+    if (inside(activeFile)) {
+      setHeading(ENTRY_FILE);
+      go(projectRoute(kind, id, ENTRY_FILE), true);
+    }
+  };
+  /** Every file back as the example it came from has it now, and its folders: the example's. */
   const reset = () => {
-    if (originNow !== undefined) change({ ...originNow }, true);
+    if (originNow !== undefined) change({ ...originNow }, true, projectFolders(Object.keys(originNow)));
   };
   const renameProject = (title: string) => {
     if (own !== undefined && place !== null) void spaceOf(place)?.update(own.path, { meta: withTitle(own.meta, title) });
@@ -449,6 +472,8 @@ export function useOpenProject() {
     /** Read the Local folder again (Retry). */
     retryLocal: () => void localStore()?.refresh(),
     files: current === null ? [] : orderedPaths(Object.keys(current.files)),
+    /** The project's own folders, all of them (its files' and its empty ones). */
+    folders: current?.folders ?? [],
     activeFile,
     openFiles,
     saving,
@@ -458,6 +483,8 @@ export function useOpenProject() {
     addFile,
     renameFile,
     deleteFile,
+    addFolder,
+    deleteFolder,
     reset,
     renameProject,
     moveProject,

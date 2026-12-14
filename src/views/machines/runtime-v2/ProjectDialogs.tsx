@@ -1,17 +1,21 @@
-import { useState } from "react";
+import { useState, type FormEvent, type KeyboardEvent } from "react";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 
 import { ConfirmDialog } from "../../../design-system/components/dialogs";
-import { RadioGroupField, TextInputField } from "../../../design-system/components/forms";
+import { RadioGroupField, SelectField, TextInputField } from "../../../design-system/components/forms";
 import NameDialog from "../projects/NameDialog";
 import { spaceOf } from "../projects/places";
-import { fileNameProblem, withDefaultExtension } from "../projects/projectFiles";
-import { isWithin, MAX_DEPTH, normalPath, pathProblem } from "../projects/projectPaths";
+import { fileNameProblem, folderNameProblem, withDefaultExtension } from "../projects/projectFiles";
+import { isWithin, joinPath, MAX_DEPTH, normalPath, parentPath, pathProblem } from "../projects/projectPaths";
 import type { OpenProjectApi, ProjectPlace } from "./useOpenProject";
 
 /** The question open, if any: a name to give, or an operation to confirm. */
 export type ProjectDialog =
-  | { kind: "newFile" }
+  | { kind: "newFile"; folder?: string }
+  | { kind: "newFolder"; folder?: string }
+  | { kind: "deleteFolder"; folder?: string }
   | { kind: "renameFile"; path: string }
   | { kind: "deleteFile"; path: string }
   | { kind: "reset" }
@@ -89,7 +93,133 @@ function TransferDialog({ mode, project, onClose }: { mode: "clone" | "copy" | "
 }
 
 /**
- * **The project's questions** (`ProjectCodePane`'s): a file's name (new — `.ts` when it names no type — or renamed),
+ * **Something new in a folder of the project** — a file, or a folder: which folder (the project's top, or one of its
+ * own, listed) and its name (a `/` in it makes folders on the way too), in the design system's confirm dialog; the
+ * name focused as it opens, Enter confirming, what is wrong said once something is typed. A file's name with no type is
+ * a TypeScript file's (`api` → `api.ts`).
+ */
+function InFolderDialog({ what, project, folder: initial, onClose }: { what: "file" | "folder"; project: OpenProjectApi; folder: string; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [folder, setFolder] = useState(project.folders.includes(initial) ? initial : "");
+  const [name, setName] = useState("");
+  const files = project.project?.files ?? {};
+  const typed = what === "file" ? withDefaultExtension(name) : normalPath(name);
+  const path = typed === "" ? "" : joinPath(folder, typed);
+  const problem = (() => {
+    if (what === "folder") {
+      const why = folderNameProblem(path, files, project.folders);
+      return why === null ? null : t(`machines.projects.folderName.${why}`);
+    }
+    // A file never where a folder is, nor in a file.
+    if (project.folders.includes(path)) return t("machines.projects.folderName.taken");
+    if (path.split("/").slice(0, -1).some((_, at, parts) => Object.hasOwn(files, parts.slice(0, at + 1).join("/")))) return t("machines.projects.fileName.invalid");
+    const why = fileNameProblem(path, files);
+    return why === null ? null : t(`machines.projects.fileName.${why}`, { name: path });
+  })();
+  const keys = what === "file" ? "machines.projects.newFile" : "machines.projects.newFolder";
+  const confirm = () => {
+    if (problem !== null) return;
+    if (what === "file") project.addFile(path);
+    else project.addFolder(path);
+    onClose();
+  };
+  return (
+    <ConfirmDialog
+      open
+      onClose={onClose}
+      onConfirm={confirm}
+      title={t(`${keys}.title`)}
+      confirmLabel={t(`${keys}.confirm`)}
+      cancelLabel={t("machines.projects.cancel")}
+      confirmDisabled={problem !== null}
+      testId={what === "file" ? "project-new-file" : "project-new-folder"}
+    >
+      {/*
+        Enter in the name confirms, as the button does. By hand: the select's own input makes the form one of two
+        fields, which a browser doesn't submit on Enter.
+      */}
+      <Box
+        component="form"
+        noValidate
+        onSubmit={(event: FormEvent) => event.preventDefault()}
+        onKeyDown={(event: KeyboardEvent) => {
+          if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "text" && !event.target.hasAttribute("aria-hidden")) {
+            event.preventDefault();
+            confirm();
+          }
+        }}
+        sx={{ display: "grid", gap: 2, pt: 1 }}
+      >
+        <SelectField
+          label={t(what === "file" ? "machines.projects.newFile.folder" : "machines.projects.newFolder.in")}
+          value={folder}
+          onChange={setFolder}
+          emptyOption={t("machines.projects.newFile.top")}
+          options={project.folders.map((value) => ({ value, label: value }))}
+          optionDir="ltr"
+          fullWidth
+          testId={`project-new-${what}-folder`}
+        />
+        <TextInputField
+          label={t(what === "file" ? "machines.projects.fileName.label" : "machines.projects.newFolder.name")}
+          value={name}
+          onChange={setName}
+          placeholder={t(`${keys}.placeholder`)}
+          error={problem !== null && name !== ""}
+          helperText={name !== "" && problem !== null ? problem : t(`${keys}.help`)}
+          dir="ltr"
+          monospace
+          required
+          autoFocus
+          testId={`project-new-${what}-name`}
+        />
+      </Box>
+    </ConfirmDialog>
+  );
+}
+
+/** **A folder of the project deleted**, with every file and folder in it: which (listed), and how much goes. */
+function DeleteFolderDialog({ project, folder: initial, onDisk, onClose }: { project: OpenProjectApi; folder: string; onDisk: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [folder, setFolder] = useState(project.folders.includes(initial) ? initial : (project.folders[0] ?? ""));
+  const count = Object.keys(project.project?.files ?? {}).filter((path) => path.startsWith(`${folder}/`)).length;
+  return (
+    <ConfirmDialog
+      open
+      onClose={onClose}
+      onConfirm={() => {
+        if (folder !== "") project.deleteFolder(folder);
+        onClose();
+      }}
+      title={t("machines.projects.deleteFolder.title")}
+      confirmLabel={t("machines.projects.deleteFolder.confirm")}
+      cancelLabel={t("machines.projects.cancel")}
+      confirmDisabled={folder === ""}
+      tone="destructive"
+      testId="project-delete-folder"
+    >
+      <Box sx={{ display: "grid", gap: 2, pt: 1 }}>
+        <SelectField
+          label={t("machines.projects.deleteFolder.which")}
+          value={folder}
+          onChange={setFolder}
+          options={project.folders.map((value) => ({ value, label: value }))}
+          optionDir="ltr"
+          fullWidth
+          testId="project-delete-folder-which"
+        />
+        <Typography variant="body2" data-testid="project-delete-folder-message">
+          {count === 0 ? t("machines.projects.deleteFolder.messageEmpty", { folder }) : t("machines.projects.deleteFolder.message", { folder, count })}
+          {onDisk && count > 0 && ` ${t("machines.projects.deleteFolder.fromDisk")}`}
+        </Typography>
+      </Box>
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * **The project's questions** (`ProjectCodePane`'s): a new file or folder (in which of its folders, `InFolderDialog`),
+ * a folder deleted with what it holds, a file's new name,
  * the project's name, where a clone goes, and the confirmations before what can't be undone — Reset changes, a file
  * deleted, the project deleted (a Local folder project's from disk: said so).
  */
@@ -107,20 +237,11 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
 
   switch (dialog.kind) {
     case "newFile":
-      return (
-        <NameDialog
-          title={t("machines.projects.newFile.title")}
-          label={t("machines.projects.fileName.label")}
-          confirm={t("machines.projects.newFile.confirm")}
-          initial=""
-          // A name with no type is a TypeScript file's (`api` → `api.ts`), judged and made as such.
-          problemOf={(name) => fileProblem()(withDefaultExtension(name))}
-          monospace
-          onDone={(name) => project.addFile(withDefaultExtension(name))}
-          onClose={onClose}
-          testId="project-new-file"
-        />
-      );
+      return <InFolderDialog what="file" project={project} folder={dialog.folder ?? parentPath(project.activeFile)} onClose={onClose} />;
+    case "newFolder":
+      return <InFolderDialog what="folder" project={project} folder={dialog.folder ?? parentPath(project.activeFile)} onClose={onClose} />;
+    case "deleteFolder":
+      return <DeleteFolderDialog project={project} folder={dialog.folder ?? parentPath(project.activeFile)} onDisk={onDisk} onClose={onClose} />;
     case "renameFile":
       return (
         <NameDialog

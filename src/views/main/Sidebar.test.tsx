@@ -31,12 +31,8 @@ describe("the shipped sidebar", () => {
     renderAt("/");
     expect(link("Runtime v2")).toHaveAttribute("href", "/");
     expect(link("Runtime v2")).toHaveAttribute("aria-current", "page");
-    // The places: the examples, and the reader's own (with its ⋮ menu), shut while nothing of theirs is open.
-    expect(within(nav()).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual([
-      "Examples",
-      "My projects",
-      "Actions for My projects",
-    ]);
+    // The places: the examples, and the reader's own (no ⋮: a place's top has no actions), shut while nothing of theirs is open.
+    expect(within(nav()).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent)).toEqual(["Examples", "My projects"]);
     expect(folder("Examples")).toHaveAttribute("aria-expanded", "false");
     expect(folder("My projects")).toHaveAttribute("aria-expanded", "false");
     await expectNoAxeViolations(nav());
@@ -99,9 +95,8 @@ describe("the shipped sidebar", () => {
     expect(link("Mine")).toBeNull();
   });
 
-  it("draws the reader's folders — empty ones too — nested, before the projects, and manages them from their ⋮ menu", async () => {
-    const backend = memorySpaceBackend({ projects: { "team/drafts/mine": { meta: { title: "Mine" }, files: { "main.ts": "" } }, other: { meta: { title: "Other" }, files: { "main.ts": "" } } } });
-    resetMyProjects(backend);
+  it("draws the reader's folders — empty ones too — nested, before the projects, and renames, moves and deletes them from their ⋮ menu", async () => {
+    resetMyProjects(memorySpaceBackend({ projects: { "team/drafts/mine": { meta: { title: "Mine" }, files: { "main.ts": "" } }, other: { meta: { title: "Other" }, files: { "main.ts": "" } } }, folders: ["archive"] }));
     renderAt("/");
     const user = userEvent.setup();
     await user.click(folder("My projects"));
@@ -109,36 +104,11 @@ describe("the shipped sidebar", () => {
     expect(link("Mine")).toBeNull();
     expect(link("Other")).toHaveAttribute("href", "/projects/other");
 
-    // New folder, at the top.
-    await user.click(folder("Actions for My projects"));
-    await user.click(await screen.findByRole("menuitem", { name: "New folder" }));
-    const name = await screen.findByRole("textbox", { name: "Folder name" });
-    await user.type(name, "Bad Name");
-    expect(screen.getByRole("dialog")).toHaveTextContent("Bad Name: each folder's name starts with a letter or a digit");
-    expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
-    await user.clear(name);
-    await user.type(name, "team");
-    expect(screen.getByRole("dialog")).toHaveTextContent("team: something of that name is there already.");
-    await user.clear(name);
-    await user.type(name, "archive");
-    await user.click(screen.getByRole("button", { name: "Create" }));
-    expect(await within(nav()).findByRole("button", { name: "archive" })).toBeInTheDocument();
-    expect(backend.state.entries.get("archive")).toEqual({ path: "archive", kind: "folder" });
-
-    // New folder in a folder, its name a path: the folders on the way are made too, never inside a project; the
-    // field is focused as the dialog opens.
+    // New folder is the folder page's alone: the place's row has no ⋮, a folder's ⋮ no New folder.
+    expect(within(nav()).queryByRole("button", { name: "Actions for My projects" })).toBeNull();
     await user.click(folder("Actions for team"));
-    await user.click(await screen.findByRole("menuitem", { name: "New folder" }));
-    const nested = await screen.findByRole("textbox", { name: "Folder name" });
-    expect(nested).toHaveFocus();
-    expect(screen.getByRole("dialog")).toHaveTextContent("Folders separated by / make the ones on the way too (team/drafts).");
-    await user.type(nested, "drafts/mine/x");
-    expect(screen.getByRole("dialog")).toHaveTextContent("inside a project");
-    await user.clear(nested);
-    await user.type(nested, "notes/old");
-    await user.click(screen.getByRole("button", { name: "Create" }));
-    await vi.waitFor(() => expect(myProjectsSpace().snapshot().folders).toContain("team/notes/old"));
-    expect(myProjectsSpace().snapshot().folders).toContain("team/notes");
+    expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Rename folder", "Move folder", "Delete folder"]);
+    await user.keyboard("{Escape}");
 
     // Rename a folder: the projects in it go with it.
     await user.click(folder("Actions for team"));
@@ -188,7 +158,7 @@ describe("the shipped sidebar", () => {
     const hebrewNav = screen.getByRole("navigation", { name: "ניווט ראשי" });
     expect(within(hebrewNav).getByRole("button", { name: "דוגמאות" })).toHaveAttribute("aria-expanded", "true");
     expect(within(hebrewNav).getByRole("button", { name: "basics" })).toHaveAttribute("aria-expanded", "true");
-    expect(within(hebrewNav).getByRole("button", { name: "פעולות על הפרויקטים שלי" })).toBeInTheDocument();
+    expect(within(hebrewNav).getByRole("button", { name: "הפרויקטים שלי" })).toHaveAttribute("aria-expanded", "false");
     expect(document.documentElement).toHaveAttribute("dir", "rtl");
   });
 

@@ -357,17 +357,16 @@ describe("a project between My projects and the Local folder", () => {
 });
 
 describe("the Local folder's folders in the sidebar", () => {
-  it("are made, renamed and deleted on disk from their ⋮ menu", async () => {
+  it("are made on disk from a folder's page, and deleted from their ⋮ menu", async () => {
     const user = userEvent.setup();
     const local = withLocal({ "team/machine": { title: "My machine", files: { "main.ts": STARTER } } } as never);
-    await openPage("/");
-    await user.click(within(nav()).getByRole("button", { name: "Local folder" }));
-    await user.click(await within(nav()).findByRole("button", { name: "Actions for Local folder" }));
-    await user.click(await screen.findByRole("menuitem", { name: "New folder" }));
+    renderApp("/local");
+    await user.click(await screen.findByRole("button", { name: "New folder" }, { timeout: 10000 }));
     await user.type(await screen.findByRole("textbox", { name: "Folder name" }), "drafts");
     await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(local.disk.folders()).toContain("drafts"));
     expect(local.calls.at(-1)).toBe("folder drafts");
+    await user.click(within(nav()).getByRole("button", { name: "Local folder" }));
 
     await user.click(within(nav()).getByRole("button", { name: "Actions for team" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete folder" }));

@@ -130,9 +130,9 @@ trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
   screen, and on the rail its menu starts with its own page.
 - **A folder's `actions`** (`NavAction`: `{ id, labelKey, values?, onSelect }`): a ⋮ `IconAction` beside its row ("Actions
   for <name>", `aria-haspopup="menu"`) opening the design system's `AnchoredMenu`, in the wide sidebar and the drawer
-  (not on the rail). My projects' and the Local folder's folders, and the places' own rows, have them (New folder,
-  Rename, Move, Delete: `folderActions.ts`); their questions are the branches' (`NavBranchesHost`, `FolderDialogs.tsx`),
-  mounted once beside the tree, so the shell knows nothing of projects.
+  (not on the rail). My projects' and the Local folder's folders have them (Rename, Move, Delete: `folderActions.ts`;
+  New folder is the folder page's alone); their questions are the branches' (`NavBranchesHost`, `FolderDialogs.tsx`),
+  mounted beside the tree (and in a folder's page; the first mounted asks), so the shell knows nothing of projects.
 - **A folder's `hint` and `note`**: `hint` is its row's tooltip and accessible description (as a screen's, MUI's
   `describeChild`); `note` a line of words before its contents (`role="status"`), and on the rail its menu's first,
   disabled entry. The Local folder uses both.

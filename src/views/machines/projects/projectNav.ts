@@ -12,7 +12,7 @@
  * (`to`: its entry), so its name opens it and its chevron opens the folder; **its files** in folders of their own for
  * each folder of the project's (`lib/utils.ts` in `lib`, an outlined folder), each file by its name, a screen at its
  * own address. Every link keeps the page's query (the tab, the view). The writable places' folders — and the place's
- * own row — carry actions (`actionsOf`: New folder, Rename, Move, Delete), in a ⋮ menu beside the row.
+ * own row, when it has any — carry actions (`actionsOf`: Rename, Move, Delete), in a ⋮ menu beside the row.
  *
  * **A file that defines a state machine** (`machineFiles.ts`, once its project has been run) is drawn as a robot, its
  * tooltip naming the machines; the entry keeps its own icon, its tooltip saying the entry and what it defines. Other

@@ -118,7 +118,7 @@ function FolderMosaic({ folder, projectAt }: { folder: FolderSummary; projectAt:
 
 /**
  * A folder as a card: a glimpse of what is in it (`FolderMosaic`), its name and how much it holds, and in a reader's
- * place its ⋮ (New folder, Rename, Move, Delete).
+ * place its ⋮ (Rename, Move, Delete).
  */
 function FolderCard({ kind, folder, to, projectAt }: { kind: ProjectKind; folder: FolderSummary; to: string; projectAt: (path: string) => CardProject | undefined }) {
   const { t } = useTranslation();
@@ -243,9 +243,9 @@ function usePlace(kind: ProjectKind): { folders: readonly string[]; projects: Ca
  * **A folder's page** (`/projects/team/drafts`, `/examples/basics`, `/local`; a place's top at its own name): what the
  * folder holds, as cards — **its folders** (a glimpse of the maps of the projects in each, as a gallery shows an
  * album: up to four, the last under "+N" when there are more; their names, how much is in each; in the reader's
- * places a ⋮ of Rename, Move, Delete, New folder) and **its projects** (each its machine's map, small: `MapPreview`, and its title); a card
+ * places a ⋮ of Rename, Move, Delete) and **its projects** (each its machine's map, small: `MapPreview`, and its title); a card
  * opens its folder's page or its project, keeping the address's query. The header is the trail up (`PlaceTrail`), the
- * folder its `h1`, and in the reader's places **New folder** — made here, in the folder on screen. Reached from the
+ * folder its `h1`, and in the reader's places **New folder** — made here, in the folder on screen, and only here. Reached from the
  * trail of a project's page or of another folder's; the sidebar stays the tree to browse without leaving the page.
  */
 export default function FolderView({ kind, path }: { kind: ProjectKind; path: string }) {
@@ -288,7 +288,7 @@ export default function FolderView({ kind, path }: { kind: ProjectKind; path: st
           {t(place.connection === "down" ? "machines.projects.local.down" : "machines.projects.local.refused", { command: LOCAL_FOLDER_COMMAND })}
         </EmptyState>
       ) : contents !== null && contents.folders.length === 0 && projects.length === 0 ? (
-        <EmptyState icon={<FolderOpenRoundedIcon />} action={newFolder || undefined} testId="folder-view-empty">
+        <EmptyState icon={<FolderOpenRoundedIcon />} testId="folder-view-empty">
           {t(kind === "mine" ? "machines.folderView.emptyMine" : "machines.folderView.empty")}
         </EmptyState>
       ) : (

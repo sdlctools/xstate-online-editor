@@ -419,7 +419,6 @@ const en = {
       failed: "Not done: {{message}}",
       /** A folder's actions, in its ⋮ menu in the sidebar (`folderActions.ts`). */
       folderActions: {
-        newFolder: "New folder",
         rename: "Rename folder",
         move: "Move folder",
         delete: "Delete folder",

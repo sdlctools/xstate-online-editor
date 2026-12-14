@@ -358,7 +358,6 @@ const he: typeof en = {
       },
       failed: "לא בוצע: {{message}}",
       folderActions: {
-        newFolder: "תיקייה חדשה",
         rename: "שינוי שם התיקייה",
         move: "העברת התיקייה",
         delete: "מחיקת התיקייה",

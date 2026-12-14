@@ -1,7 +1,7 @@
 /**
- * **The folders' actions** — the ⋮ menu beside a folder of My projects or the Local folder in the sidebar (and beside
- * the place's own row), and on a folder's card in a folder's page: New folder, Rename, Move, Delete; and a folder's
- * page's New folder. Choosing one opens its question (`FolderDialogs.tsx`), through the small store here, so the
+ * **The folders' actions** — the ⋮ menu beside a folder of My projects or the Local folder in the sidebar, and on a
+ * folder's card in a folder's page: Rename, Move, Delete; and **New folder**, in a folder's page's header only (made in
+ * the folder on screen: one way to make one, `FolderView.tsx`). Choosing one opens its question (`FolderDialogs.tsx`), through the small store here, so the
  * shell's sidebar knows nothing of projects. The questions are mounted beside the sidebar's tree and in a folder's
  * page — the sidebar may be a drawer, closed — and asked by one of them only, the first mounted ({@link useFolderDialogHost}).
  */
@@ -37,12 +37,12 @@ export const closeFolderDialog = () => {
   emit();
 };
 
-/** The actions on a folder of `place` (`""`: on the place itself, which only takes a new folder). */
+/** The actions on a folder of `place` (`""`: the place itself, which has none: it can't be renamed, moved or deleted). */
 export const folderActionsOf =
   (place: ProjectPlace) =>
   (path: string): readonly NavAction[] => {
     const action = (kind: FolderDialog["kind"]): NavAction => ({ id: kind, labelKey: `machines.projects.folderActions.${kind}`, onSelect: () => openFolderDialog({ kind, place, path }) });
-    return path === "" ? [action("newFolder")] : [action("newFolder"), action("rename"), action("move"), action("delete")];
+    return path === "" ? [] : [action("rename"), action("move"), action("delete")];
   };
 
 /** The mounted hosts of the questions, in the order they were mounted: the first asks. */

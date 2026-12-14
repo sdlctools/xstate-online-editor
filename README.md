@@ -9,7 +9,7 @@ Runtime v2, Runtime v1, a starter, an orchestrator), read only, and keeps the re
 browser (IndexedDB) — or, run locally with `yarn local`, in a folder on disk. Everywhere projects live in folders, as on
 disk: a project is a folder holding `project.json`, folders nest at any depth, and a project moves between the browser
 and the disk as it is. The page's trail links to each folder's page: its folders and projects as cards (each project's
-map drawn small), where **New folder** makes one, and each folder's ⋮ (there and in the sidebar) renames, moves and
+map drawn small), where **New folder** makes one (there only), and each folder's ⋮ (there and in the sidebar) renames, moves and
 deletes it.
 
 Its sibling is **agentic-state**, the coming product that executes such machines on a server: a Django backend, a

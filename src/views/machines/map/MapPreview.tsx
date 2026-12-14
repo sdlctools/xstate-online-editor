@@ -6,9 +6,14 @@ import { mapDots, mapEdgePaths, mapLayoutOf, mapLinkPaths, mapSize } from "./mac
 import type { MachineTree } from "./machineTree";
 import { drawingSx } from "./mapStyle";
 
-/** The least room the drawing is fitted in, in drawing units: a machine of two states stays small, centred. */
+/**
+ * The least room the drawing is fitted in, in drawing units: a machine of two states stays small, centred. A
+ * `compact` preview (a tile of a folder's glimpse) takes less, so a small machine fills more of a small box.
+ */
 const MIN_WIDTH = 240;
 const MIN_HEIGHT = 100;
+const COMPACT_MIN_WIDTH = 140;
+const COMPACT_MIN_HEIGHT = 60;
 
 /**
  * **A machine's map, small** — the Map tab's drawing (`MachineMap.tsx`, the same layout and look, `mapStyle.ts`) shrunk
@@ -17,7 +22,7 @@ const MIN_HEIGHT = 100;
  * not blown up, but centred in room of {@link MIN_WIDTH} × {@link MIN_HEIGHT} at least. A picture only
  * (`aria-hidden`): what it shows is named by what it is in.
  */
-export default function MapPreview({ tree, testId }: { tree: MachineTree; testId: string }) {
+export default function MapPreview({ tree, compact = false, testId }: { tree: MachineTree; compact?: boolean; testId: string }) {
   const drawing = useMemo(() => {
     const layout = mapLayoutOf(tree.root);
     const role = (id: string) => tree.nodes.get(id)!.role;
@@ -34,8 +39,8 @@ export default function MapPreview({ tree, testId }: { tree: MachineTree; testId
       mainDots: mapDots(layout, (id) => main.has(id)),
     };
   }, [tree]);
-  const width = Math.max(drawing.width, MIN_WIDTH);
-  const height = Math.max(drawing.height, MIN_HEIGHT);
+  const width = Math.max(drawing.width, compact ? COMPACT_MIN_WIDTH : MIN_WIDTH);
+  const height = Math.max(drawing.height, compact ? COMPACT_MIN_HEIGHT : MIN_HEIGHT);
   return (
     <ForceLTR sx={{ width: "100%", height: "100%" }}>
       <Box

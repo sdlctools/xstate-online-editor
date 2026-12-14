@@ -54,6 +54,26 @@ describe("a folder's page", () => {
     await expectNoAxeViolations(document.documentElement, { enable: PAGE_STRUCTURE_RULES });
   });
 
+  it("shows a glimpse of each folder, as a gallery an album: the first projects' maps, the last under +N past four", async () => {
+    const many = Object.fromEntries(Array.from({ length: 7 }, (_, at) => [`seven/p${at}`, project(`P${at}`)]));
+    resetMyProjects(memorySpaceBackend({ projects: { ...many, "three/a": project("A"), "three/deep/b": project("B"), "three/c": project("C") }, folders: ["empty"] }));
+    await openFolder("/projects");
+    const mosaic = (folder: string) => screen.getByTestId(`folder-card-mosaic-${folder}`);
+    // Four tiles, the fourth dimmed under the rest's count; a picture only, the card's words say how much.
+    expect(mosaic("seven")).toHaveAttribute("data-tiles", "4");
+    expect(mosaic("seven")).toHaveAttribute("aria-hidden", "true");
+    expect(within(mosaic("seven")).getByTestId("folder-tile-more")).toHaveTextContent("+3");
+    expect(within(screen.getByTestId("folder-tile-seven/p3")).getByTestId("folder-tile-more")).toBeInTheDocument();
+    expect(within(screen.getByTestId("folder-card-seven")).getByRole("link")).toHaveTextContent("seven7 projects");
+    // Three, at any depth, by path: no count over any.
+    expect(mosaic("three")).toHaveAttribute("data-tiles", "3");
+    expect(within(mosaic("three")).queryByTestId("folder-tile-more")).toBeNull();
+    expect(within(mosaic("three")).getByTestId("folder-tile-three/deep/b")).toBeInTheDocument();
+    await waitFor(() => expect(within(mosaic("three")).getByTestId("folder-tile-map-three/a")).toBeInTheDocument());
+    // None: the folder's icon.
+    expect(mosaic("empty")).toHaveAttribute("data-tiles", "0");
+  });
+
   it("goes down by a folder's card and up by the trail, the query kept; a project's card opens it", async () => {
     resetMyProjects(memorySpaceBackend({ projects: { "team/drafts/flow": project("Flow"), "team/order": project("Order") } }));
     const user = userEvent.setup();

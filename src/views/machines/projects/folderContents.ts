@@ -5,8 +5,11 @@
  */
 import { isWithin, lastSegment, parentPath, segmentsOf, type TreePaths } from "./projectPaths";
 
-/** A folder in the folder: its path, its name, its own folders (one level down) and its projects (at any depth). */
-export type FolderSummary = { path: string; name: string; folders: number; projects: number };
+/**
+ * A folder in the folder: its path, its name, its own folders (one level down), its projects (at any depth), and
+ * their paths (`inside`, by path: what its card shows a glimpse of).
+ */
+export type FolderSummary = { path: string; name: string; folders: number; projects: number; inside: string[] };
 
 export type FolderContents = {
   /** Its folders, by name. */
@@ -48,12 +51,10 @@ export function folderContents(tree: TreePaths, at: string): FolderContents | nu
     folders: folders
       .filter(own)
       .sort(byName)
-      .map((path) => ({
-        path,
-        name: lastSegment(path),
-        folders: folders.filter((folder) => parentPath(folder) === path).length,
-        projects: projects.filter((project) => isWithin(project, path)).length,
-      })),
+      .map((path) => {
+        const held = projects.filter((project) => isWithin(project, path)).sort((a, b) => a.localeCompare(b));
+        return { path, name: lastSegment(path), folders: folders.filter((folder) => parentPath(folder) === path).length, projects: held.length, inside: held };
+      }),
     projects: projects.filter(own).sort(byName),
   };
 }

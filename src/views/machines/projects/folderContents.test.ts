@@ -26,9 +26,9 @@ describe("folderContents", () => {
   it("lists the top's folders and projects, one level down, by name", () => {
     expect(folderContents(tree, "")).toEqual({
       folders: [
-        { path: "archive", name: "archive", folders: 0, projects: 0 },
-        { path: "team", name: "team", folders: 2, projects: 3 },
-        { path: "zeta", name: "zeta", folders: 1, projects: 1 },
+        { path: "archive", name: "archive", folders: 0, projects: 0, inside: [] },
+        { path: "team", name: "team", folders: 2, projects: 3, inside: ["team/drafts/flow", "team/drafts/order", "team/review"] },
+        { path: "zeta", name: "zeta", folders: 1, projects: 1, inside: ["zeta/deep/down/one"] },
       ],
       projects: ["starter"],
     });
@@ -37,8 +37,8 @@ describe("folderContents", () => {
   it("lists a folder's own: its folders (counting what is in them at any depth) and its projects", () => {
     expect(folderContents(tree, "team")).toEqual({
       folders: [
-        { path: "team/drafts", name: "drafts", folders: 0, projects: 2 },
-        { path: "team/empty", name: "empty", folders: 0, projects: 0 },
+        { path: "team/drafts", name: "drafts", folders: 0, projects: 2, inside: ["team/drafts/flow", "team/drafts/order"] },
+        { path: "team/empty", name: "empty", folders: 0, projects: 0, inside: [] },
       ],
       projects: ["team/review"],
     });

@@ -66,8 +66,8 @@ address names its place, its path and the file open (`/examples/<path>/<file>`, 
 `local-folder.md`; `runtime-v2/useOpenProject.ts`), the header shows where the project is (`PlaceTrail`, the
 design system's `Breadcrumbs`: the place and its folders, each a link to **its folder's page**, then the project). A
 folder's address (`/projects/team`, `/examples/basics`, a place's top `/projects`) is that page
-(`runtime-v2/FolderView.tsx`, chosen by `useFolderAddress.ts`): its folders and its projects as cards, each project's
-machine drawn small (`map/MapPreview.tsx`, compiled after paint, `useProjectPreview.ts`), New folder in the folder on
+(`runtime-v2/FolderView.tsx`, chosen by `useFolderAddress.ts`): its folders and its projects as cards — a folder's a
+gallery's glimpse of the projects in it (up to four maps, the last under "+N"), a project's its machine drawn small (`map/MapPreview.tsx`, compiled after paint, `useProjectPreview.ts`), New folder in the folder on
 screen, the cards' ⋮ (`folderActions.ts`); a folder renamed while on screen is followed, a deleted one left for the
 nearest still there. The sidebar stays the tree to browse without changing the page; the Code tab the files opened in tabs and the project's operations (`ProjectCodePane.tsx`,
 `ProjectDialogs.tsx`: the design system's `ConfirmDialog`, `TextInputField`, `RadioGroupField`, `AnchoredMenu`,

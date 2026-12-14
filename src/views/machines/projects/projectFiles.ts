@@ -127,6 +127,14 @@ export const foldersDiffer = (a: readonly string[] = [], b: readonly string[] = 
 export const withoutFolder = (files: ProjectFiles, folder: string): Record<string, string> =>
   Object.fromEntries(Object.entries(files).filter(([path]) => !path.startsWith(`${folder}/`)));
 
+/** `path` with the folder `from` renamed `to` (`lib/a.ts`, `lib` → `src`: `src/a.ts`); a path outside it as it is. */
+export const renamedIn = (path: string, from: string, to: string): string =>
+  path === from ? to : path.startsWith(`${from}/`) ? `${to}${path.slice(from.length)}` : path;
+
+/** The files with their folder `from` renamed `to`: everything in it, at any depth, goes with it. */
+export const withFolderRenamed = (files: ProjectFiles, from: string, to: string): Record<string, string> =>
+  Object.fromEntries(Object.entries(files).map(([path, text]) => [renamedIn(path, from, to), text]));
+
 /** Why a name can't be a new folder's in a project: worded by the screen (`machines.projects.folderName.<reason>`). */
 export type FolderNameProblem = "empty" | "invalid" | "taken";
 

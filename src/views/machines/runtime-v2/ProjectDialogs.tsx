@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
@@ -8,13 +8,14 @@ import { RadioGroupField, SelectField, TextInputField } from "../../../design-sy
 import NameDialog from "../projects/NameDialog";
 import { spaceOf } from "../projects/places";
 import { fileNameProblem, folderNameProblem, withDefaultExtension } from "../projects/projectFiles";
-import { isWithin, joinPath, MAX_DEPTH, normalPath, parentPath, pathProblem } from "../projects/projectPaths";
+import { isWithin, joinPath, lastSegment, MAX_DEPTH, normalPath, parentPath, pathProblem } from "../projects/projectPaths";
 import type { OpenProjectApi, ProjectPlace } from "./useOpenProject";
 
 /** The question open, if any: a name to give, or an operation to confirm. */
 export type ProjectDialog =
   | { kind: "newFile"; folder?: string }
   | { kind: "newFolder"; folder?: string }
+  | { kind: "renameFolder"; folder?: string }
   | { kind: "deleteFolder"; folder?: string }
   | { kind: "renameFile"; path: string }
   | { kind: "deleteFile"; path: string }
@@ -93,6 +94,29 @@ function TransferDialog({ mode, project, onClose }: { mode: "clone" | "copy" | "
 }
 
 /**
+ * A dialog's two fields, a folder picked and a name typed: Enter in the name confirms, as the button does. By hand: the
+ * select's own input makes the form one of two fields, which a browser doesn't submit on Enter.
+ */
+function FolderAndNameForm({ onEnter, children }: { onEnter: () => void; children: ReactNode }) {
+  return (
+    <Box
+      component="form"
+      noValidate
+      onSubmit={(event: FormEvent) => event.preventDefault()}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "text" && !event.target.hasAttribute("aria-hidden")) {
+          event.preventDefault();
+          onEnter();
+        }
+      }}
+      sx={{ display: "grid", gap: 2, pt: 1 }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+/**
  * **Something new in a folder of the project** — a file, or a folder: which folder (the project's top, or one of its
  * own, listed) and its name (a `/` in it makes folders on the way too), in the design system's confirm dialog; the
  * name focused as it opens, Enter confirming, what is wrong said once something is typed. A file's name with no type is
@@ -134,22 +158,7 @@ function InFolderDialog({ what, project, folder: initial, onClose }: { what: "fi
       confirmDisabled={problem !== null}
       testId={what === "file" ? "project-new-file" : "project-new-folder"}
     >
-      {/*
-        Enter in the name confirms, as the button does. By hand: the select's own input makes the form one of two
-        fields, which a browser doesn't submit on Enter.
-      */}
-      <Box
-        component="form"
-        noValidate
-        onSubmit={(event: FormEvent) => event.preventDefault()}
-        onKeyDown={(event: KeyboardEvent) => {
-          if (event.key === "Enter" && event.target instanceof HTMLInputElement && event.target.type === "text" && !event.target.hasAttribute("aria-hidden")) {
-            event.preventDefault();
-            confirm();
-          }
-        }}
-        sx={{ display: "grid", gap: 2, pt: 1 }}
-      >
+      <FolderAndNameForm onEnter={confirm}>
         <SelectField
           label={t(what === "file" ? "machines.projects.newFile.folder" : "machines.projects.newFolder.in")}
           value={folder}
@@ -173,7 +182,72 @@ function InFolderDialog({ what, project, folder: initial, onClose }: { what: "fi
           autoFocus
           testId={`project-new-${what}-name`}
         />
-      </Box>
+      </FolderAndNameForm>
+    </ConfirmDialog>
+  );
+}
+
+/**
+ * **A folder of the project renamed** where it is: which (listed; the file on screen's, at first) and its new name —
+ * a name, not a path — the one it has filled in; everything in it goes with it.
+ */
+function RenameFolderDialog({ project, folder: initial, onDisk, onClose }: { project: OpenProjectApi; folder: string; onDisk: boolean; onClose: () => void }) {
+  const { t } = useTranslation();
+  const [folder, setFolder] = useState(project.folders.includes(initial) ? initial : (project.folders[0] ?? ""));
+  const [name, setName] = useState(lastSegment(folder));
+  const typed = name.trim();
+  const to = joinPath(parentPath(folder), typed);
+  // Its own name is no mistake, only nothing to do: the confirm off, nothing said.
+  const unchanged = to === folder;
+  const problem = (() => {
+    if (unchanged) return null;
+    if (typed.includes("/")) return t("machines.projects.renameFolder.noSlash");
+    const why = folderNameProblem(typed === "" ? "" : to, project.project?.files ?? {}, project.folders);
+    return why === null ? null : t(`machines.projects.folderName.${why}`);
+  })();
+  const confirm = () => {
+    if (problem !== null || unchanged || folder === "") return;
+    project.renameFolder(folder, to);
+    onClose();
+  };
+  return (
+    <ConfirmDialog
+      open
+      onClose={onClose}
+      onConfirm={confirm}
+      title={t("machines.projects.renameFolder.title")}
+      confirmLabel={t("machines.projects.renameFolder.confirm")}
+      cancelLabel={t("machines.projects.cancel")}
+      confirmDisabled={problem !== null || unchanged || folder === ""}
+      testId="project-rename-folder"
+    >
+      <FolderAndNameForm onEnter={confirm}>
+        <SelectField
+          label={t("machines.projects.renameFolder.which")}
+          value={folder}
+          onChange={(next) => {
+            // Another folder: its own name to start from.
+            setFolder(next);
+            setName(lastSegment(next));
+          }}
+          options={project.folders.map((value) => ({ value, label: value }))}
+          optionDir="ltr"
+          fullWidth
+          testId="project-rename-folder-which"
+        />
+        <TextInputField
+          label={t("machines.projects.renameFolder.name")}
+          value={name}
+          onChange={setName}
+          error={problem !== null}
+          helperText={problem ?? t(onDisk ? "machines.projects.renameFolder.helpDisk" : "machines.projects.renameFolder.help")}
+          dir="ltr"
+          monospace
+          required
+          autoFocus
+          testId="project-rename-folder-name"
+        />
+      </FolderAndNameForm>
     </ConfirmDialog>
   );
 }
@@ -219,7 +293,7 @@ function DeleteFolderDialog({ project, folder: initial, onDisk, onClose }: { pro
 
 /**
  * **The project's questions** (`ProjectCodePane`'s): a new file or folder (in which of its folders, `InFolderDialog`),
- * a folder deleted with what it holds, a file's new name,
+ * a folder renamed or deleted with what it holds, a file's new name,
  * the project's name, where a clone goes, and the confirmations before what can't be undone — Reset changes, a file
  * deleted, the project deleted (a Local folder project's from disk: said so).
  */
@@ -240,6 +314,8 @@ export default function ProjectDialogs({ dialog, onClose, project }: { dialog: P
       return <InFolderDialog what="file" project={project} folder={dialog.folder ?? parentPath(project.activeFile)} onClose={onClose} />;
     case "newFolder":
       return <InFolderDialog what="folder" project={project} folder={dialog.folder ?? parentPath(project.activeFile)} onClose={onClose} />;
+    case "renameFolder":
+      return <RenameFolderDialog project={project} folder={dialog.folder ?? parentPath(project.activeFile)} onDisk={onDisk} onClose={onClose} />;
     case "deleteFolder":
       return <DeleteFolderDialog project={project} folder={dialog.folder ?? parentPath(project.activeFile)} onDisk={onDisk} onClose={onClose} />;
     case "renameFile":

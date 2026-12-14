@@ -75,6 +75,18 @@ describe("a place's store", () => {
     expect(local.disk.get("starter")?.folders).toEqual(["docs"]);
   });
 
+  it("says its folders after a delete that leaves a folder it no longer has — one renamed or deleted with only files in it", async () => {
+    const local = fakeLocalFolder({ projects: { starter: STARTER } });
+    await local.store.ready;
+    // lib → src: its file moved, no empty folder before or after, yet lib, left empty on disk, must go.
+    await local.store.update("starter", { files: { "main.ts": STARTER.files["main.ts"], "src/a.ts": "a" }, folders: ["src"] });
+    expect(local.calls).toEqual(["write starter/src/a.ts", "delete starter/lib/a.ts", "folders starter []"]);
+    // src deleted with its file: the same.
+    local.calls.length = 0;
+    await local.store.update("starter", { files: { "main.ts": STARTER.files["main.ts"] }, folders: [] });
+    expect(local.calls).toEqual(["delete starter/src/a.ts", "folders starter []"]);
+  });
+
   it("copies a project's empty folders with it to another place", async () => {
     const mine = new ProjectSpace(memorySpaceBackend({ projects: { flow: { ...data("F"), folders: ["lib/empty"] } } }));
     const local = fakeLocalFolder();

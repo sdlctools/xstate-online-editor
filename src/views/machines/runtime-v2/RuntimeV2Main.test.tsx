@@ -593,6 +593,54 @@ describe("the Code tab's tabs", () => {
     expect(within(nav()).queryByRole("button", { name: "lib" })).toBeNull();
   });
 
+  it("renames a folder of a clone where it is, its files, folders and tabs going with it", async () => {
+    const user = userEvent.setup();
+    const { router } = await openPage("?tab=code", "/examples/basics/starter");
+    await waitFor(async () => expect(await editorText()).toBe(STARTER));
+    const id = await cloneIt(user, router);
+    const stored = () => myProjectsSpace().get(id)!;
+    // No folder yet: nothing to rename.
+    await user.click(screen.getByRole("button", { name: "Project actions" }));
+    expect(await screen.findByRole("menuitem", { name: "Rename folder…" })).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+
+    // lib/guards/auth.ts on screen, and lib/docs kept empty.
+    await fromMenu(user, "New folder");
+    await user.type(await screen.findByRole("textbox", { name: "Folder name" }), "lib/docs{Enter}");
+    await user.click(screen.getByRole("button", { name: "New file" }));
+    await user.type(await screen.findByRole("textbox", { name: "File name" }), "lib/guards/auth{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${id}/lib/guards/auth.ts`));
+
+    // The file on screen's folder first, its name filled in: Rename off until it changes.
+    await fromMenu(user, "Rename folder…");
+    const dialog = await screen.findByRole("dialog", { name: "Rename a folder of the project" });
+    expect(within(dialog).getByRole("combobox", { name: "Folder" })).toHaveTextContent("lib/guards");
+    const name = within(dialog).getByRole("textbox", { name: "New name" });
+    expect(name).toHaveValue("guards");
+    expect(name).toHaveFocus();
+    expect(within(dialog).getByRole("button", { name: "Rename" })).toBeDisabled();
+    // A name, not a path; never one taken there.
+    await user.clear(name);
+    await user.type(name, "a/b");
+    expect(dialog).toHaveTextContent("A name, not a path: no “/” (renaming leaves the folder where it is).");
+    await user.clear(name);
+    await user.type(name, "docs");
+    expect(dialog).toHaveTextContent("The project already has a folder or a file of that name.");
+
+    // Another folder picked: its own name to start from; lib → src takes all it holds.
+    await user.click(within(dialog).getByRole("combobox", { name: "Folder" }));
+    await user.click(await screen.findByRole("option", { name: "lib" }));
+    expect(within(dialog).getByRole("textbox", { name: "New name" })).toHaveValue("lib");
+    await user.clear(within(dialog).getByRole("textbox", { name: "New name" }));
+    await user.type(within(dialog).getByRole("textbox", { name: "New name" }), "src{Enter}");
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${id}/src/guards/auth.ts`));
+    expect(Object.keys(stored().files)).toEqual(["main.ts", "src/guards/auth.ts"]);
+    expect(stored().folders).toEqual(["src/docs"]);
+    expect(within(screen.getByRole("tablist", { name: "The project's open files" })).getByRole("tab", { selected: true })).toHaveTextContent("src/guards/auth.ts");
+    expect(within(nav()).getByRole("button", { name: "src" })).toBeInTheDocument();
+    expect(within(nav()).queryByRole("button", { name: "lib" })).toBeNull();
+  });
+
   it("has no trail of its own: the file open is its selected tab", async () => {
     await openPage("?tab=code", "/examples/runtime-v2/draft/station.ts");
     await editor("station.ts");

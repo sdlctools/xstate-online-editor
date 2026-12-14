@@ -8,7 +8,7 @@ import { localizedText } from "../../../lib/localizedText";
 import { LOCAL_FOLDER_COMMAND, localFolderSnapshot, localStore, subscribeLocalFolder } from "../projects/localFolder";
 import { myProjectsSnapshot, subscribeMyProjects } from "../projects/myProjects";
 import { spaceOf, type ProjectPlace } from "../projects/places";
-import { cloneTitle, ENTRY_FILE, filesDiffer, orderedPaths, projectFolders, withFile, without, withoutFolder, withRenamed, type ProjectFiles } from "../projects/projectFiles";
+import { cloneTitle, ENTRY_FILE, filesDiffer, orderedPaths, projectFolders, renamedIn, withFile, without, withFolderRenamed, withoutFolder, withRenamed, type ProjectFiles } from "../projects/projectFiles";
 import { originOf, titleOf, withTitle } from "../projects/projectMeta";
 import { projectRoute, type ProjectKind } from "../projects/projectNav";
 import { addressOf, isWithin, parentPath } from "../projects/projectPaths";
@@ -84,8 +84,8 @@ export const pathOf = (splat: string | undefined) => {
  *   that isn't there.
  * - **The tabs**: the files opened in each project this visit, the entry always first.
  * - **The operations**: clone an example (as "<title> (yours)", "(yours 2)" …, into a place and a folder, and open
- *   it); on a reader's project add, rename and delete a file (never the entry), add a folder (kept empty, as on disk)
- *   and delete one with all it holds (a file's folder stays when the file goes), reset every file to the example it
+ *   it); on a reader's project add, rename and delete a file (never the entry), add a folder (kept empty, as on disk),
+ *   rename one and delete one with all it holds (a file's folder stays when the file goes), reset every file to the example it
  *   came from (`project.json`'s `origin`), rename it, move it to another folder, copy or move it to another place, and
  *   delete it. A move changes its path, and so its address: the page follows, its file and tabs kept.
  */
@@ -354,6 +354,20 @@ export function useOpenProject() {
     if (current === null) return;
     change({ ...current.files }, true, projectFolders([], [...current.folders, path]));
   };
+  /**
+   * A folder of the project renamed (`lib/guards` → `lib/checks`), every file and folder in it going with it; their
+   * tabs follow, and the address if the file on screen is one of them.
+   */
+  const renameFolder = (from: string, to: string) => {
+    if (current === null || from === to) return;
+    const moved = (path: string) => renamedIn(path, from, to);
+    change(withFolderRenamed(current.files, from, to), true, projectFolders([], current.folders.map(moved)));
+    setOpened((paths) => paths.map(moved));
+    if (moved(activeFile) !== activeFile) {
+      setHeading(moved(activeFile));
+      go(projectRoute(kind, id, moved(activeFile)), true);
+    }
+  };
   /** A folder of the project deleted, with every file and folder in it; their tabs closed, the entry on screen if one was. */
   const deleteFolder = (path: string) => {
     if (current === null) return;
@@ -484,6 +498,7 @@ export function useOpenProject() {
     renameFile,
     deleteFile,
     addFolder,
+    renameFolder,
     deleteFolder,
     reset,
     renameProject,

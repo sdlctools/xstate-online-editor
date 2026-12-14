@@ -36,7 +36,7 @@ const FILES_ID_PREFIX = "runtime-v2-files";
  *   (My projects) and opens it there — under `yarn local`, after asking where: My projects or the Local folder.
  * - **A clone** is the reader's: its edits save themselves (a word says when), **Reset changes** brings back the
  *   files it was cloned from (asked first), and its menu renames or deletes the file on screen (never the entry), makes
- *   a folder in the project (kept empty, as on disk) or deletes one with what it holds, or renames, moves or deletes
+ *   a folder in the project (kept empty, as on disk), renames one or deletes one with what it holds, or renames, moves or deletes
  *   the project itself (deleting asked first).
  * - **A Local folder project** is edited as a clone is, its edits saved to disk, without Reset changes (no origin is
  *   recorded for a folder). When its server isn't answering (`yarn local` stopped) or refuses a write, a line says
@@ -122,6 +122,7 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
               { id: "rename-file", label: t("machines.projects.renameFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "renameFile", path: active }) },
               { id: "delete-file", label: t("machines.projects.deleteFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "deleteFile", path: active }) },
               { id: "new-folder", label: t("machines.projects.newFolder.action"), onClick: () => setDialog({ kind: "newFolder" }) },
+              { id: "rename-folder", label: t("machines.projects.renameFolder.action"), disabled: project.folders.length === 0, onClick: () => setDialog({ kind: "renameFolder" }) },
               { id: "delete-folder", label: t("machines.projects.deleteFolder.action"), disabled: project.folders.length === 0, onClick: () => setDialog({ kind: "deleteFolder" }) },
               { id: "rename-project", label: t("machines.projects.renameProject.action"), onClick: () => setDialog({ kind: "renameProject" }) },
               { id: "move-project", label: t("machines.projects.moveProject.action"), onClick: () => setDialog({ kind: "moveProject" }) },

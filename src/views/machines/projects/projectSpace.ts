@@ -240,8 +240,12 @@ export class ProjectSpace {
         for (const file of gone) delete rest[file];
         this.stored.set(path, { ...now, files: rest });
       }
-      // Its empty folders last, its files in place: a folder emptied by a delete above is kept, or goes, as it says.
-      if (foldersDiffer(this.stored.get(path)?.folders, project.folders)) {
+      // Its empty folders last, its files in place: a folder emptied by a delete above is kept, or goes, as it says —
+      // said too when a deleted file's folder is the project's no more, the list unchanged (a folder renamed or deleted
+      // with only files in it: left empty on disk by the delete, it goes).
+      const kept = projectFolders(Object.keys(project.files), project.folders);
+      const left = gone.some((file) => parentPath(file) !== "" && !kept.includes(parentPath(file)));
+      if (left || foldersDiffer(this.stored.get(path)?.folders, project.folders)) {
         if (!this.wrote(await this.backend.writeFolders(path, project.folders))) return;
         this.stored.set(path, { ...this.stored.get(path)!, folders: project.folders });
       }

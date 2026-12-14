@@ -386,6 +386,17 @@ const en = {
         placeholder: "lib",
         help: "Folders separated by / make the ones on the way too (lib/guards).",
       },
+      /** A folder of the project's own renamed where it is, all it holds going with it. `folder` is its path (data). */
+      renameFolder: {
+        action: "Rename folder…",
+        title: "Rename a folder of the project",
+        which: "Folder",
+        name: "New name",
+        help: "Everything in it goes with it.",
+        helpDisk: "Everything in it goes with it, on disk too.",
+        noSlash: "A name, not a path: no “/” (renaming leaves the folder where it is).",
+        confirm: "Rename",
+      },
       /** A folder of the project's own deleted, with all it holds. `folder` is its path (data). */
       deleteFolder: {
         action: "Delete folder…",

@@ -135,19 +135,30 @@ describe("a Local folder project", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/local/machine/lib/api.ts"));
     await waitFor(() => expect(local.disk.get("machine")?.files).toEqual({ "main.ts": STARTER, "lib/api.ts": "" }));
 
-    // A folder of the project's own — in the file on screen's folder, at first — made on disk, empty; deleted with
-    // what it holds, the dialog saying from disk.
+    // A folder of the project's own — in the file on screen's folder, at first — made on disk, empty; renamed; deleted
+    // with what it holds, the dialog saying from disk.
     await user.click(screen.getByRole("button", { name: "Project actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "New folder" }));
     expect(screen.getByRole("combobox", { name: "In folder" })).toHaveTextContent("lib");
     await user.type(await screen.findByRole("textbox", { name: "Folder name" }), "docs{Enter}");
     await waitFor(() => expect(local.disk.get("machine")?.folders).toEqual(["lib/docs"]));
     expect(local.calls.at(-1)).toBe("folders machine [lib/docs]");
+    // Renamed on disk, everything in it going with it; the file on screen followed.
+    await user.click(screen.getByRole("button", { name: "Project actions" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Rename folder…" }));
+    const renameDialog = await screen.findByRole("dialog", { name: "Rename a folder of the project" });
+    expect(renameDialog).toHaveTextContent("Everything in it goes with it, on disk too.");
+    const newName = within(renameDialog).getByRole("textbox", { name: "New name" });
+    await user.clear(newName);
+    await user.type(newName, "src{Enter}");
+    await waitFor(() => expect(local.disk.get("machine")?.files).toEqual({ "main.ts": STARTER, "src/api.ts": "" }));
+    expect(local.disk.get("machine")?.folders).toEqual(["src/docs"]);
+    expect(router.state.location.pathname).toBe("/local/machine/src/api.ts");
     await user.click(screen.getByRole("button", { name: "Project actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete folder…" }));
     const folderDialog = await screen.findByRole("dialog", { name: "Delete a folder of the project" });
     // The file on screen's folder first.
-    expect(within(folderDialog).getByTestId("project-delete-folder-message")).toHaveTextContent("lib is deleted, with the file in it. They go from the project's folder on disk.");
+    expect(within(folderDialog).getByTestId("project-delete-folder-message")).toHaveTextContent("src is deleted, with the file in it. They go from the project's folder on disk.");
     await user.click(within(folderDialog).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(local.disk.get("machine")?.files).toEqual({ "main.ts": STARTER }));
     expect(router.state.location.pathname).toBe("/local/machine/main.ts");

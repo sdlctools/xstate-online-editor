@@ -5,6 +5,8 @@ import {
   folderNameProblem,
   foldersDiffer,
   projectFolders,
+  renamedIn,
+  withFolderRenamed,
   withoutFolder,
   cloneTitle,
   fileNameProblem,
@@ -106,6 +108,14 @@ describe("a project's own folders", () => {
   it("go with their files", () => {
     expect(withoutFolder(files, "lib/guards")).toEqual({ "main.ts": "", "lib/utils.ts": "" });
     expect(withoutFolder(files, "lib")).toEqual({ "main.ts": "" });
+  });
+
+  it("are renamed with everything in them, a folder of a similar name left alone", () => {
+    expect(renamedIn("lib", "lib", "src")).toBe("src");
+    expect(renamedIn("lib/guards/auth.ts", "lib", "src")).toBe("src/guards/auth.ts");
+    expect(renamedIn("library/x.ts", "lib", "src")).toBe("library/x.ts");
+    expect(renamedIn("lib/utils.ts", "lib/guards", "lib/checks")).toBe("lib/utils.ts");
+    expect(withFolderRenamed({ ...files, "library/x.ts": "x" }, "lib", "src")).toEqual({ "main.ts": "", "src/utils.ts": "", "src/guards/auth.ts": "", "library/x.ts": "x" });
   });
 
   it("are named as files' folders are, never over a file or a folder there", () => {

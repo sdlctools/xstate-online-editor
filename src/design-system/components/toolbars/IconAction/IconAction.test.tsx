@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Link as RouterLink } from "react-router";
 import { createTheme, ThemeProvider } from "@mui/material/styles";
 
@@ -130,5 +131,52 @@ describe("IconAction", () => {
     );
     expect(screen.getByTestId("probe")).toHaveAttribute("aria-label", "Download");
     expect(screen.getByTestId("probe").parentElement).not.toHaveAttribute("aria-label");
+  });
+  it("shows its tooltip on a Tab to it, not when a closing menu or dialog gives the focus back", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Before</button>
+        <div role="menu">
+          <button type="button" role="menuitem">
+            New folder
+          </button>
+        </div>
+        <IconAction label="Project actions" popupOpen={false} testId="probe">
+          <svg />
+        </IconAction>
+      </>,
+    );
+    // Focus handed back from inside the menu: no tooltip.
+    await user.click(screen.getByRole("menuitem", { name: "New folder" }));
+    await user.tab();
+    expect(screen.getByTestId("probe")).toHaveFocus();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    // From nowhere (the dialog's field removed with it): none either.
+    act(() => screen.getByTestId("probe").blur());
+    await user.keyboard("{Shift}");
+    act(() => screen.getByTestId("probe").focus());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    // Hovering it still shows it.
+    fireEvent.mouseOver(screen.getByTestId("probe"));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Project actions");
+  });
+
+  it("shows its tooltip when a Tab brings the focus from a neighbour", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Before</button>
+        <IconAction label="Project actions" testId="probe">
+          <svg />
+        </IconAction>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Before" }));
+    await user.tab();
+    expect(screen.getByTestId("probe")).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Project actions");
   });
 });

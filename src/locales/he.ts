@@ -344,6 +344,7 @@ const he: typeof en = {
       folderDialog: {
         newTitle: "תיקייה חדשה",
         newTitleIn: "תיקייה חדשה בתוך {{folder}}",
+        newHelp: "תיקיות מופרדות ב־/ יוצרות גם את אלה שבדרך (team/drafts).",
         name: "שם התיקייה",
         create: "יצירה",
         renameTitle: "שינוי השם של {{folder}}",

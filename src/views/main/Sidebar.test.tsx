@@ -125,6 +125,21 @@ describe("the shipped sidebar", () => {
     expect(await within(nav()).findByRole("button", { name: "archive" })).toBeInTheDocument();
     expect(backend.state.entries.get("archive")).toEqual({ path: "archive", kind: "folder" });
 
+    // New folder in a folder, its name a path: the folders on the way are made too, never inside a project; the
+    // field is focused as the dialog opens.
+    await user.click(folder("Actions for team"));
+    await user.click(await screen.findByRole("menuitem", { name: "New folder" }));
+    const nested = await screen.findByRole("textbox", { name: "Folder name" });
+    expect(nested).toHaveFocus();
+    expect(screen.getByRole("dialog")).toHaveTextContent("Folders separated by / make the ones on the way too (team/drafts).");
+    await user.type(nested, "drafts/mine/x");
+    expect(screen.getByRole("dialog")).toHaveTextContent("inside a project");
+    await user.clear(nested);
+    await user.type(nested, "notes/old");
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await vi.waitFor(() => expect(myProjectsSpace().snapshot().folders).toContain("team/notes/old"));
+    expect(myProjectsSpace().snapshot().folders).toContain("team/notes");
+
     // Rename a folder: the projects in it go with it.
     await user.click(folder("Actions for team"));
     await user.click(await screen.findByRole("menuitem", { name: "Rename folder" }));

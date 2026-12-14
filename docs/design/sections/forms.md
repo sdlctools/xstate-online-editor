@@ -100,7 +100,7 @@ directly.
   `current-password`), `end?` (a unit at the box's end, inside it — "mm";
   shown, not part of the name or the value), `numberBounds?: { min?, max?, step? }` (with `type="number"`: the
   input's own bounds and stride — the arrows' and the announced range; the host still judges what is typed, as
-  `NumberField` does), `testId` (the input).
+  `NumberField` does), `autoFocus?` (focused when it mounts: a dialog's one field), `testId` (the input).
 - **Variations** — a reader's words; machine words with a caption and a
   placeholder; invalid; disabled; several lines; a file to edit (twelve
   lines, monospace); required; a number; a number with its unit; a date; a

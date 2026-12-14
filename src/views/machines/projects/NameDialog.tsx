@@ -7,7 +7,8 @@ import { TextInputField } from "../../../design-system/components/forms";
 /**
  * **A name asked for** — a new file's, a file's new one, the project's, the folder it moves to — in the design
  * system's confirm dialog: the field, what is wrong with it (said under it once something is typed, else the `help`),
- * and the confirm off until it is right. A name not `required` may be empty (a folder: the top).
+ * and the confirm off until it is right, the field focused as it opens. A name not `required` may be empty (a folder:
+ * the top).
  */
 export default function NameDialog({
   title,
@@ -62,6 +63,8 @@ export default function NameDialog({
         dir={monospace ? "ltr" : "auto"}
         monospace={monospace}
         required={required}
+        // The dialog asks for this one thing: the reader types at once.
+        autoFocus
         testId={`${testId}-name`}
       />
     </ConfirmDialog>

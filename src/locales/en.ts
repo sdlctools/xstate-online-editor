@@ -406,6 +406,7 @@ const en = {
       folderDialog: {
         newTitle: "New folder",
         newTitleIn: "New folder in {{folder}}",
+        newHelp: "Folders separated by / make the ones on the way too (team/drafts).",
         name: "Folder name",
         create: "Create",
         renameTitle: "Rename {{folder}}",

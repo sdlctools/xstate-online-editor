@@ -52,13 +52,19 @@ export default function FolderDialogs() {
           label={t("machines.projects.folderDialog.name")}
           confirm={t("machines.projects.folderDialog.create")}
           initial=""
+          // A path makes the folders on the way too (`team/drafts`), never inside a project.
           problemOf={(typed) => {
-            const path = joinPath(dialog.path, typed.trim());
-            return worded(typed.trim() === "" ? "empty" : typed.includes("/") ? "invalid" : (pathProblem(path) ?? (taken(path) ? "exists" : null)), typed);
+            const path = joinPath(dialog.path, normalPath(typed));
+            const problem =
+              normalPath(typed) === ""
+                ? "empty"
+                : (pathProblem(path) ?? (tree.projects.some((project) => isWithin(path, project) && path !== project) ? "intoProject" : taken(path) ? "exists" : null));
+            return worded(problem, typed);
           }}
           monospace
-          onDone={(typed) => void space.createFolder(joinPath(dialog.path, typed)).then(report)}
+          onDone={(typed) => void space.createFolder(joinPath(dialog.path, normalPath(typed))).then(report)}
           onClose={closeFolderDialog}
+          help={t("machines.projects.folderDialog.newHelp")}
           testId="folder-new"
         />
       );

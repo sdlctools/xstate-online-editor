@@ -13,14 +13,16 @@ import Typography from "@mui/material/Typography";
 import ExpandLessRounded from "@mui/icons-material/ExpandLessRounded";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import KeyboardDoubleArrowLeftRounded from "@mui/icons-material/KeyboardDoubleArrowLeftRounded";
+import MoreVertRoundedIcon from "@mui/icons-material/MoreVertRounded";
 import { Link as RouterLink, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import { AnchoredMenu } from "../../design-system/components/menus";
 import { NavRail, type NavRailItem } from "../../design-system/components/navigation";
 import { IconAction } from "../../design-system/components/toolbars";
 import { asAppLanguage, type AppLanguage } from "../../i18n";
 import { InLanguage } from "../shared/InLanguage";
-import { navBranchesSnapshot, subscribeNavBranches } from "./navBranches";
+import { NavBranchesHost, navBranchesSnapshot, subscribeNavBranches } from "./navBranches";
 import { allFolderIds, folderChain, folderPath, linkTo, navLabelOf, navTree, screensUnder, type NavTreeNode } from "./navTree";
 
 /** Nesting step, in theme spacing units, plus the row's own base padding. */
@@ -36,6 +38,28 @@ type RowProps = {
   search: string;
   onToggle: (id: string) => void;
 };
+
+/**
+ * A folder's actions (`NavTreeNode.actions`: My projects' and the Local folder's New folder, Rename …): a ⋮ button
+ * beside its row, named with the folder, opening a menu of them.
+ */
+function FolderActions({ node, name }: { node: NavTreeNode; name: string }) {
+  const { t } = useTranslation();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  return (
+    <>
+      <IconAction label={t("nav.folderActions", { name })} popupOpen={anchor !== null} onClick={(event) => setAnchor(event.currentTarget)} testId={`nav-folder-actions-${node.id}`}>
+        <MoreVertRoundedIcon fontSize="small" sx={{ color: "text.secondary" }} />
+      </IconAction>
+      <AnchoredMenu
+        anchorEl={anchor}
+        onClose={() => setAnchor(null)}
+        entries={(node.actions ?? []).map((action) => ({ id: action.id, label: t(action.labelKey, { ...action.values }), onClick: action.onSelect }))}
+        testId={`nav-folder-menu-${node.id}`}
+      />
+    </>
+  );
+}
 
 /** One row, plus — for a folder — its collapsible body, recursively. */
 function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps) {
@@ -170,7 +194,8 @@ function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps
             </ListItemIcon>
             <ListItemText primary={label} slotProps={{ primary: { sx: { fontWeight: 700, color: "text.primary" } } }} />
           </ListItemButton>
-          <Box sx={{ flexShrink: 0, paddingInlineEnd: "11px" }}>
+          <Box sx={{ flexShrink: 0, paddingInlineEnd: "11px", display: "flex" }}>
+            {node.actions !== undefined && <FolderActions node={node} name={name.text} />}
             <IconAction
               label={t(open ? "nav.closeFolder" : "nav.openFolder", { name: name.text })}
               onClick={() => onToggle(node.id)}
@@ -190,7 +215,7 @@ function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps
     <ListItemButton
       onClick={() => onToggle(node.id)}
       aria-expanded={open}
-      sx={{ gap: 1, paddingInlineStart }}
+      sx={{ gap: 1, paddingInlineStart, flexGrow: 1, minWidth: 0 }}
     >
       <ListItemIcon sx={{ minWidth: 0, color: "text.secondary" }}>
         <Icon fontSize="small" />
@@ -213,13 +238,21 @@ function TreeRow({ node, depth, expanded, pathname, search, onToggle }: RowProps
         the screens. A folder with a hint (the Local folder: where it is on
         disk) says it as a screen's does, a tooltip that is also its description.
       */}
-      {node.hint === undefined ? (
-        toggleRow
-      ) : (
-        <Tooltip title={t(node.hint.key, { ...node.hint.values })} describeChild placement={theme.direction === "rtl" ? "left" : "right"}>
-          {toggleRow}
-        </Tooltip>
-      )}
+      <Box sx={{ display: "flex", alignItems: "center" }}>
+        {node.hint === undefined ? (
+          toggleRow
+        ) : (
+          <Tooltip title={t(node.hint.key, { ...node.hint.values })} describeChild placement={theme.direction === "rtl" ? "left" : "right"}>
+            {toggleRow}
+          </Tooltip>
+        )}
+        {/* Beside the toggle, not in it: a button of its own, in line with the destination folders' chevrons. */}
+        {node.actions !== undefined && (
+          <Box sx={{ flexShrink: 0, paddingInlineEnd: "11px" }}>
+            <FolderActions node={node} name={name.text} />
+          </Box>
+        )}
+      </Box>
       {body}
     </ListItem>
   );
@@ -326,14 +359,16 @@ function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: Na
   /*
     The tree made anew (a branch made from data changed: the reader's projects,
     which load after the first render): a route that had no chain before and
-    has one now — a reload at one of those projects' addresses — opens it. A
-    route that had one keeps the reader's folders as they are.
+    has one now — a reload at one of those projects' addresses — opens it, and
+    so does a route whose chain changed (its project moved to another folder),
+    so the screen is never left inside a shut one. A route whose chain is the
+    same keeps the reader's folders as they are.
   */
   if (seenTree !== tree) {
     setSeenTree(tree);
-    if (!expandAll && folderPath(pathname, seenTree).length === 0) {
+    if (!expandAll) {
       const ancestors = folderPath(pathname, tree);
-      if (ancestors.length > 0) setOpenPath(ancestors);
+      if (ancestors.length > 0 && ancestors.join("\n") !== folderPath(pathname, seenTree).join("\n")) setOpenPath(ancestors);
     }
   }
 
@@ -387,6 +422,8 @@ function SidebarLinks({ tree: given, collapsed, expandAll = false }: { tree?: Na
       sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}
     >
       <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>{regionOf(main)}</Box>
+      {/* The branches' questions (a folder's New folder, Rename …), opened from the menus above. */}
+      <NavBranchesHost />
       {pinned.length > 0 && (
         <>
           <Divider sx={{ my: 0.5 }} />

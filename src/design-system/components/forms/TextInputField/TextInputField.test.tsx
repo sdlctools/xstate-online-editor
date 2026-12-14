@@ -108,4 +108,12 @@ describe("TextInputField", () => {
     render(<TextInputField label="Name" value="" onChange={() => {}} required testId="probe" />);
     expect(screen.getByRole("textbox", { name: "Name" })).toBeRequired();
   });
+
+  it("autoFocus: focused when it mounts; absent, not", () => {
+    const { unmount } = render(<TextInputField label="Name" value="" onChange={() => {}} autoFocus testId="probe" />);
+    expect(screen.getByRole("textbox", { name: "Name" })).toHaveFocus();
+    unmount();
+    render(<TextInputField label="Name" value="" onChange={() => {}} testId="probe" />);
+    expect(screen.getByRole("textbox", { name: "Name" })).not.toHaveFocus();
+  });
 });

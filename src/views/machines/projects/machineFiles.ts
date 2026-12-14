@@ -15,15 +15,15 @@
  */
 import { localFolderSnapshot, subscribeLocalFolder } from "./localFolder";
 import type { FileMachines } from "./machineExports";
-import { myProjects, subscribeMyProjects } from "./myProjects";
+import { myProjectsSnapshot, subscribeMyProjects } from "./myProjects";
 import type { ProjectFiles, ProjectKind } from "./projectFiles";
-import type { ProjectRecord } from "./projectStore";
+import type { SpaceProject } from "./projectSpace";
 import { SHIPPED_PROJECTS, type ShippedProject } from "./shipped";
 
 /** A clone's changed files are run again this long after the last change (the page's own reload waits as long). */
 export const DETECT_DELAY_MS = 400;
 
-/** A project's key here: its kind and id (`example:runtime-v2`, `mine:<id>`, `local:<id>`), as `projectNav.ts` names them. */
+/** A project's key here: its kind and path (`example:runtime-v2/draft`, `mine:team/starter`, `local:starter`), as `projectNav.ts` names them. */
 export const machineFilesKey = (kind: ProjectKind, id: string) => `${kind}:${id}`;
 
 /** Every project's answer so far: its key → each file's machines. A new object after each change. */
@@ -72,8 +72,8 @@ async function detectOwn(key: string, files: ProjectFiles, at: number) {
 }
 
 /** The reader's projects of a kind changed: each whose files did is run again a moment later; one gone is forgotten. */
-function onProjects(kind: Exclude<ProjectKind, "example">, projects: readonly ProjectRecord[]) {
-  const keys = new Set(projects.map((project) => machineFilesKey(kind, project.id)));
+function onProjects(kind: Exclude<ProjectKind, "example">, projects: readonly SpaceProject[]) {
+  const keys = new Set(projects.map((project) => machineFilesKey(kind, project.path)));
   for (const key of [...seen.keys()]) {
     if (!key.startsWith(`${kind}:`) || keys.has(key)) continue;
     seen.delete(key);
@@ -82,7 +82,7 @@ function onProjects(kind: Exclude<ProjectKind, "example">, projects: readonly Pr
     put(key, undefined);
   }
   for (const project of projects) {
-    const key = machineFilesKey(kind, project.id);
+    const key = machineFilesKey(kind, project.path);
     const before = seen.get(key);
     if (before === project.files) continue;
     seen.set(key, project.files);
@@ -106,13 +106,13 @@ function start() {
     for (const project of SHIPPED_PROJECTS) void detectShipped(project);
   }
   if (unsubscribeStores === null) {
-    const offMine = subscribeMyProjects(() => onProjects("mine", myProjects()));
+    const offMine = subscribeMyProjects(() => onProjects("mine", myProjectsSnapshot().projects));
     const offLocal = subscribeLocalFolder(() => onProjects("local", localProjects()));
     unsubscribeStores = () => {
       offMine();
       offLocal();
     };
-    onProjects("mine", myProjects());
+    onProjects("mine", myProjectsSnapshot().projects);
     onProjects("local", localProjects());
   }
 }
@@ -128,7 +128,7 @@ export function subscribeMachineFiles(listener: () => void) {
 export const machineFilesSnapshot = (): MachineFilesSnapshot => snapshot;
 
 /**
- * Start again (the tests', after `resetProjectStore`): the reader's projects forgotten and read from the next store;
+ * Start again (the tests', after `resetMyProjects`): the reader's projects forgotten and read from the next store;
  * the shipped examples' answers kept, as they can't change.
  */
 export function resetMachineFiles() {

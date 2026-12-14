@@ -25,8 +25,9 @@ export const appRoutes: RouteObject[] = [
       // from any of its actors. Lazy (sucrase and ELK stay out of the entry chunk; Monaco is a lazy chunk of its own). It is a pathless
       // parent of its addresses, so the page stays mounted between them: `/`, Runtime v2's example;
       // `/examples/<id>/<file>`, a shipped example's file; `/projects/<id>/<file>`, a file of the reader's own
-      // project (no file: the project's entry, `main.ts`). The sidebar's Examples and My projects folders link to
-      // them (`views/machines/projects/projectNav.ts`). Its children render nothing: the page reads which one
+      // project (no file: the project's entry, `main.ts`); a folder of a place, or its top (`/projects/team`,
+      // `/examples`), that folder's page (`runtime-v2/FolderView.tsx`). The sidebar's Examples and My projects
+      // folders link to the projects (`views/machines/projects/projectNav.ts`). Its children render nothing: the page reads which one
       // matched (`runtime-v2/useOpenProject.ts`), and replaces an example's address from before projects
       // (`/examples/runtime-v2-draft`) by its project's.
       {
@@ -35,7 +36,7 @@ export const appRoutes: RouteObject[] = [
         handle: { title: "pages.machinesRuntimeV2" },
         // `/local/<id>/<file>`: a project of the Local folder, on disk (`yarn local`); with it off, the page sends the
         // address home (`useOpenProject.ts`), so nothing about it shows.
-        children: [{ index: true }, { path: "examples/:projectId/*" }, { path: "projects/:projectId/*" }, { path: "local/:projectId/*" }],
+        children: [{ index: true }, { path: "examples/*" }, { path: "projects/*" }, { path: "local/*" }],
       },
       // Its address before it was the home page: redirected there, its query (the tab, the view) kept.
       { path: "/machines/runtime-v2", element: <RedirectHome /> },

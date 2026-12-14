@@ -3,7 +3,7 @@ import type { AppLanguage } from "../../languages";
 import { localizedTextOf, type LocalizedText } from "../../lib/localizedText";
 import { navBranchesSnapshot, type NavBranchData } from "./navBranches";
 import { navItems, type NavHint } from "./navItems";
-import { navFolders } from "./navFolders";
+import { navFolders, type NavAction } from "./navFolders";
 
 /**
  * The navigation as a tree the sidebar renders: a node per folder, holding its
@@ -34,6 +34,8 @@ export type NavTreeNode = {
   keepFolder?: boolean;
   /** A screen (or a destination folder) whose link carries the address's query along (`NavItem.keepSearch`). */
   keepSearch?: boolean;
+  /** A folder's actions, in a ⋮ menu beside its row (`NavFolder.actions`). */
+  actions?: readonly NavAction[];
 };
 
 /** A screen's route as its link goes there: with the address's query (`search`, `?tab=graph`) when it keeps it. */
@@ -66,6 +68,7 @@ type FolderLike<Id extends string> = {
   keepFolder?: boolean;
   hint?: NavHint;
   note?: NavHint;
+  actions?: readonly NavAction[];
 };
 
 type ScreenLike = { to: string; labelKey: string; label?: LocalizedText; icon: SvgIconComponent; hint?: NavHint; keepSearch?: boolean };
@@ -91,6 +94,7 @@ export const buildNavTree = <Id extends string>(
     ...(folder.keepFolder ? { keepFolder: true } : {}),
     ...(folder.hint !== undefined ? { hint: folder.hint } : {}),
     ...(folder.note !== undefined ? { note: folder.note } : {}),
+    ...(folder.actions !== undefined && folder.actions.length > 0 ? { actions: folder.actions } : {}),
     children: [
       ...buildNavTree(folder.children ?? [], screensOf),
       ...screensOf(folder.id).map((item) => ({

@@ -9,8 +9,8 @@ import { compileMachine, compileProject, type Compiled } from "./compile";
 import { PlaygroundSession } from "./session";
 
 /** The shipped examples' code, as on disk (`examples/`). */
-const STARTER_CODE = exampleFiles("starter")["main.ts"];
-const ORCHESTRATOR_CODE = exampleFiles("orchestrator")["main.ts"];
+const STARTER_CODE = exampleFiles("basics/starter")["main.ts"];
+const ORCHESTRATOR_CODE = exampleFiles("orchestration/orchestrator")["main.ts"];
 
 /** A module's machine — or a machine config written as JSON, made into one (`createMachine(<config>)`). */
 const compiled = (code: string | ProjectFiles): Compiled => {
@@ -190,8 +190,8 @@ describe("the chart's layout", () => {
       levels: compiled(
         '{ "id": "x", "initial": "p", "states": { "p": { "initial": "a", "on": { "in": ".b", "self": "p", "loop": { "target": "p", "reenter": true } }, "states": { "a": { "on": { "up": "#x.q", "same": "a" } }, "b": {}, "h": { "type": "history" } } }, "q": {} } }',
       ).chart,
-      runtimeV1: compiled(exampleFiles("runtime-v1")).chart,
-      runtimeV2: compiled(exampleFiles("runtime-v2")).chart,
+      runtimeV1: compiled(exampleFiles("runtime-v1/draft")).chart,
+      runtimeV2: compiled(exampleFiles("runtime-v2/draft")).chart,
       trigger: compiled(TRIGGER).chart,
     };
   };

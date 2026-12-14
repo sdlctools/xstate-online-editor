@@ -35,7 +35,8 @@ const FILES_ID_PREFIX = "runtime-v2-files";
  * - **A shipped example** is read only: a line says so, beside **Clone**, which makes it the reader's own project
  *   (My projects) and opens it there — under `yarn local`, after asking where: My projects or the Local folder.
  * - **A clone** is the reader's: its edits save themselves (a word says when), **Reset changes** brings back the
- *   files it was cloned from (asked first), and its menu renames or deletes the file on screen (never the entry) or
+ *   files it was cloned from (asked first), and its menu renames or deletes the file on screen (never the entry), makes
+ *   a folder in the project (kept empty, as on disk), renames one or deletes one with what it holds, or renames, moves or deletes
  *   the project itself (deleting asked first).
  * - **A Local folder project** is edited as a clone is, its edits saved to disk, without Reset changes (no origin is
  *   recorded for a folder). When its server isn't answering (`yarn local` stopped) or refuses a write, a line says
@@ -45,8 +46,8 @@ const FILES_ID_PREFIX = "runtime-v2-files";
  *   marked and always open (`closable: false`). Every other tab closes by the design system's `PanelTabs` (`onClose`:
  *   its ×, a middle click, **Delete** while it has the focus, or the **Close <file>** button after the strip), the
  *   one on screen handing over to its neighbour (`useOpenProject`'s `closeFile`, which moves the address).
- *   **New file** (`+`) ends the row: on a clone it asks the name (`ProjectDialogs`) and opens the
- *   file; on an example it is off, saying to clone it, as the read-only line does.
+ *   **New file** (`+`) ends the row: on a clone it asks which folder (the file on screen's, at first) and the name
+ *   (`ProjectDialogs`) and opens the file; on an example it is off, saying to clone it, as the read-only line does.
  * - **The error**: the loader's or the code's own message, and a button naming its file and place that opens that
  *   file with the cursor there; in the editor, a marker at that place. The machine on the other tabs is the last one
  *   that compiled.
@@ -120,7 +121,13 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
             entries={[
               { id: "rename-file", label: t("machines.projects.renameFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "renameFile", path: active }) },
               { id: "delete-file", label: t("machines.projects.deleteFile.action", { file: active }), disabled: active === ENTRY_FILE, onClick: () => setDialog({ kind: "deleteFile", path: active }) },
+              { id: "new-folder", label: t("machines.projects.newFolder.action"), onClick: () => setDialog({ kind: "newFolder" }) },
+              { id: "rename-folder", label: t("machines.projects.renameFolder.action"), disabled: project.folders.length === 0, onClick: () => setDialog({ kind: "renameFolder" }) },
+              { id: "delete-folder", label: t("machines.projects.deleteFolder.action"), disabled: project.folders.length === 0, onClick: () => setDialog({ kind: "deleteFolder" }) },
               { id: "rename-project", label: t("machines.projects.renameProject.action"), onClick: () => setDialog({ kind: "renameProject" }) },
+              { id: "move-project", label: t("machines.projects.moveProject.action"), onClick: () => setDialog({ kind: "moveProject" }) },
+              { id: "copy-to", label: t("machines.projects.transfer.copyAction"), onClick: () => setDialog({ kind: "copyTo" }) },
+              ...(project.places.length > 1 ? [{ id: "move-to", label: t("machines.projects.transfer.moveAction"), onClick: () => setDialog({ kind: "moveTo" }) }] : []),
               { id: "delete-project", label: t("machines.projects.deleteProject.action"), onClick: () => setDialog({ kind: "deleteProject" }) },
             ]}
             testId="project-menu"
@@ -141,8 +148,8 @@ export default function ProjectCodePane({ project, compiled, error }: { project:
             variant="contained"
             startIcon={<ContentCopyRoundedIcon />}
             // Under `yarn local` it asks where to; otherwise it is My projects, at once.
-            onClick={() => (project.cloneTargets.length > 1 ? setDialog({ kind: "clone" }) : void project.clone())}
-            aria-haspopup={project.cloneTargets.length > 1 ? "dialog" : undefined}
+            onClick={() => (project.places.length > 1 ? setDialog({ kind: "clone" }) : void project.clone())}
+            aria-haspopup={project.places.length > 1 ? "dialog" : undefined}
             data-testid="project-clone"
           >
             {t("machines.projects.clone")}

@@ -25,6 +25,8 @@ const en = {
       confirm: "Switch",
       cancel: "Stay",
     },
+    /** A folder's ⋮ button, beside its row, opening its actions (`NavFolder.actions`). */
+    folderActions: "Actions for {{name}}",
     /** A folder that is a page of its own: its chevron, beside its name. */
     openFolder: "Open {{name}}",
     closeFolder: "Close {{name}}",
@@ -34,6 +36,8 @@ const en = {
     project: "Project",
     /** The kind of a project's file named by its path (data): never shown, the path is. */
     file: "File",
+    /** The kind of a folder named by its own name (data: a folder of projects, a folder of a project's files): never shown. */
+    folder: "Folder",
     /**
      * A project's file's tooltip (and its row's description) in the sidebar, when it says more than the path:
      * `file` is the path, `names` the exports that are machines (data), `count` how many.
@@ -49,7 +53,7 @@ const en = {
       unknown: "{{file}} — not checked for machines: it fails when run on its own",
     },
     folders: {
-      /** The shipped example projects, a folder each, in their groups (`views/machines/projects/projectNav.ts`). */
+      /** The shipped example projects, a folder each, in folders (`views/machines/projects/projectNav.ts`). */
       examples: "Examples",
       /** The reader's own projects, their clones (`projectNav.ts`). */
       myProjects: "My projects",
@@ -63,6 +67,8 @@ const en = {
       localRefused: "The local server refused the list: {{message}}",
       localLoading: "Reading the folder…",
       localEmpty: "No project here yet: clone an example into it.",
+      /** My projects while it holds nothing. */
+      myProjectsEmpty: "No project yet: clone an example into it.",
     },
     settingsAppearance: "Appearance",
   },
@@ -280,14 +286,29 @@ const en = {
      * The projects (`views/machines/projects/`, `runtime-v2/ProjectCodePane.tsx`): the shipped examples, read only,
      * and the reader's own, their clones. A project's title and its files' names are data, shown as written.
      */
+    /** A folder's page (`runtime-v2/FolderView.tsx`): its folders and its projects as cards. */
+    folderView: {
+      breadcrumbs: "Where the folder is",
+      newFolder: "New folder",
+      folders: "Folders",
+      projects: "Projects",
+      empty: "Nothing in this folder yet.",
+      emptyMine: "Nothing in this folder yet: make a folder, or clone an example into it.",
+      loading: "Loading the folder…",
+      folderCount_one: "{{count}} folder",
+      folderCount_two: "{{count}} folders",
+      folderCount_other: "{{count}} folders",
+      projectCount_one: "{{count}} project",
+      projectCount_two: "{{count}} projects",
+      projectCount_other: "{{count}} projects",
+      emptyFolder: "Empty",
+      states_one: "{{count}} state",
+      states_two: "{{count}} states",
+      states_other: "{{count}} states",
+      previewLoading: "Drawing its map…",
+      previewError: "Its code doesn't compile.",
+    },
     projects: {
-      /** The groups of the shipped examples, folders of the sidebar's Examples (`projects/shipped.ts`). */
-      groups: {
-        runtimeV2: "Runtime v2",
-        runtimeV1: "Runtime v1",
-        basics: "Basics",
-        orchestration: "Orchestration",
-      },
       readOnly: "A shipped example: read-only. Clone it to edit.",
       clone: "Clone",
       /** Under `yarn local`, Clone asks where the clone is kept (`ProjectDialogs.tsx`). */
@@ -310,6 +331,8 @@ const en = {
         diskWon: "The project changed on disk: the files on disk are open now, and your last typing was dropped.",
         /** `problem` is the server's words (English). */
         notCloned: "Not cloned into the local folder: {{problem}}",
+        notCopied: "Not copied: {{problem}}",
+        notMoved: "Not moved in the local folder: {{problem}}",
       },
       /** A clone's first title; `title` is the example's. Then `cloneTitleN`, from 2. */
       cloneTitle: "{{title}} (yours)",
@@ -347,6 +370,44 @@ const en = {
         cloneFirst: "Clone it to add files",
         title: "New file",
         confirm: "Create",
+        /** The folder it is made in: the project's own (`lib`), or its top. */
+        folder: "Folder",
+        top: "The project's top",
+        placeholder: "utils.ts",
+        help: "A / in the name makes folders too (lib/utils.ts).",
+      },
+      /** A folder of the project's own (`ProjectDialogs.tsx`), made empty, kept as on disk. */
+      newFolder: {
+        action: "New folder",
+        title: "New folder in the project",
+        confirm: "Create",
+        in: "In folder",
+        name: "Folder name",
+        placeholder: "lib",
+        help: "Folders separated by / make the ones on the way too (lib/guards).",
+      },
+      /** A folder of the project's own renamed where it is, all it holds going with it. `folder` is its path (data). */
+      renameFolder: {
+        action: "Rename folder…",
+        title: "Rename a folder of the project",
+        which: "Folder",
+        name: "New name",
+        help: "Everything in it goes with it.",
+        helpDisk: "Everything in it goes with it, on disk too.",
+        noSlash: "A name, not a path: no “/” (renaming leaves the folder where it is).",
+        confirm: "Rename",
+      },
+      /** A folder of the project's own deleted, with all it holds. `folder` is its path (data). */
+      deleteFolder: {
+        action: "Delete folder…",
+        title: "Delete a folder of the project",
+        which: "Folder",
+        messageEmpty: "{{folder}} is deleted: it holds no file.",
+        message_one: "{{folder}} is deleted, with the file in it.",
+        message_two: "{{folder}} is deleted, with the {{count}} files in it.",
+        message_other: "{{folder}} is deleted, with the {{count}} files in it.",
+        fromDisk: "They go from the project's folder on disk.",
+        confirm: "Delete",
       },
       renameFile: {
         action: "Rename {{file}}",
@@ -368,12 +429,85 @@ const en = {
         confirm: "Rename",
         empty: "Give the project a name.",
       },
+      /** A project into another folder of My projects (or of the local folder, on disk); `""` the top. */
+      moveProject: {
+        action: "Move to folder",
+        title: "Move to folder",
+        label: "Folder",
+        confirm: "Move",
+        help: "Folders separated by /, as deep as you like (team/drafts); empty for the top of My projects.",
+        helpLocal: "Folders separated by /, as deep as you like (team/drafts); empty for the top of the local folder. The project's folder moves on disk.",
+        same: "The project is in this folder already.",
+      },
+      /**
+       * What is wrong with a folder's (or a project's) path, or why a place didn't take one (`projectPaths.ts`); `name`
+       * is it, as typed. The same rules in the browser and on disk, so a folder made in one can be made in the other.
+       */
+      folder: {
+        empty: "Give the folder a name.",
+        invalid: "{{name}}: each folder's name starts with a letter or a digit, then letters, digits, \".\", \"_\" and \"-\" (64 at most).",
+        tooDeep: "{{name}}: more than 8 folders deep.",
+        same: "It is there already.",
+        exists: "{{name}}: something of that name is there already.",
+        intoItself: "{{name}}: a folder can't go into itself.",
+        intoProject: "{{name}}: inside a project — a project's folders are its files'.",
+        missing: "{{name}} isn't there any more.",
+      },
+      /** A place's refusal, in its words (English): `message`. */
+      failed: "Not done: {{message}}",
+      /** A folder's actions, in its ⋮ menu in the sidebar (`folderActions.ts`). */
+      folderActions: {
+        rename: "Rename folder",
+        move: "Move folder",
+        delete: "Delete folder",
+      },
+      /** Their questions (`FolderDialogs.tsx`); `folder` is a folder's name or path (data). */
+      folderDialog: {
+        newTitle: "New folder",
+        newTitleIn: "New folder in {{folder}}",
+        newHelp: "Folders separated by / make the ones on the way too (team/drafts).",
+        name: "Folder name",
+        create: "Create",
+        renameTitle: "Rename {{folder}}",
+        rename: "Rename",
+        moveTitle: "Move {{folder}}",
+        into: "Into folder",
+        intoHelp: "Folders separated by /, as deep as you like (team/drafts); empty for the top.",
+        move: "Move",
+        deleteTitle: "Delete {{folder}}?",
+        deleteMessage_one: "The folder and the project in it are deleted from this browser.",
+        deleteMessage_two: "The folder and the {{count}} projects in it are deleted from this browser.",
+        deleteMessage_other: "The folder and the {{count}} projects in it are deleted from this browser.",
+        deleteMessageLocal_one: "The folder and the project in it are deleted from the local folder on disk; anything else in it stays.",
+        deleteMessageLocal_two: "The folder and the {{count}} projects in it are deleted from the local folder on disk; anything else in it stays.",
+        deleteMessageLocal_other: "The folder and the {{count}} projects in it are deleted from the local folder on disk; anything else in it stays.",
+        delete: "Delete",
+      },
+      /** A project to another place, or a copy of it (`ProjectDialogs.tsx`), and a clone of an example. */
+      transfer: {
+        copyAction: "Copy to…",
+        moveAction: "Move to…",
+        cloneTitle: "Clone to where?",
+        copyTitle: "Copy to where?",
+        moveTitle: "Move to where?",
+        clone: "Clone",
+        copy: "Copy",
+        move: "Move",
+        folder: "Folder",
+        folderHelp: "Folders separated by /, as deep as you like (team/drafts); empty for the top.",
+      },
       deleteProject: {
         action: "Delete project",
         title: "Delete “{{title}}”?",
         message: "The project and its files are deleted from this browser. The example it was cloned from stays.",
         messageLocal: "The project's files are deleted from the local folder on disk; anything else in its folder stays.",
         confirm: "Delete",
+      },
+      /** A new folder's name in a project (`projectFiles.ts`' `folderNameProblem`). */
+      folderName: {
+        empty: "Give the folder a name.",
+        invalid: "Use letters, digits, “.”, “_” and “-”, with folders separated by “/” (lib/guards) — never inside a file.",
+        taken: "The project already has a folder or a file of that name.",
       },
       fileName: {
         label: "File name",

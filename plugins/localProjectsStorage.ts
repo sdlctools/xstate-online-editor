@@ -7,27 +7,40 @@
  * (`~/projects/react-mdx-blog/plugins/mdxEditorStorage.ts`): the same guards, other routes.
  *
  * The folder is `XSTATE_EDITOR_DIR` (absolute, or relative to the repo; from the environment or an `.env` file),
- * `local-projects/` when unset, made when missing. **A project** is a sub-folder of it holding `project.json`
- * or `main.ts`; its id is the folder's name. A folder from before the rename, its description still named
- * `agentic-state.json` ({@link LEGACY_META_FILE}), is read as one too, and that file kept under its name.
+ * `local-projects/` when unset, made when missing. It holds **the projects' tree** as the studio has it everywhere
+ * (`src/views/machines/projects/projectPaths.ts`, imported here, so the browser and the disk judge a name alike):
+ * folders at any depth ({@link MAX_DEPTH}), and **a project is a folder holding `project.json`** — or, from before the
+ * rename, `agentic-state.json` ({@link LEGACY_META_FILE}), read and kept under its name. Its id is its path
+ * (`team/drafts/starter`); its own folders are its files' and the empty ones it keeps (never a project in a project).
+ * In an address the id is `%`-encoded (`/projects/team%2Fdrafts%2Fstarter`).
  *
- *   GET    /projects       → { dir, projects: [{ id, title?, files }] } — every project, by id; `files` its paths
- *   GET    /projects/:id   → { id, title?, files: { <path>: <text> } } — 404 when it is no project
- *   POST   /projects       { id, title, files } → 201 { created, files } — a new folder with its project.json
- *                           and files; 409 { error, exists } when anything of that name is there
- *   PATCH  /projects/:id   { title } → { renamed, title } — project.json's title, its other keys kept
- *   DELETE /projects/:id   {} → { deleted, files, folderRemoved, left } — its files (the types listed below) and its
- *                           project.json; the folder goes when nothing else is left in it
+ *   GET    /tree           → { dir, folders, projects: [{ path, meta, files, folders? }] } — every folder that is no
+ *                           project (empty ones too) and every project: its `project.json` as an object, its files'
+ *                           paths, its own empty folders (the deepest of each line; absent when none)
+ *   GET    /projects/:path → { path, meta, files: { <file>: <text> }, folders? } — 404 when it is no project
+ *   POST   /projects       { path, meta, files, folders? } → 201 { created } — a new project (the folders on the way
+ *                           made, and its empty ones); 409 { error, exists } when anything is there
+ *   PUT    /meta           { path, meta } → { written } — the project's `project.json`, as sent
+ *   POST   /folders        { path } → 201 { created } — a folder (and the folders on the way); 409 when anything is there
+ *   POST   /moves          { from, to } → { moved, to } — a project or a folder renamed to `to`; 409 when anything is
+ *                           there; never into itself nor into a project
+ *   DELETE /entries        { path } → { deleted, files, left } — a project: its files (the types listed below) and its
+ *                           `project.json`, its folder when nothing else is left; a folder: each project in it so, then
+ *                           its folders left empty. Anything else stays (`left`)
  *   PUT    /files          { project, path, content, overwrite? } → 201/200 { written, created }; 409 { error, exists }
  *                           when the file is there and `overwrite` is not set
- *   DELETE /files          { project, paths } → { deleted } — all checked before any goes; emptied folders go too
+ *   DELETE /files          { project, paths } → { deleted } — all checked before any goes; the folders they leave
+ *                           empty stay, as a file system's do (`/project-folders` keeps or removes them)
+ *   PUT    /project-folders { project, folders } → { made, removed } — the project's empty folders as `folders` says:
+ *                           each made (with the ones on the way); one of its folders that is empty now and is neither
+ *                           listed nor on the way to one, removed (only an empty one: anything else stays)
  *
- * **What it refuses** (400, 404 for a project that is not there): a project id that is not a plain folder name, a
- * project folder that is a link; a path that is not relative, that leaves the project's folder (`..`, absolute, a
- * drive letter, a backslash, NUL, an empty part, a symlink pointing out, a link to nothing), a hidden part (`.git`)
- * or `node_modules`, a file that is not `.ts`, `.tsx`, `.mts`, `.js`, `.mjs`, `.json` or `.md`, and the project's own
- * `project.json` as a file (its routes write it); a body over {@link MAX_BODY_BYTES} (413). No git: the
- * folder's history is the reader's business.
+ * **What it refuses** (400, 404 for a project or folder that is not there): a path that is not one of plain names, a
+ * folder that is a link, a folder on the way that is a link, a file or a project; a file's path that leaves its
+ * project (`..`, absolute, a drive letter, a backslash, NUL, an empty part, a symlink pointing out, a link to nothing),
+ * a hidden part (`.git`) or `node_modules`, a file that is not `.ts`, `.tsx`, `.mts`, `.js`, `.mjs`, `.json` or `.md`,
+ * and the project's own `project.json` as a file (its route writes it); a body over {@link MAX_BODY_BYTES} (413). No
+ * git: the folder's history is the reader's business.
  *
  * **Who it answers** (403 otherwise) — the dev server listens on loopback, but any page the developer has open on
  * any site can make the browser send a request to `127.0.0.1:8892`:
@@ -42,16 +55,34 @@
  *
  * **Live reload**: the dev server's watcher (the folder added to it when it is outside the repo) tells the page
  * which project's files changed on disk, as a custom HMR event ({@link LOCAL_CHANGED_EVENT}, `{ project, paths }`),
- * a burst of changes sent once ({@link CHANGE_DELAY_MS}). A change the handler made itself is not sent back
- * ({@link createWriteLog}), so the page's own saves don't come back to it as changes.
+ * a burst of changes sent once ({@link CHANGE_DELAY_MS}) — a folder of a project's made or gone among them; a change in
+ * no project (a folder made, moved or deleted) as `project: null`. A change the handler made itself is not sent back ({@link createWriteLog}), so the page's own saves
+ * don't come back to it as changes.
  *
  * Node alone (`node:fs`, `node:http` types) — type-checked by `tsconfig.node.json`; `localProjectsStorage.test.ts`
  * beside it tests it.
  */
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { loadEnv, type Plugin, type ViteDevServer } from "vite";
+
+import {
+  FILE_SEGMENT,
+  FILE_TYPE,
+  filePathProblem,
+  isWithin,
+  LEGACY_META_FILE,
+  MAX_DEPTH,
+  META_FILE,
+  META_FILES,
+  NAME,
+  pathProblem,
+  projectFolderProblem,
+  SKIPPED_NAMES,
+} from "../src/views/machines/projects/projectPaths.ts";
+
+export { LEGACY_META_FILE, MAX_DEPTH, META_FILE };
 
 /** Where the handler is mounted on the dev server. The app's `localFolderClient.ts` calls the same. */
 export const LOCAL_PREFIX = "/__xstate-online-editor";
@@ -61,39 +92,21 @@ export const LOCAL_CHANGED_EVENT = "xstate-online-editor:local-changed";
 export const DEFAULT_DIR = "local-projects";
 /** The largest body a request takes: a project's files, as JSON. */
 export const MAX_BODY_BYTES = 5 * 1024 * 1024;
-/** A file larger than this is left out of a project's files (`GET /projects/:id`). */
+/** A file larger than this is left out of a project's files (`GET /projects/:path`). */
 export const MAX_FILE_BYTES = 1024 * 1024;
 /** At most this many files are listed of one project, this many folders deep. */
 export const MAX_FILES = 500;
-const MAX_DEPTH = 8;
+const MAX_FILE_DEPTH = 8;
+/** At most this many files are noted for the watcher when a folder moves (more come back as changes: harmless). */
+const MAX_NOTED = 5000;
 /** A burst of changes on disk is sent this long after its last one. */
 export const CHANGE_DELAY_MS = 150;
 /** A change on disk this soon after the handler wrote the same is its own write coming back. */
 export const ECHO_MS = 3000;
 
-/** A project's own description: its title (`{ "title": … }`). Never one of its files. */
-export const META_FILE = "project.json";
-/**
- * The description's name before the studio was renamed (agentic-state → xstate-online-editor): read when a folder
- * has no {@link META_FILE}, its title changed there, deleted with the project, never one of its files; never made anew.
- */
-export const LEGACY_META_FILE = "agentic-state.json";
-const META_FILES = [META_FILE, LEGACY_META_FILE];
-/** The file a project runs; a folder with it is a project even without `project.json`. */
-export const ENTRY_FILE = "main.ts";
-
-/** A project's folder name: a letter or a digit, then letters, digits, `.`, `_`, `-`; 64 at most. */
-const PROJECT_ID = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
-/** A part of a file's path: letters, digits, `.`, `_`, `-`, not starting with `.` (nothing hidden). */
-const SEGMENT = /^[A-Za-z0-9_-][A-Za-z0-9_.-]*$/;
-/** The files a project holds here. */
-const FILE_TYPE = /\.(?:ts|tsx|mts|js|mjs|json|md)$/;
-/** Folders never listed nor written into. */
-const SKIPPED = new Set(["node_modules"]);
-
 export type StorageRequest = {
   method: string;
-  /** The request's path and query under the prefix — `/projects`. */
+  /** The request's path and query under the prefix — `/tree`. */
   url: string;
   /** The `Origin` header — absent from a same-origin GET and from a request no browser made. */
   origin?: string;
@@ -123,8 +136,10 @@ export type StorageOptions = {
   writes?: WriteLog;
 };
 
-/** A project as `GET /projects` lists it. */
-export type ProjectSummary = { id: string; title?: string; files: string[] };
+/** A project as `GET /tree` lists it: its path, its `project.json` as an object, its files' paths, its empty folders. */
+export type ProjectSummary = { path: string; meta: Record<string, unknown>; files: string[]; folders?: string[] };
+/** The tree: every folder that is no project (empty ones too), every project. */
+export type TreeSummary = { folders: string[]; projects: ProjectSummary[] };
 
 /** A refusal: its words, and its status (400 unless said). */
 export class Refused extends Error {
@@ -144,6 +159,9 @@ const inside = (parent: string, child: string): boolean => {
   return path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path));
 };
 
+/** What a write log notes for a folder the handler made (its content, for a file; `null`, anything removed). */
+export const FOLDER_MADE = "\u0000folder";
+
 /** The log the plugin keeps: each write's content (or its deletion) for {@link ECHO_MS}. `now` is the tests'. */
 export function createWriteLog(now: () => number = Date.now): WriteLog {
   const entries = new Map<string, { content: string | null; at: number }>();
@@ -157,6 +175,7 @@ export function createWriteLog(now: () => number = Date.now): WriteLog {
       const entry = entries.get(absolute);
       if (entry === undefined || now() - entry.at > ECHO_MS) return false;
       if (entry.content === null) return !existsSync(absolute);
+      if (entry.content === FOLDER_MADE) return statSync(absolute, { throwIfNoEntry: false })?.isDirectory() === true;
       try {
         return readFileSync(absolute, "utf8") === entry.content;
       } catch {
@@ -166,53 +185,89 @@ export function createWriteLog(now: () => number = Date.now): WriteLog {
   };
 }
 
-/** `id` as a project's folder name, or a `Refused` saying why not. */
-export const checkProjectId = (id: unknown): string => {
-  if (typeof id !== "string" || !PROJECT_ID.test(id)) {
-    throw new Refused(`${String(id)}: not a project's folder name — a letter or a digit, then letters, digits, ".", "_" and "-" (64 at most).`);
-  }
-  return id;
+const PATH_WORDS = {
+  empty: "no path",
+  invalid: 'not a path of plain names — each a letter or a digit, then letters, digits, ".", "_" and "-" (64 at most), never node_modules',
+  tooDeep: `more than ${MAX_DEPTH} folders deep`,
+} as const;
+
+/** `path` as a folder's or a project's (`team/starter`): its parts, or a `Refused` saying why not. */
+export const checkPath = (path: unknown): string[] => {
+  const problem = typeof path === "string" ? pathProblem(path) : "empty";
+  if (problem !== null) throw new Refused(`${String(path)}: ${PATH_WORDS[problem]}.`);
+  return (path as string).split("/");
 };
+
+const FILE_WORDS = {
+  empty: "No file path.",
+  outside: "leaves the project's folder — give it relative to the project, with / between folders.",
+  invalid: 'is not of plain names — letters, digits, ".", "_" and "-", not starting with "." (and never node_modules).',
+  type: "only .ts, .tsx, .mts, .js, .mjs, .json and .md files are written.",
+  reserved: "describes the project: it is written through its own route.",
+} as const;
 
 /**
  * **The path guard, on its own**: `path` (relative to a project's folder, `/`-separated) as its parts — or a
  * `Refused` saying why not. Nothing on disk is read.
  */
 export const checkFilePath = (path: unknown): string[] => {
-  if (typeof path !== "string" || path.trim() === "") throw new Refused("No file path.");
-  if (path.includes("\0") || path.includes("\\")) throw new Refused(`${path}: not a path in the project — use / between folders.`);
-  if (path.startsWith("/") || isAbsolute(path) || /^[A-Za-z]:/.test(path)) throw new Refused(`${path}: an absolute path — give it relative to the project's folder.`);
-  const parts = path.split("/");
-  if (parts.some((part) => part === ".." || part === "." || part === "")) throw new Refused(`${path}: leaves the project's folder or has an empty folder name.`);
-  const bad = parts.find((part) => !SEGMENT.test(part) || SKIPPED.has(part));
-  if (bad !== undefined) throw new Refused(`${path}: "${bad}" is not a plain name — letters, digits, ".", "_" and "-", not starting with "." (and never node_modules).`);
-  if (!FILE_TYPE.test(parts.at(-1) ?? "")) throw new Refused(`${path}: only .ts, .tsx, .mts, .js, .mjs, .json and .md files are written.`);
-  if (META_FILES.includes(path)) throw new Refused(`${path} describes the project: its title is changed by renaming the project.`);
-  return parts;
+  const problem = typeof path === "string" ? filePathProblem(path) : "empty";
+  if (problem === "empty") throw new Refused(FILE_WORDS.empty);
+  if (problem !== null) throw new Refused(`${String(path)}: ${FILE_WORDS[problem]}`);
+  return (path as string).split("/");
 };
 
-/**
- * **The folder guard**: the project `id`'s folder under `root` — there (unless `mustExist` is false), a folder and
- * no link, and, its links followed, still under `root`.
- */
-export const resolveProjectFolder = (root: string, id: unknown, { mustExist = true } = {}): string => {
-  checkProjectId(id);
-  const base = resolve(root);
-  const absolute = join(base, id as string);
-  const found = lstatSync(absolute, { throwIfNoEntry: false });
-  if (found === undefined) {
-    if (mustExist) throw new Refused(`${String(id)}: no such project in the local folder.`, 404);
-    return absolute;
-  }
-  if (found.isSymbolicLink() || !found.isDirectory()) throw new Refused(`${String(id)}: not a project's folder (a link, or a file).`);
-  if (!inside(realpathSync(base), realpathSync(absolute))) throw new Refused(`${String(id)}: leads out of the local folder.`);
-  return absolute;
+const FOLDER_WORDS = {
+  empty: "No folder path.",
+  outside: "leaves the project's folder — give it relative to the project, with / between folders.",
+  invalid: 'is not of plain names — letters, digits, ".", "_" and "-", not starting with "." (and never node_modules).',
+} as const;
+
+/** A project's own folder's path, checked (`projectPaths.ts`' `projectFolderProblem`): its parts, or a `Refused`. */
+export const checkProjectFolderPath = (path: unknown): string[] => {
+  const problem = typeof path === "string" ? projectFolderProblem(path) : "empty";
+  if (problem === "empty") throw new Refused(FOLDER_WORDS.empty);
+  if (problem !== null) throw new Refused(`${String(path)}: ${FOLDER_WORDS[problem]}`);
+  return (path as string).split("/");
 };
 
 const isPlainFile = (file: string): boolean => lstatSync(file, { throwIfNoEntry: false })?.isFile() === true;
 
-/** Is the folder a project: a `project.json` (or its old name) or a `main.ts` in it, each a plain file? */
-const isProject = (folder: string): boolean => [...META_FILES, ENTRY_FILE].some((name) => isPlainFile(join(folder, name)));
+/** Is the folder a project: a `project.json` (or its old name) in it, a plain file? */
+const isProject = (folder: string): boolean => META_FILES.some((name) => isPlainFile(join(folder, name)));
+
+/**
+ * **The folder guard**: `path`'s folder under `root` — every folder on the way a folder, no link and no project (a
+ * project's folders are its files'); itself (when it is there, or `mustExist`) a folder and no link, and, its links
+ * followed, still under `root`.
+ */
+export const resolveFolder = (root: string, path: unknown, { mustExist = true } = {}): string => {
+  const parts = checkPath(path);
+  const base = resolve(root);
+  for (let depth = 1; depth < parts.length; depth++) {
+    const on = join(base, ...parts.slice(0, depth));
+    const way = lstatSync(on, { throwIfNoEntry: false });
+    if (way === undefined) break;
+    if (way.isSymbolicLink() || !way.isDirectory()) throw new Refused(`${String(path)}: ${parts.slice(0, depth).join("/")} is a link or a file, not a folder.`);
+    if (isProject(on)) throw new Refused(`${String(path)}: inside the project ${parts.slice(0, depth).join("/")} — a project's folders are its files'.`);
+  }
+  const absolute = join(base, ...parts);
+  const found = lstatSync(absolute, { throwIfNoEntry: false });
+  if (found === undefined) {
+    if (mustExist) throw new Refused(`${String(path)}: not in the local folder.`, 404);
+    return absolute;
+  }
+  if (found.isSymbolicLink() || !found.isDirectory()) throw new Refused(`${String(path)}: not a folder (a link, or a file).`);
+  if (!inside(realpathSync(base), realpathSync(absolute))) throw new Refused(`${String(path)}: leads out of the local folder.`);
+  return absolute;
+};
+
+/** A project's folder: {@link resolveFolder}, and a project (404 when it isn't). */
+export const resolveProjectFolder = (root: string, path: unknown): string => {
+  const folder = resolveFolder(root, path);
+  if (!isProject(folder)) throw new Refused(`${String(path)}: not a project — it has no ${META_FILE}.`, 404);
+  return folder;
+};
 
 /** The project's description, as a path: its `project.json`, else its old `agentic-state.json` when that is there. */
 const metaFileOf = (folder: string): string =>
@@ -225,7 +280,6 @@ const metaFileOf = (folder: string): string =>
  */
 export const resolveProjectFile = (root: string, project: unknown, path: unknown): { folder: string; absolute: string } => {
   const folder = resolveProjectFolder(root, project);
-  if (!isProject(folder)) throw new Refused(`${String(project)}: not a project — it has neither ${META_FILE} nor ${ENTRY_FILE}.`, 404);
   const parts = checkFilePath(path);
   const absolute = join(folder, ...parts);
   if (!inside(folder, absolute)) throw new Refused(`${String(path)}: leaves the project's folder.`);
@@ -239,33 +293,46 @@ export const resolveProjectFile = (root: string, project: unknown, path: unknown
   return { folder, absolute };
 };
 
-/** A project's title from its `project.json`: a string, or an `{ en }` object's English; none when unreadable. */
-const titleOf = (folder: string): string | undefined => {
+/** A project's `project.json` as an object (`{}` when unreadable or not a JSON object). */
+const metaOf = (folder: string): Record<string, unknown> => {
   const file = metaFileOf(folder);
-  if (lstatSync(file, { throwIfNoEntry: false })?.isFile() !== true || statSync(file).size > MAX_FILE_BYTES) return undefined;
+  if (!isPlainFile(file) || statSync(file).size > MAX_FILE_BYTES) return {};
   try {
-    const meta = JSON.parse(readFileSync(file, "utf8")) as { title?: unknown };
-    const title = meta?.title;
-    if (typeof title === "string") return title;
-    if (typeof title === "object" && title !== null && typeof (title as { en?: unknown }).en === "string") return (title as { en: string }).en;
+    const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
   } catch {
-    // Not JSON: the folder's name stands in.
+    return {};
   }
-  return undefined;
 };
 
 /**
- * A project's files, as paths: every file of a type it holds, at any depth up to `MAX_DEPTH`, in path order — never
- * through a link, never a hidden one or `node_modules`, never its `project.json`; {@link MAX_FILES} at most.
+ * **A project's own folder guard**: `path` (a folder of the project in `folder`) as an absolute path — inside the
+ * project, every part on the way that is there a folder and no link, never through a link out of it.
+ */
+const resolveOwnFolder = (folder: string, path: unknown): string => {
+  const parts = checkProjectFolderPath(path);
+  const absolute = join(folder, ...parts);
+  if (!inside(folder, absolute)) throw new Refused(`${String(path)}: leaves the project's folder.`);
+  for (let at = 1; at <= parts.length; at++) {
+    const stat = lstatSync(join(folder, ...parts.slice(0, at)), { throwIfNoEntry: false });
+    if (stat === undefined) break;
+    if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Refused(`${parts.slice(0, at).join("/")}: is not a folder of the project's (a file, or a link).`);
+  }
+  return absolute;
+};
+
+/**
+ * A project's files, as paths: every file of a type it holds, at any depth up to `MAX_FILE_DEPTH`, in path order —
+ * never through a link, never a hidden one or `node_modules`, never its `project.json`; {@link MAX_FILES} at most.
  */
 export const filesOf = (folder: string): string[] => {
   const files: string[] = [];
   const walk = (parts: string[]) => {
-    if (parts.length > MAX_DEPTH) return;
+    if (parts.length > MAX_FILE_DEPTH) return;
     const entries = readdirSync(join(folder, ...parts), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
       if (files.length >= MAX_FILES) return;
-      if (!SEGMENT.test(entry.name) || SKIPPED.has(entry.name) || entry.isSymbolicLink()) continue;
+      if (!FILE_SEGMENT.test(entry.name) || SKIPPED_NAMES.has(entry.name) || entry.isSymbolicLink()) continue;
       const path = [...parts, entry.name];
       if (entry.isDirectory()) walk(path);
       else if (entry.isFile() && FILE_TYPE.test(entry.name) && !META_FILES.includes(path.join("/"))) files.push(path.join("/"));
@@ -275,28 +342,77 @@ export const filesOf = (folder: string): string[] => {
   return files.sort((a, b) => a.localeCompare(b));
 };
 
-/** Every project in the local folder, by id: its folder's name, its title (when it says one) and its files' paths. */
-export const listProjects = (root: string): ProjectSummary[] =>
-  readdirSync(root, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink() && PROJECT_ID.test(entry.name) && isProject(join(root, entry.name)))
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .map((entry) => {
-      const folder = join(root, entry.name);
-      const title = titleOf(folder);
-      return { id: entry.name, ...(title === undefined ? {} : { title }), files: filesOf(folder) };
-    });
+/**
+ * A project's empty folders, as paths: each folder in it that holds no file of a type it holds and no other folder —
+ * the deepest of each line (`projectFiles.ts`' `emptyFolders`, what every place keeps) — walked as {@link filesOf}
+ * walks, in path order.
+ */
+export const emptyFoldersOf = (folder: string): string[] => {
+  const empty: string[] = [];
+  /**
+   * Walks `parts`: does it hold a file of the project's, or a folder? One that holds neither is one of the deepest
+   * empty ones (a folder holding only empty folders isn't, but each of those is).
+   */
+  const walk = (parts: string[]): boolean => {
+    let holds = false;
+    for (const entry of readdirSync(join(folder, ...parts), { withFileTypes: true })) {
+      if (!FILE_SEGMENT.test(entry.name) || SKIPPED_NAMES.has(entry.name) || entry.isSymbolicLink()) continue;
+      const path = [...parts, entry.name];
+      if (entry.isDirectory()) {
+        holds = true;
+        if (path.length <= MAX_FILE_DEPTH && !walk(path)) empty.push(path.join("/"));
+      } else if (entry.isFile() && FILE_TYPE.test(entry.name) && !META_FILES.includes(path.join("/"))) holds = true;
+    }
+    return holds;
+  };
+  walk([]);
+  return empty.sort((a, b) => a.localeCompare(b));
+};
 
-/** A project's files with their text (a file over {@link MAX_FILE_BYTES} left out), and its title. */
-export const readProject = (root: string, id: unknown): { id: string; title?: string; files: Record<string, string> } => {
-  const folder = resolveProjectFolder(root, id);
-  if (!isProject(folder)) throw new Refused(`${String(id)}: not a project — it has neither ${META_FILE} nor ${ENTRY_FILE}.`, 404);
+/** A project as the tree lists it: its files' paths, and its empty folders when it has any. */
+const summaryOf = (path: string, folder: string): ProjectSummary => {
+  const folders = emptyFoldersOf(folder);
+  return { path, meta: metaOf(folder), files: filesOf(folder), ...(folders.length > 0 ? { folders } : {}) };
+};
+
+/**
+ * **The tree** under `root` (or under its folder `under`): every folder that is no project and every project, by
+ * path, at any depth up to {@link MAX_DEPTH} — never through a link, never into a hidden folder or `node_modules`,
+ * never into a project (its folders are its files').
+ */
+export const treeOf = (root: string, under = ""): TreeSummary => {
+  const folders: string[] = [];
+  const projects: ProjectSummary[] = [];
+  const walk = (parts: string[]) => {
+    const entries = readdirSync(join(root, ...parts), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (!entry.isDirectory() || entry.isSymbolicLink() || !NAME.test(entry.name) || SKIPPED_NAMES.has(entry.name)) continue;
+      const path = [...parts, entry.name];
+      const folder = join(root, ...path);
+      if (isProject(folder)) projects.push(summaryOf(path.join("/"), folder));
+      else {
+        folders.push(path.join("/"));
+        if (path.length < MAX_DEPTH) walk(path);
+      }
+    }
+  };
+  walk(under === "" ? [] : under.split("/"));
+  return { folders: folders.sort((a, b) => a.localeCompare(b)), projects: projects.sort((a, b) => a.path.localeCompare(b.path)) };
+};
+
+/** Every project in the local folder (`treeOf`'s projects). */
+export const listProjects = (root: string): ProjectSummary[] => treeOf(root).projects;
+
+/** A project's files with their text (a file over {@link MAX_FILE_BYTES} left out), and its `project.json`. */
+export const readProject = (root: string, path: unknown): { path: string; meta: Record<string, unknown>; files: Record<string, string>; folders?: string[] } => {
+  const folder = resolveProjectFolder(root, path);
   const files: Record<string, string> = {};
-  for (const path of filesOf(folder)) {
-    const absolute = join(folder, ...path.split("/"));
-    if (statSync(absolute).size <= MAX_FILE_BYTES) files[path] = readFileSync(absolute, "utf8");
+  for (const file of filesOf(folder)) {
+    const absolute = join(folder, ...file.split("/"));
+    if (statSync(absolute).size <= MAX_FILE_BYTES) files[file] = readFileSync(absolute, "utf8");
   }
-  const title = titleOf(folder);
-  return { id: id as string, ...(title === undefined ? {} : { title }), files };
+  const folders = emptyFoldersOf(folder);
+  return { path: path as string, meta: metaOf(folder), files, ...(folders.length > 0 ? { folders } : {}) };
 };
 
 /** The folders between `absolute`'s and `folder` (excluded) that are empty now, removed — the deepest first. */
@@ -305,6 +421,21 @@ const pruneEmpty = (folder: string, absolute: string) => {
     if (readdirSync(dir).length > 0) return;
     rmdirSync(dir);
   }
+};
+
+/** Every file under `folder` (no link followed), absolute: what a move tells the watcher about. */
+const everyFile = (folder: string): string[] => {
+  const files: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (files.length >= MAX_NOTED) return;
+      const absolute = join(dir, entry.name);
+      if (entry.isDirectory() && !entry.isSymbolicLink()) walk(absolute);
+      else if (entry.isFile()) files.push(absolute);
+    }
+  };
+  walk(folder);
+  return files;
 };
 
 /** `%`-decoded, or as it is when it isn't valid. */
@@ -344,21 +475,34 @@ export const refusalOf = (request: StorageRequest): string | undefined => {
   return undefined;
 };
 
+/** A list of a project's folders (absent: none), or a `Refused`. */
+const foldersFrom = (value: unknown): string[] => {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every((folder) => typeof folder === "string")) throw new Refused("A project's folders are a list of paths.");
+  return value as string[];
+};
+
 /** A string → string map, or `undefined`. */
 const filesFrom = (value: unknown): Record<string, string> | undefined => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   return Object.values(value).every((text) => typeof text === "string") ? (value as Record<string, string>) : undefined;
 };
 
-/** A title the reader may give: words, 200 characters at most, no line break. */
-const titleFrom = (value: unknown): string | undefined =>
-  typeof value === "string" && value.trim() !== "" && value.length <= 200 && !/[\r\n\0]/.test(value) ? value.trim() : undefined;
+/** A `project.json`'s object, or a `Refused`. */
+const metaFrom = (value: unknown): Record<string, unknown> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Refused("A project's description (project.json) is a JSON object.");
+  return value as Record<string, unknown>;
+};
+
+/** `project.json`'s text: two-space JSON and a final line break (`projectMeta.ts`' `metaText`). */
+const metaText = (meta: Record<string, unknown>): string => `${JSON.stringify(meta, null, 2)}\n`;
 
 /**
  * **The handler** — one request in, one response out, the files under `root` written on the way. The plugin puts it
  * behind the dev server's middleware; the tests call it as it is, and behind `node:http`.
  */
 export const createStorageHandler = ({ root, writes }: StorageOptions) => {
+  const base = resolve(root);
   const write = (absolute: string, content: string) => {
     mkdirSync(dirname(absolute), { recursive: true });
     // Noted first: the watcher may hear the write before `writeFileSync` returns.
@@ -369,65 +513,120 @@ export const createStorageHandler = ({ root, writes }: StorageOptions) => {
     writes?.record(absolute, null);
     unlinkSync(absolute);
   };
+  /** A project's files and description deleted (only those), its folder when nothing else is left: what stayed. */
+  const removeProject = (folder: string): { files: string[]; left: string[] } => {
+    const files = filesOf(folder);
+    for (const path of files) {
+      const absolute = join(folder, ...path.split("/"));
+      remove(absolute);
+      pruneEmpty(folder, absolute);
+    }
+    for (const name of META_FILES) if (isPlainFile(join(folder, name))) remove(join(folder, name));
+    const left = readdirSync(folder);
+    if (left.length === 0) rmdirSync(folder);
+    return { files, left };
+  };
+  /** A folder made (and the ones on the way), noted so the watcher doesn't send it back. */
+  const makeFolder = (absolute: string) => {
+    if (existsSync(absolute)) return;
+    writes?.record(absolute, FOLDER_MADE);
+    mkdirSync(absolute, { recursive: true });
+  };
+  /** Nothing may be at `path` yet: a 409 to send when something is. */
+  const taken = (path: string, absolute: string): StorageResponse | undefined =>
+    lstatSync(absolute, { throwIfNoEntry: false }) === undefined ? undefined : json(409, { error: `${path} is already in the local folder.`, exists: path });
 
   const routes = (request: StorageRequest, payload: Record<string, unknown>): StorageResponse => {
     const route = request.url.split("?")[0];
-    const one = /^\/projects\/([^/]+)$/.exec(route);
-    // Left as sent when it doesn't decode: the id's own check refuses it.
+    const one = /^\/projects\/(.+)$/.exec(route);
+    // Left as sent when it doesn't decode: the path's own check refuses it.
     const id = one === null ? undefined : uriDecoded(one[1]);
 
-    if (request.method === "GET" && route === "/projects") return json(200, { dir: root, projects: listProjects(root) });
+    if (request.method === "GET" && route === "/tree") return json(200, { dir: root, ...treeOf(root) });
     if (request.method === "GET" && id !== undefined) return json(200, readProject(root, id));
 
     if (request.method === "POST" && route === "/projects") {
-      const made = checkProjectId(payload.id);
-      const title = titleFrom(payload.title);
-      if (title === undefined) throw new Refused("A project needs a title: words, on one line, 200 characters at most.");
+      const path = checkPath(payload.path).join("/");
+      const meta = metaFrom(payload.meta);
       const files = filesFrom(payload.files);
       if (files === undefined) throw new Refused("A project's files are { <path>: <text> }.");
+      const folders = foldersFrom(payload.folders);
       // Every path checked before anything is made.
-      const parts = Object.keys(files).map((path) => [path, checkFilePath(path)] as const);
-      const folder = resolveProjectFolder(root, made, { mustExist: false });
-      if (lstatSync(folder, { throwIfNoEntry: false }) !== undefined) return json(409, { error: `${made} is already in the local folder.`, exists: made });
-      mkdirSync(folder);
-      write(join(folder, META_FILE), `${JSON.stringify({ title }, null, 2)}\n`);
-      for (const [path, segments] of parts) write(join(folder, ...segments), files[path]);
-      return json(201, { created: made, files: parts.map(([path]) => path) });
+      const parts = Object.keys(files).map((file) => [file, checkFilePath(file)] as const);
+      const folderParts = folders.map(checkProjectFolderPath);
+      const folder = resolveFolder(root, path, { mustExist: false });
+      const conflict = taken(path, folder);
+      if (conflict !== undefined) return conflict;
+      mkdirSync(folder, { recursive: true });
+      write(join(folder, META_FILE), metaText(meta));
+      for (const [file, segments] of parts) write(join(folder, ...segments), files[file]);
+      for (const segments of folderParts) makeFolder(join(folder, ...segments));
+      return json(201, { created: path });
     }
 
-    if (request.method === "PATCH" && id !== undefined) {
-      const folder = resolveProjectFolder(root, id);
-      if (!isProject(folder)) throw new Refused(`${id}: not a project.`, 404);
-      const title = titleFrom(payload.title);
-      if (title === undefined) throw new Refused("A project needs a title: words, on one line, 200 characters at most.");
+    if (request.method === "PUT" && route === "/meta") {
+      const folder = resolveProjectFolder(root, payload.path);
       const file = metaFileOf(folder);
-      const found = lstatSync(file, { throwIfNoEntry: false });
-      if (found !== undefined && !found.isFile()) throw new Refused(`${id}/${basename(file)}: not a plain file.`);
-      let meta: Record<string, unknown> = {};
-      try {
-        const parsed: unknown = found === undefined ? {} : JSON.parse(readFileSync(file, "utf8"));
-        if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) meta = parsed as Record<string, unknown>;
-      } catch {
-        // Not JSON: made anew, with the title.
-      }
-      write(file, `${JSON.stringify({ ...meta, title }, null, 2)}\n`);
-      return json(200, { renamed: id, title });
+      if (lstatSync(file, { throwIfNoEntry: false })?.isFile() === false) throw new Refused(`${String(payload.path)}: its description is not a plain file.`);
+      write(file, metaText(metaFrom(payload.meta)));
+      return json(200, { written: payload.path });
     }
 
-    if (request.method === "DELETE" && id !== undefined) {
-      const folder = resolveProjectFolder(root, id);
-      if (!isProject(folder)) throw new Refused(`${id}: not a project.`, 404);
-      // Only what the studio holds: its files and its description. Anything else stays, and so does the folder then.
-      const files = filesOf(folder);
-      for (const path of files) {
-        const absolute = join(folder, ...path.split("/"));
-        remove(absolute);
-        pruneEmpty(folder, absolute);
+    if (request.method === "POST" && route === "/folders") {
+      const path = checkPath(payload.path).join("/");
+      const folder = resolveFolder(root, path, { mustExist: false });
+      const conflict = taken(path, folder);
+      if (conflict !== undefined) return conflict;
+      mkdirSync(folder, { recursive: true });
+      return json(201, { created: path });
+    }
+
+    if (request.method === "POST" && route === "/moves") {
+      const fromPath = checkPath(payload.from).join("/");
+      const from = resolveFolder(root, fromPath);
+      const to = checkPath(payload.to).join("/");
+      if (isWithin(to, fromPath)) throw new Refused(`${to}: a folder can't move into itself.`);
+      const target = resolveFolder(root, to, { mustExist: false });
+      const conflict = taken(to, target);
+      if (conflict !== undefined) return conflict;
+      // What it holds moves with it: it must stay within the depth.
+      const deepest = Math.max(0, ...treeOf(root, fromPath).folders.concat(treeOf(root, fromPath).projects.map((project) => project.path)).map((path) => path.split("/").length - fromPath.split("/").length));
+      if (to.split("/").length + deepest > MAX_DEPTH) throw new Refused(`${to}: what it holds would be more than ${MAX_DEPTH} folders deep.`);
+      mkdirSync(dirname(target), { recursive: true });
+      // Every file noted gone from one place and come in the other, so the watcher doesn't send the move back.
+      for (const absolute of everyFile(from)) {
+        const moved = join(target, relative(from, absolute));
+        writes?.record(absolute, null);
+        try {
+          writes?.record(moved, readFileSync(absolute, "utf8"));
+        } catch {
+          // Unreadable: its change comes back, harmlessly.
+        }
       }
-      for (const name of META_FILES) if (isPlainFile(join(folder, name))) remove(join(folder, name));
+      renameSync(from, target);
+      return json(200, { moved: fromPath, to });
+    }
+
+    if (request.method === "DELETE" && route === "/entries") {
+      const path = checkPath(payload.path).join("/");
+      const folder = resolveFolder(root, path);
+      if (isProject(folder)) {
+        const { files, left } = removeProject(folder);
+        return json(200, { deleted: path, files, left });
+      }
+      // A folder: each project in it, then its folders left empty, the deepest first. Anything else stays.
+      const files: string[] = [];
+      for (const project of treeOf(root, path).projects) {
+        const own = removeProject(join(base, ...project.path.split("/")));
+        files.push(...own.files.map((file) => `${project.path}/${file}`));
+      }
+      for (const inner of treeOf(root, path).folders.sort((a, b) => b.split("/").length - a.split("/").length)) {
+        const dir = join(base, ...inner.split("/"));
+        if (readdirSync(dir).length === 0) rmdirSync(dir);
+      }
       const left = readdirSync(folder);
       if (left.length === 0) rmdirSync(folder);
-      return json(200, { deleted: id, files, folderRemoved: left.length === 0, left });
+      return json(200, { deleted: path, files, left });
     }
 
     if (request.method === "PUT" && route === "/files") {
@@ -449,14 +648,40 @@ export const createStorageHandler = ({ root, writes }: StorageOptions) => {
         if (!existsSync(absolute)) throw new Refused(`${String(path)} is not in ${String(payload.project)}.`);
         return { path: path as string, folder, absolute };
       });
-      for (const { folder, absolute } of found) {
-        remove(absolute);
-        pruneEmpty(folder, absolute);
-      }
+      // The folders they leave empty stay, as a file system's do: the project's folders are its own to keep or remove.
+      for (const { absolute } of found) remove(absolute);
       return json(200, { deleted: found.map(({ path }) => path) });
     }
 
-    return json(404, { error: `No ${request.method} ${route} here — GET, POST /projects; GET, PATCH, DELETE /projects/:id; PUT, DELETE /files.` });
+    if (request.method === "PUT" && route === "/project-folders") {
+      const folder = resolveProjectFolder(root, payload.project);
+      const wanted = foldersFrom(payload.folders);
+      // Every path checked before anything is made.
+      const made = wanted.map((path) => [path, resolveOwnFolder(folder, path)] as const);
+      for (const [, absolute] of made) makeFolder(absolute);
+      // Kept: the listed ones and every folder on the way to them; any other empty one goes, the deepest first.
+      const kept = new Set(wanted.flatMap((path) => path.split("/").map((_, at, parts) => parts.slice(0, at + 1).join("/"))));
+      const removed: string[] = [];
+      const sweep = (parts: string[]) => {
+        for (const entry of readdirSync(join(folder, ...parts), { withFileTypes: true })) {
+          if (!entry.isDirectory() || entry.isSymbolicLink() || !FILE_SEGMENT.test(entry.name) || SKIPPED_NAMES.has(entry.name)) continue;
+          const path = [...parts, entry.name];
+          if (path.length <= MAX_FILE_DEPTH) sweep(path);
+          const absolute = join(folder, ...path);
+          if (!kept.has(path.join("/")) && readdirSync(absolute).length === 0) {
+            writes?.record(absolute, null);
+            rmdirSync(absolute);
+            removed.push(path.join("/"));
+          }
+        }
+      };
+      sweep([]);
+      return json(200, { made: wanted, removed: removed.sort((a, b) => a.localeCompare(b)) });
+    }
+
+    return json(404, {
+      error: `No ${request.method} ${route} here — GET /tree; GET /projects/:path; POST /projects, /folders, /moves; PUT /meta, /files, /project-folders; DELETE /entries, /files.`,
+    });
   };
 
   return (request: StorageRequest): StorageResponse => {
@@ -536,37 +761,65 @@ export const storageMiddleware = (options: StorageOptions & { log?: (line: strin
   };
 };
 
-/** What the page is told of a change on disk. */
-export type LocalChange = { project: string; paths: string[] };
+/**
+ * What the page is told of a change on disk: the project's (its path, its files changed), or, `project` `null`, of
+ * the tree's (a folder made, moved or deleted; files in no project now, their project moved or deleted, or one made)
+ * — the page reads the tree again.
+ */
+export type LocalChange = { project: string | null; paths: string[] };
 
 /**
  * **The watcher's side**: a listener for the dev server's watcher (`server.watcher.on("all", …)`) that hears every
- * file event under `root`, keeps those of a project's files (its types, its `project.json`; nothing hidden,
+ * file and folder event under `root`, keeps those of a project's files (its types, its `project.json`; nothing hidden,
  * nothing in `node_modules`) that the handler did not make itself ({@link WriteLog}), and sends them, a project at a
- * time, {@link CHANGE_DELAY_MS} after the last one of a burst.
+ * time, {@link CHANGE_DELAY_MS} after the last one of a burst. The project is the nearest folder on the way that is
+ * one now; a file in none, and a folder made or gone outside a project, is sent as the tree's (`project: null`).
  */
 export function changeNotifier({ root, writes, send, delayMs = CHANGE_DELAY_MS }: { root: string; writes?: WriteLog; send: (change: LocalChange) => void; delayMs?: number }) {
   const base = resolve(root);
-  const pending = new Map<string, Set<string>>();
+  /** Changed paths by project; the tree's own under `null`. */
+  const pending = new Map<string | null, Set<string>>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const flush = () => {
     timer = undefined;
     for (const [project, paths] of pending) send({ project, paths: [...paths].sort() });
     pending.clear();
   };
-  return (event: string, file: string) => {
-    if (event !== "add" && event !== "change" && event !== "unlink") return;
-    const absolute = resolve(file);
-    if (!inside(base, absolute) || absolute === base) return;
-    const [project, ...parts] = relative(base, absolute).split(sep);
-    if (!PROJECT_ID.test(project) || parts.length === 0) return;
-    if (parts.some((part) => !SEGMENT.test(part) || SKIPPED.has(part)) || !FILE_TYPE.test(parts.at(-1) ?? "")) return;
-    if (writes?.isEcho(absolute) === true) return;
+  /** The nearest folder on the way to `parts` (excluded) that is a project now: how many parts it is, or 0. */
+  const projectDepth = (parts: string[]): number => {
+    for (let at = 1; at < parts.length && at <= MAX_DEPTH; at++) {
+      if (!NAME.test(parts[at - 1])) return 0;
+      if (isProject(join(base, ...parts.slice(0, at)))) return at;
+    }
+    return 0;
+  };
+  const note = (project: string | null, path: string) => {
     const paths = pending.get(project) ?? new Set<string>();
-    paths.add(parts.join("/"));
+    paths.add(path);
     pending.set(project, paths);
     if (timer !== undefined) clearTimeout(timer);
     timer = setTimeout(flush, delayMs);
+  };
+  return (event: string, file: string) => {
+    const absolute = resolve(file);
+    if (!inside(base, absolute) || absolute === base) return;
+    const all = relative(base, absolute).split(sep);
+    if (all.some((part) => !FILE_SEGMENT.test(part) || SKIPPED_NAMES.has(part))) return;
+    if (event === "addDir" || event === "unlinkDir") {
+      // A folder of the tree's: the tree changed. One of a project's own (made or gone by someone else): the project.
+      const at = projectDepth(all);
+      if (at === 0) {
+        if (!isProject(absolute)) note(null, all.join("/"));
+      } else if (writes?.isEcho(absolute) !== true) note(all.slice(0, at).join("/"), all.slice(at).join("/"));
+      return;
+    }
+    if (event !== "add" && event !== "change" && event !== "unlink") return;
+    // A file of the folder's own, not in a folder: never a project's.
+    if (all.length < 2 || !FILE_TYPE.test(all.at(-1) ?? "")) return;
+    if (writes?.isEcho(absolute) === true) return;
+    const at = projectDepth(all);
+    if (at === 0) note(null, all.join("/"));
+    else note(all.slice(0, at).join("/"), all.slice(at).join("/"));
   };
 }
 
@@ -601,7 +854,7 @@ export function mountLocalFolder(server: LocalFolderServer, root: string) {
       root,
       writes,
       send: (change) => {
-        logger.info(`local folder: changed on disk — ${change.project}: ${change.paths.join(", ")}`, { timestamp: true });
+        logger.info(`local folder: changed on disk — ${change.project ?? "the tree"}: ${change.paths.join(", ")}`, { timestamp: true });
         server.ws.send({ type: "custom", event: LOCAL_CHANGED_EVENT, data: change });
       },
     }),

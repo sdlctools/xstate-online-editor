@@ -11,10 +11,10 @@
  *   (`localFolderStore.ts`, which knows the server's address) has loaded. The sidebar (`navBranches.ts`), the machine
  *   detector (`machineFiles.ts`) and the page (`useOpenProject.ts`) subscribe here; until the store is in, the
  *   snapshot says it is loading; with the switch off it is `null`, and nothing about the Local folder shows.
- * - **A test turns it on** by handing it a store of its own (`resetLocalFolder(fake)`, `src/test/fakeLocalStore.ts`);
+ * - **A test turns it on** by handing it a store of its own (`resetLocalFolder(fake)`, `src/test/fakeLocalFolder.ts`);
  *   `src/test/setup.ts` turns it off again after each case.
  */
-import type { ProjectRecord, ProjectsStore } from "./projectStore";
+import type { ProjectSpace, SpaceSnapshot } from "./projectSpace";
 
 /** Is the Local folder in this app: `yarn local`'s dev server, and nothing else. */
 export const LOCAL_FOLDER_ENABLED: boolean = import.meta.env.DEV && import.meta.env.VITE_XSTATE_EDITOR_LOCAL === "1";
@@ -22,43 +22,17 @@ export const LOCAL_FOLDER_ENABLED: boolean = import.meta.env.DEV && import.meta.
 /** The command that runs it — what the reader is told when nothing answers. */
 export const LOCAL_FOLDER_COMMAND = "yarn local";
 
-/** A project of the Local folder: a folder of it, its id the folder's name. */
-export type LocalProject = ProjectRecord & {
-  /** Counts the times its files (or title) were found changed on disk by someone else: the page reloads them then. */
-  diskRevision: number;
-};
-
-/**
- * Whether the dev server answers: `loading` until it first has, `ok`, `down` (nothing answers: the server stopped),
- * `refused` (it answered no to the list itself).
- */
-export type LocalConnection = "loading" | "ok" | "down" | "refused";
-
-/** What the Local folder is now: a new object after each change (`useSyncExternalStore`'s snapshot). */
-export type LocalFolderSnapshot = {
-  projects: readonly LocalProject[];
-  /** The folder on disk, as the server names it; `undefined` until it has answered. */
-  dir: string | undefined;
-  connection: LocalConnection;
-  /** Why the last write was refused or not made (the server's words, English), until one is made. */
-  problem: string | undefined;
-};
-
-/** The Local folder's store: a project store ({@link ProjectsStore}), and what only a folder on a server has. */
-export interface LocalProjectsStore extends ProjectsStore<LocalProject> {
-  snapshot(): LocalFolderSnapshot;
-  /** Every project read again from disk (Retry, after the server came back). */
-  refresh(): Promise<void>;
-  /** One project read again from disk (it changed there): taken when it differs from what the store last wrote. */
-  reloadProject(id: string): Promise<void>;
-}
+/** The Local folder's store: a place's (`projectSpace.ts`), over the dev server's handler. */
+export type LocalProjectsStore = ProjectSpace;
+/** What the Local folder is now. */
+export type LocalFolderSnapshot = SpaceSnapshot;
 
 let store: LocalProjectsStore | null = null;
 let loading = false;
 let unsubscribeStore: (() => void) | null = null;
 const listeners = new Set<() => void>();
 /** The store's snapshot while its chunk loads. */
-const LOADING: LocalFolderSnapshot = { projects: [], dir: undefined, connection: "loading", problem: undefined };
+const LOADING: LocalFolderSnapshot = { folders: [], projects: [], dir: undefined, connection: "loading", problem: undefined };
 
 const emit = () => {
   for (const listener of listeners) listener();

@@ -3,6 +3,5 @@
   "description": {
     "en": "What a front end's actor does: an invoked promise and callback, a timeout into a retry, retries capped by a guard, a parallel state, final states.",
     "he": "מה ששחקן בצד הלקוח עושה: הבטחה וקריאה חוזרת מופעלות, פסק זמן שמוביל לניסיון חוזר, ניסיונות שמוגבלים בתנאי, מצב מקבילי ומצבים סופיים."
-  },
-  "group": "orchestration"
+  }
 }

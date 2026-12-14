@@ -45,7 +45,7 @@ describe("a test's store", () => {
     expect(localFolderOn()).toBe(true);
     expect(localStore()).toBe(local.store);
     await local.store.ready;
-    expect(localFolderSnapshot()?.projects.map((project) => project.id)).toEqual(["starter"]);
+    expect(localFolderSnapshot()?.projects.map((project) => project.path)).toEqual(["starter"]);
     expect(heard).toHaveBeenCalled();
     heard.mockClear();
     resetLocalFolder();
@@ -53,7 +53,7 @@ describe("a test's store", () => {
     expect(localFolderSnapshot()).toBeNull();
     // The old store's changes no longer reach the subscribers.
     heard.mockClear();
-    await local.store.update("starter", { title: "T" });
+    await local.store.update("starter", { meta: { title: "T" } });
     expect(heard).not.toHaveBeenCalled();
     off();
   });

@@ -91,24 +91,29 @@ A folder tree over the routes. A folder never appears in a URL.
 
 | Layer | File | Owns |
 | --- | --- | --- |
-| Data | `navFolders()` | Folders: `{ id, labelKey, label?, icon, to?, children?, singleEntry?, pinToBottom?, keepFolder?, hint?, note? }` |
+| Data | `navFolders()` | Folders: `{ id, labelKey, label?, icon, to?, children?, singleEntry?, pinToBottom?, keepFolder?, hint?, note?, actions? }` |
 | Data | `navItems()` | Screens: `{ to, labelKey, label?, icon, folder, keepSearch? }`, in display order |
 | Data | `navBranches()` | Folders made from data: `{ folder, items }`, one folder (sub-folders at any depth) and its generated screens; `folder` joins `navFolders()`, `items` join `navItems()` |
 | Builder | `navTree.ts` | `buildNavTree`, the two folds, `folderPath`, `folderChain`, `navLabelOf` |
 | Renderer | `Sidebar.tsx` | Recursive `TreeRow`: folders are `aria-expanded` toggles, screens are links |
 
 Both registries are **functions**, so a dev-only entry can be a spread gated on `import.meta.env.DEV`. The shipped
-tree is two rows: the `runtime` folder, `singleEntry`, holding Runtime v2 (`/`), and beside it the **Examples** folder,
-a branch (`navBranches.ts`) generated from the shipped projects by `views/machines/projects/projectNav.ts`: a folder
-per group (`keepFolder`), in it a **destination folder** per project (its name links to the project's entry,
-`/examples/<id>`), in that a screen per file (`/examples/<id>/<file>`), every link keeping the page's query
-(`keepSearch`, on a destination folder too: the tab, the view); titles and file names are data labels. A third row,
-**My projects**, joins once the reader has a clone (`/projects/<id>/<file>`): the branches' data changes while the page
-is open, so `Sidebar` subscribes to it (`subscribeNavBranches`) and builds the tree anew (`navTree(data)`); a route
-that had no chain before the data came (a reload at a clone's address) opens its chain then. Under `yarn local` only, a
-fourth row, **Local folder** (`localNavBranch`, `local-folder.md`): always drawn then, its tooltip the folder's path
-(`hint`), a folder per project of it (`/local/<id>/<file>`), and a line in it (`note`) when it has none, is loading,
-or its server isn't answering. A new example is a folder in `examples/`, nothing here.
+tree is three rows: the `runtime` folder, `singleEntry`, holding Runtime v2 (`/`), then a branch per **place** of
+projects (`navBranches.ts`), each made the same way by `views/machines/projects/projectNav.ts` (`placeNavBranch`) from
+its tree (`projectPaths.ts`: folders, and projects — a folder holding `project.json` — by path): **Examples** (the
+shipped ones, `/examples/<path>/<file>`), **My projects** (the browser's, `/projects/<path>/<file>`; always drawn, a
+line in it, `note`, while it holds nothing), and under `yarn local` only **Local folder** (`localNavBranch`,
+`local-folder.md`: its tooltip the folder's path, `hint`; a line when it holds nothing, is loading, or its server
+isn't answering; `/local/<path>/<file>`). In each, **the folders**, nested at any depth, empty ones too, before the
+projects, by name (`keepFolder`, the folder's own name a data label); **a project**, a **destination folder** (its name
+links to its entry, a badge on its folder icon: `ProjectFolderIcon`); in that its files, each by its name, in folders
+of their own for a project's folders (`lib/utils.ts` in `lib`, an outlined icon, `FILE_FOLDER_ICON`); every link keeping
+the page's query (`keepSearch`, on a destination folder too: the tab, the view); titles and names are data labels.
+The places' data change while the page is open, so `Sidebar` subscribes to them (`subscribeNavBranches`) and builds
+the tree anew (`navTree(data)`); a route whose chain changed with the data (a reload at a project's address, which had
+none before) opens its new chain then. Folder ids never meet: a folder of the tree's ends in `/` (`local/team/`), a
+project's is its place's and its path, a project's own folder is the project's, `//`, its path (`projects/team/flow//lib`).
+A new example is a folder in `examples/` holding a `project.json`, nothing here.
 The rest of the machinery (destination folders, the rail's menus of a destination) is kept and tested over fixture
 trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
 
@@ -123,6 +128,11 @@ trees (`Sidebar.test.tsx`, `sidebarCollapse.test.tsx`, `navTree.test.ts`).
   (`aria-current` there), a chevron `IconAction` beside it ("Open/Close <name>", `aria-expanded`) toggles it; being
   on its page opens it (`folderPath` matches a folder's `to`, the folder included). It is never folded into a single
   screen, and on the rail its menu starts with its own page.
+- **A folder's `actions`** (`NavAction`: `{ id, labelKey, values?, onSelect }`): a ⋮ `IconAction` beside its row ("Actions
+  for <name>", `aria-haspopup="menu"`) opening the design system's `AnchoredMenu`, in the wide sidebar and the drawer
+  (not on the rail). My projects' and the Local folder's folders have them (Rename, Move, Delete: `folderActions.ts`;
+  New folder is the folder page's alone); their questions are the branches' (`NavBranchesHost`, `FolderDialogs.tsx`),
+  mounted beside the tree (and in a folder's page; the first mounted asks), so the shell knows nothing of projects.
 - **A folder's `hint` and `note`**: `hint` is its row's tooltip and accessible description (as a screen's, MUI's
   `describeChild`); `note` a line of words before its contents (`role="status"`), and on the rail its menu's first,
   disabled entry. The Local folder uses both.

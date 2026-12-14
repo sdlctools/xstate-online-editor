@@ -10,7 +10,7 @@ import { RuntimeSession } from "../runtime-v1/session";
 import { SNAPSHOT_STORAGE_KEY } from "./storage";
 
 /** Runtime v2's example project, as it is on disk (`examples/runtime-v2/`). */
-const RUNTIME_V2 = exampleFiles("runtime-v2");
+const RUNTIME_V2 = exampleFiles("runtime-v2/draft");
 
 const compiled = (files: ProjectFiles): Compiled => {
   const result = compileProject(files);

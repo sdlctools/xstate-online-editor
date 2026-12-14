@@ -3,6 +3,5 @@
   "description": {
     "en": "The issue flow as a statechart whose states invoke actors: agent sessions, scripts and a permission broker.",
     "he": "זרימת המשימה כתרשים מצבים שמצביו מפעילים שחקנים: הפעלות של סוכנים, סקריפטים ומתווך הרשאות."
-  },
-  "group": "runtimeV1"
+  }
 }

@@ -8,16 +8,24 @@ at `/` (`views/machines/runtime-v2/`, still named Runtime v2; `/machines/runtime
 a folder of TypeScript files whose entry, `main.ts`, exports the machine — written in Monaco (a model per file, XState's
 types; `projects/ProjectEditor.tsx`), loaded by the project loader (sucrase, relative imports resolved as on disk, bare
 imports only `xstate`; `projects/loader.ts`), drawn (Graph by ELK, Map, Linear) and run, seen from any of its actors.
+The header's trail links to a **folder's page** (`runtime-v2/FolderView.tsx`): its folders and projects as cards, each
+project's map drawn small, New folder made there. A project's own folders are real ones (empty ones kept, in every
+place): New folder / Rename folder / Delete folder in the Code tab's menu, New file asks which folder.
 
-- **Projects** (`views/machines/projects/`): the **shipped examples** are folders, `examples/<id>/`
-  (`project.json` + `.ts` files), type-checked by `tsc -b` (`examples/tsconfig.json`), read raw through
-  `import.meta.glob` (`shipped.ts`), read only; **My projects** are their clones in IndexedDB (database
-  `xstate-online-editor`; `projectStore.ts`, `idbBackend.ts`), autosaved. Routes: `/examples/<id>/<file>`,
-  `/projects/<id>/<file>`; the dev server answers a page load under `/examples/` with the app (`vite.config.ts`).
+- **Projects** (`views/machines/projects/`): **one tree in every place** (`projectPaths.ts`): folders at any depth
+  and projects — **a folder holding `project.json`** (`projectMeta.ts`: title, description, `origin`) — by path, a
+  project's id its path and its address (`/<place>/<path>/<file>`). The **shipped examples** are such a tree,
+  `examples/<folder>/<project>/` (`project.json` + `.ts` files), type-checked by `tsc -b` (`examples/tsconfig.json`),
+  read raw through `import.meta.glob` (`shipped.ts`), read only; **My projects** are the reader's, in IndexedDB
+  (database `xstate-online-editor` v2, `idbBackend.ts`; v1's records migrated, their old ids kept as aliases), autosaved.
+  Each writable place is a store of one kind (`projectSpace.ts`) over a storage of one interface (`spaceBackend.ts`),
+  so a project or a folder moves between places as it is (`transfer.ts`). Routes: `/examples/<path>/<file>`,
+  `/projects/<path>/<file>`; the dev server answers a page load under `/examples/` with the app (`vite.config.ts`).
 - **The Local folder** (dev only, **`yarn local`**): projects in a folder on disk (`XSTATE_EDITOR_DIR`, default
   `local-projects/`), read and saved through a handler `yarn local`'s dev server mounts under `/__xstate-online-editor/`
-  (`plugins/localProjectsStorage.ts`), live-reloaded when a file changes on disk; a third sidebar folder, routes
-  `/local/<id>/<file>`, and Clone asking where to. Never in `yarn dev`, Vitest or a build (the build fails if it is).
+  (`plugins/localProjectsStorage.ts`, the same tree on disk), live-reloaded when a file changes on disk; a third
+  sidebar place, routes `/local/<path>/<file>`, and Clone / Copy to / Move to asking which place. Never in `yarn dev`,
+  Vitest or a build (the build fails if it is).
   [`local-folder.md`](.claude/rules/local-folder.md) has the switch, the routes and the guards.
 - **localStorage** keys are `xstate-online-editor.*` (the boilerplate's own `app.language`, `app.theme`, `app.sidebar`).
 - **From the boilerplate** (react-mui-app-boilerplate-2026): the shell, the themes and Settings → Appearance, English

@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { cloneTitle, fileNameProblem, filesDiffer, orderedPaths, withDefaultExtension, withFile, without, withRenamed } from "./projectFiles";
+import {
+  emptyFolders,
+  folderNameProblem,
+  foldersDiffer,
+  projectFolders,
+  renamedIn,
+  withFolderRenamed,
+  withoutFolder,
+  cloneTitle,
+  fileNameProblem,
+  filesDiffer,
+  orderedPaths,
+  withDefaultExtension,
+  withFile,
+  without,
+  withRenamed,
+} from "./projectFiles";
 
 const files = { "main.ts": "m", "station.ts": "s", "lib/utils.ts": "u" };
 
@@ -9,8 +25,11 @@ describe("a project's file names", () => {
     for (const name of ["api.ts", "lib/deep/x.mts", "old.js", "x.mjs", "data.json", "  padded.ts  "]) expect(fileNameProblem(name, files), name).toBeNull();
     expect(fileNameProblem("", files)).toBe("empty");
     expect(fileNameProblem("   ", files)).toBe("empty");
-    for (const name of ["/abs.ts", "../up.ts", "a/../b.ts", "./x.ts", "a b.ts", "lib//x.ts", "ü.ts"]) expect(fileNameProblem(name, files), name).toBe("invalid");
-    for (const name of ["notes.md", "x", ".ts", "lib/.ts"]) expect(fileNameProblem(name, files), name).toBe("extension");
+    // As every place takes a name: nothing hidden, never node_modules (`projectPaths.ts`).
+    for (const name of ["/abs.ts", "../up.ts", "a/../b.ts", "./x.ts", "a b.ts", "lib//x.ts", "ü.ts", ".ts", "lib/.ts", ".env.ts", "node_modules/x.ts"]) {
+      expect(fileNameProblem(name, files), name).toBe("invalid");
+    }
+    for (const name of ["notes.md", "x", "lib/x."]) expect(fileNameProblem(name, files), name).toBe("extension");
     expect(fileNameProblem("project.json", files)).toBe("reserved");
     expect(fileNameProblem("agentic-state.json", files)).toBe("reserved");
     expect(fileNameProblem("station.ts", files)).toBe("taken");
@@ -64,5 +83,51 @@ describe("a clone's title", () => {
     expect(cloneTitle(["Starter (yours)", "Starter (yours 2)", "Other"], named)).toBe("Starter (yours 3)");
     // A gap is filled.
     expect(cloneTitle(["Starter (yours 2)"], named)).toBe("Starter (yours)");
+  });
+});
+
+describe("a project's own folders", () => {
+  const files = { "main.ts": "", "lib/utils.ts": "", "lib/guards/auth.ts": "" };
+
+  it("are those its files are in, those it keeps, and every one on the way", () => {
+    expect(projectFolders(Object.keys(files))).toEqual(["lib", "lib/guards"]);
+    expect(projectFolders(Object.keys(files), ["docs/drafts", "lib"])).toEqual(["docs", "docs/drafts", "lib", "lib/guards"]);
+    expect(projectFolders(["main.ts"])).toEqual([]);
+  });
+
+  it("are kept as what the files can't say: the empty ones, the deepest of each line", () => {
+    expect(emptyFolders(Object.keys(files), ["lib", "lib/guards"])).toEqual([]);
+    expect(emptyFolders(Object.keys(files), ["docs", "docs/drafts", "lib", "lib/guards", "lib/guards/old", "tests"])).toEqual(["docs/drafts", "lib/guards/old", "tests"]);
+    // A folder emptied of its files stays, kept now.
+    expect(emptyFolders(["main.ts"], projectFolders(Object.keys(files)))).toEqual(["lib/guards"]);
+    expect(foldersDiffer(["a"], ["a"])).toBe(false);
+    expect(foldersDiffer(["a"], ["b"])).toBe(true);
+    expect(foldersDiffer(undefined, [])).toBe(false);
+  });
+
+  it("go with their files", () => {
+    expect(withoutFolder(files, "lib/guards")).toEqual({ "main.ts": "", "lib/utils.ts": "" });
+    expect(withoutFolder(files, "lib")).toEqual({ "main.ts": "" });
+  });
+
+  it("are renamed with everything in them, a folder of a similar name left alone", () => {
+    expect(renamedIn("lib", "lib", "src")).toBe("src");
+    expect(renamedIn("lib/guards/auth.ts", "lib", "src")).toBe("src/guards/auth.ts");
+    expect(renamedIn("library/x.ts", "lib", "src")).toBe("library/x.ts");
+    expect(renamedIn("lib/utils.ts", "lib/guards", "lib/checks")).toBe("lib/utils.ts");
+    expect(withFolderRenamed({ ...files, "library/x.ts": "x" }, "lib", "src")).toEqual({ "main.ts": "", "src/utils.ts": "", "src/guards/auth.ts": "", "library/x.ts": "x" });
+  });
+
+  it("are named as files' folders are, never over a file or a folder there", () => {
+    const folders = projectFolders(Object.keys(files));
+    expect(folderNameProblem("", files, folders)).toBe("empty");
+    expect(folderNameProblem("Bad Name", files, folders)).toBe("invalid");
+    expect(folderNameProblem("node_modules", files, folders)).toBe("invalid");
+    expect(folderNameProblem("main.ts/x", files, folders)).toBe("invalid");
+    expect(folderNameProblem("lib", files, folders)).toBe("taken");
+    expect(folderNameProblem("main.ts", files, folders)).toBe("taken");
+    expect(folderNameProblem("project.json", files, folders)).toBe("taken");
+    expect(folderNameProblem("lib/new", files, folders)).toBeNull();
+    expect(folderNameProblem("docs/drafts", files, folders)).toBeNull();
   });
 });

@@ -1,24 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LOCAL_CHANGED_EVENT as SERVER_EVENT, LOCAL_PREFIX } from "../../../../plugins/localProjectsStorage.ts";
-import { fakeLocalFolder, FAKE_LOCAL_DIR } from "../../../test/fakeLocalFolder";
-import {
-  createLocalProject,
-  deleteLocalFiles,
-  deleteLocalProject,
-  listLocalProjects,
-  LOCAL_STORAGE_URL,
-  readLocalProject,
-  renameLocalProject,
-  writeLocalFile,
-} from "./localFolderClient";
-import { folderNameOf, LOCAL_CHANGED_EVENT } from "./localFolderStore";
+import { FAKE_LOCAL_DIR, fakeLocalFolder } from "../../../test/fakeLocalFolder";
+import { localFolderClient, localTree, LOCAL_STORAGE_URL, readLocalProject } from "./localFolderClient";
+import { createLocalFolderStore, LOCAL_CHANGED_EVENT } from "./localFolderStore";
 
 /*
   The Local folder's browser side: the client (`localFolderClient.ts`) over a stubbed `fetch` — each answer a result,
-  the server gone `down`, none thrown — and the store (`localFolderStore.ts`) over a pretend disk
-  (`src/test/fakeLocalFolder.ts`): loading, the down state, clones, writes of what differs, a write retried, and the
-  live reload — the reader's change on disk taken, the store's own not.
+  none thrown, the routes and constants the plugin's — and the store made over it (`localFolderStore.ts`) hearing the
+  dev server's events. The store itself, the same as My projects', is `projectSpace.test.ts`'.
 */
 
 afterEach(() => vi.unstubAllGlobals());
@@ -44,197 +34,79 @@ describe("the client", () => {
     expect(LOCAL_CHANGED_EVENT).toBe(SERVER_EVENT);
   });
 
-  it("lists and reads, as JSON from the same origin", async () => {
-    const calls = stubFetch({ status: 200, body: { dir: "/d", projects: [{ id: "a", files: ["main.ts"] }] } });
-    expect(await listLocalProjects()).toEqual({ kind: "projects", dir: "/d", projects: [{ id: "a", files: ["main.ts"] }] });
-    expect(calls[0].url).toBe("/__xstate-online-editor/projects");
-    stubFetch({ status: 200, body: { id: "a b", title: "A", files: { "main.ts": "x" } } });
-    expect(await readLocalProject("a b")).toEqual({ kind: "project", project: { id: "a b", title: "A", files: { "main.ts": "x" } } });
-    stubFetch({ status: 404, body: { error: "a: no such project" } });
-    expect(await readLocalProject("a")).toEqual({ kind: "missing" });
+  it("reads the tree and a project (its path one part of the address), as JSON from the same origin", async () => {
+    let calls = stubFetch({ status: 200, body: { dir: "/d", folders: ["team"], projects: [{ path: "team/a", meta: { title: "A" }, files: ["main.ts"] }] } });
+    expect(await localTree()).toEqual({ kind: "tree", dir: "/d", folders: ["team"], projects: [{ path: "team/a", meta: { title: "A" }, files: ["main.ts"] }] });
+    expect(calls[0].url).toBe("/__xstate-online-editor/tree");
+    calls = stubFetch({ status: 200, body: { path: "team/a", meta: { title: "A" }, files: { "main.ts": "m" } } });
+    expect(await readLocalProject("team/a")).toEqual({ kind: "project", project: { meta: { title: "A" }, files: { "main.ts": "m" } } });
+    expect(calls[0].url).toBe("/__xstate-online-editor/projects/team%2Fa");
+    // Its empty folders, when it has any.
+    stubFetch({ status: 200, body: { path: "team/a", meta: {}, files: { "main.ts": "m" }, folders: ["docs"] } });
+    expect(await readLocalProject("team/a")).toEqual({ kind: "project", project: { meta: {}, files: { "main.ts": "m" }, folders: ["docs"] } });
+    stubFetch({ status: 404, body: { error: "no" } });
+    expect(await readLocalProject("x")).toEqual({ kind: "missing" });
   });
 
-  it("writes as JSON, with its method, and says which answer it got: written, exists, refused (why), down", async () => {
-    const calls = stubFetch({ status: 201, body: { written: "lib/a.ts", created: true } });
-    expect(await writeLocalFile("p", "lib/a.ts", "text")).toEqual({ kind: "written", path: "lib/a.ts", created: true });
-    expect(calls[0].url).toBe("/__xstate-online-editor/files");
-    expect(calls[0].init?.method).toBe("PUT");
-    expect(new Headers(calls[0].init?.headers).get("Content-Type")).toBe("application/json");
-    expect(JSON.parse(String(calls[0].init?.body))).toEqual({ project: "p", path: "lib/a.ts", content: "text", overwrite: false });
-
-    stubFetch({ status: 409, body: { error: "there", exists: "a.ts" } });
-    expect(await writeLocalFile("p", "a.ts", "x")).toEqual({ kind: "exists", path: "a.ts" });
-    stubFetch({ status: 400, body: { error: "x.sh: only .ts, .tsx … files are written." } });
-    expect(await writeLocalFile("p", "x.sh", "x")).toEqual({ kind: "refused", message: "x.sh: only .ts, .tsx … files are written." });
-    stubFetch({ status: 500, body: "<html>oops</html>" });
-    expect(await writeLocalFile("p", "a.ts", "x")).toEqual({ kind: "refused", message: "The dev server answered 500." });
-    stubFetch("down");
-    expect(await writeLocalFile("p", "a.ts", "x")).toEqual({ kind: "down" });
-  });
-
-  it("makes, renames and deletes a project and deletes files — every one down when nothing answers, none throwing", async () => {
-    let calls = stubFetch({ status: 201, body: { created: "p" } });
-    expect(await createLocalProject("p", "P", { "main.ts": "m" })).toEqual({ kind: "created", id: "p" });
-    expect([calls[0].url, calls[0].init?.method]).toEqual(["/__xstate-online-editor/projects", "POST"]);
+  it("writes as JSON, each with its route and method, and says which answer it got: done, exists, missing, refused (why), down", async () => {
+    const calls = stubFetch({ status: 200, body: {} });
+    const client = localFolderClient;
+    for (const result of [
+      await client.createProject("team/a", { meta: { title: "A" }, files: { "main.ts": "m" }, folders: ["docs"] }),
+      await client.writeMeta("team/a", { title: "B" }),
+      await client.writeFile("team/a", "lib/x.ts", "x"),
+      await client.deleteFiles("team/a", ["lib/x.ts"]),
+      await client.writeFolders("team/a", ["lib"]),
+      await client.createFolder("drafts"),
+      await client.move("team/a", "drafts/a"),
+      await client.remove("drafts"),
+    ]) {
+      expect(result).toEqual({ kind: "done" });
+    }
+    expect(calls.map((call) => `${call.init?.method} ${call.url} ${String(call.init?.body)}`)).toEqual([
+      'POST /__xstate-online-editor/projects {"path":"team/a","meta":{"title":"A"},"files":{"main.ts":"m"},"folders":["docs"]}',
+      'PUT /__xstate-online-editor/meta {"path":"team/a","meta":{"title":"B"}}',
+      'PUT /__xstate-online-editor/files {"project":"team/a","path":"lib/x.ts","content":"x","overwrite":true}',
+      'DELETE /__xstate-online-editor/files {"project":"team/a","paths":["lib/x.ts"]}',
+      'PUT /__xstate-online-editor/project-folders {"project":"team/a","folders":["lib"]}',
+      'POST /__xstate-online-editor/folders {"path":"drafts"}',
+      'POST /__xstate-online-editor/moves {"from":"team/a","to":"drafts/a"}',
+      'DELETE /__xstate-online-editor/entries {"path":"drafts"}',
+    ]);
+    expect(calls.every((call) => new Headers(call.init?.headers).get("Content-Type") === "application/json")).toBe(true);
     stubFetch({ status: 409, body: { error: "taken" } });
-    expect(await createLocalProject("p", "P", {})).toEqual({ kind: "exists", id: "p" });
-    calls = stubFetch({ status: 200, body: {} });
-    expect(await renameLocalProject("p", "Q")).toEqual({ kind: "done" });
-    expect(await deleteLocalProject("p")).toEqual({ kind: "done" });
-    expect(await deleteLocalFiles("p", ["a.ts"])).toEqual({ kind: "done" });
-    expect(calls.map((call) => `${call.init?.method} ${call.url}`)).toEqual(["PATCH /__xstate-online-editor/projects/p", "DELETE /__xstate-online-editor/projects/p", "DELETE /__xstate-online-editor/files"]);
+    expect(await client.createFolder("drafts")).toEqual({ kind: "exists" });
+    stubFetch({ status: 404, body: { error: "gone" } });
+    expect(await client.move("a", "b")).toEqual({ kind: "missing" });
     stubFetch({ status: 403, body: { error: "Origin https://x may not use the local folder's storage." } });
-    expect(await deleteLocalProject("p")).toEqual({ kind: "refused", message: "Origin https://x may not use the local folder's storage." });
+    expect(await client.remove("a")).toEqual({ kind: "refused", message: "Origin https://x may not use the local folder's storage." });
+    stubFetch({ status: 500, body: "<html>" });
+    expect(await client.remove("a")).toEqual({ kind: "refused", message: "The dev server answered 500." });
     stubFetch("down");
-    for (const result of await Promise.all([listLocalProjects(), readLocalProject("p"), createLocalProject("p", "P", {}), renameLocalProject("p", "Q"), deleteLocalProject("p"), deleteLocalFiles("p", ["a"])])) {
+    for (const result of await Promise.all([client.tree(), client.read("a"), client.createFolder("a"), client.move("a", "b"), client.remove("a"), client.writeFile("a", "b.ts", "")])) {
       expect(result).toEqual({ kind: "down" });
     }
   });
 
-  it("takes a dev server without the handler (plain yarn dev answers its HTML) for a refusal, not a list", async () => {
+  it("takes a dev server without the handler (plain yarn dev answers its HTML) for a refusal, not a tree", async () => {
     stubFetch({ status: 200, body: "<!doctype html><html></html>" });
-    expect(await listLocalProjects()).toEqual({ kind: "refused", message: "The dev server has no Local folder: is it yarn local?" });
+    expect(await localTree()).toEqual({ kind: "refused", message: "The dev server has no Local folder: is it yarn local?" });
   });
 });
 
-describe("the store", () => {
-  const STARTER = { title: "Starter", files: { "main.ts": "export const machine = 1;\n", "lib/a.ts": "a" } };
-
-  it("loads every project with its files, by id, and says where the folder is", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER, bare: { files: { "main.ts": "b" } } } });
-    expect(local.store.snapshot().connection).toBe("loading");
-    await local.store.ready;
-    expect(local.store.loaded).toBe(true);
-    expect(local.store.snapshot()).toMatchObject({ dir: FAKE_LOCAL_DIR, connection: "ok", problem: undefined });
-    expect(local.store.list().map(({ id, title, files }) => ({ id, title, files }))).toEqual([
-      { id: "bare", title: "bare", files: { "main.ts": "b" } },
-      { id: "starter", title: "Starter", files: STARTER.files },
-    ]);
+describe("the store made over it", () => {
+  it("is a place's store over the client, hearing the dev server's events", async () => {
+    stubFetch({ status: 200, body: { dir: FAKE_LOCAL_DIR, folders: [], projects: [] } });
+    const listeners: Record<string, (data: unknown) => void> = {};
+    const space = createLocalFolderStore(undefined, { on: (event, listener) => void (listeners[event] = listener) });
+    await space.ready;
+    expect(space.snapshot()).toMatchObject({ dir: FAKE_LOCAL_DIR, connection: "ok" });
+    expect(Object.keys(listeners).sort()).toEqual([LOCAL_CHANGED_EVENT, "vite:ws:connect"].sort());
   });
 
-  it("is down when nothing answers, and loads on refresh once the server is back", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER } });
-    local.setDown(true);
+  it("is the same store the pretend disk turns on in a test", async () => {
+    const local = fakeLocalFolder({ projects: { starter: { title: "S", files: { "main.ts": "m" } } } });
     await local.store.ready;
-    expect(local.store.snapshot()).toMatchObject({ connection: "down", projects: [] });
-    local.setDown(false);
-    await local.store.refresh();
-    expect(local.store.snapshot().connection).toBe("ok");
-    expect(local.store.list().map((project) => project.id)).toEqual(["starter"]);
-  });
-
-  it("clones into a folder named after the example — the next free name when it is taken — or answers null", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER } });
-    await local.store.ready;
-    // A folder of that name that is no project: the server says it exists.
-    local.disk.set("starter-2", { files: {} });
-    const made = await local.store.create({ title: "Starter (yours)", files: { "main.ts": "m" }, origin: { exampleId: "starter", files: { "main.ts": "m" } } });
-    expect(made).toMatchObject({ id: "starter-3", title: "Starter (yours)", files: { "main.ts": "m" }, diskRevision: 0 });
-    expect(local.calls).toEqual(["create starter-2", "create starter-3"]);
-    expect(local.disk.get("starter-3")).toEqual({ title: "Starter (yours)", files: { "main.ts": "m" } });
-    local.setDown(true);
-    expect(await local.store.create({ title: "T", files: {}, origin: { exampleId: null, files: {} } })).toBeNull();
-    expect(local.store.snapshot().connection).toBe("down");
-    expect(folderNameOf("Starter: states, a guard (yours 2)")).toBe("starter-states-a-guard-yours-2");
-    expect(folderNameOf("שלום")).toBe("project");
-  });
-
-  it("writes only what differs from the disk — a file changed, one new, one gone, the title — in the list before it is written", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER } });
-    await local.store.ready;
-    const firstSeen: unknown[] = [];
-    local.store.subscribe(() => firstSeen.push(local.calls.length === 0 ? local.store.get("starter") : undefined));
-    await local.store.update("starter", { files: { "main.ts": "export const machine = 2;\n", "lib/b.ts": "b" }, title: "Mine" });
-    expect(firstSeen[0]).toMatchObject({ title: "Mine", files: { "main.ts": "export const machine = 2;\n", "lib/b.ts": "b" } });
-    expect(local.calls).toEqual(["rename starter", "write starter/main.ts", "write starter/lib/b.ts", "delete starter/lib/a.ts"]);
-    expect(local.disk.get("starter")).toEqual({ title: "Mine", files: { "main.ts": "export const machine = 2;\n", "lib/b.ts": "b" } });
-    expect(local.store.get("starter")?.diskRevision).toBe(0);
-  });
-
-  it("keeps a write the server didn't take, says why, and sends it with the next change or a refresh", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER } });
-    await local.store.ready;
-    local.setDown(true);
-    await local.store.update("starter", { files: { ...STARTER.files, "main.ts": "typed while down" } });
-    expect(local.store.snapshot().connection).toBe("down");
-    expect(local.store.get("starter")?.files["main.ts"]).toBe("typed while down");
-    local.setDown(false);
-    await local.store.refresh();
-    // The store's own unsaved change is not taken for one on disk, and is sent.
-    await vi.waitFor(() => expect(local.disk.get("starter")?.files["main.ts"]).toBe("typed while down"));
-    expect(local.store.get("starter")?.diskRevision).toBe(0);
-    expect(local.store.snapshot()).toMatchObject({ connection: "ok", problem: undefined });
-
-    // Refused: the reason is the problem, until a write goes through.
-    local.disk.delete("starter");
-    await local.store.update("starter", { files: { ...STARTER.files, "main.ts": "again" } });
-    expect(local.store.snapshot().problem).toBe("starter: no such project in the local folder.");
-  });
-
-  it("takes a change on disk (the dev server's event): new files, counted in diskRevision — and not its own writes", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER } });
-    await local.store.ready;
-    const seen: number[] = [];
-    local.store.subscribe(() => seen.push(local.store.get("starter")?.diskRevision ?? -1));
-
-    // Its own write, then the event a server without echo suppression would send: nothing taken.
-    await local.store.update("starter", { files: { ...STARTER.files, "main.ts": "ours" } });
-    local.emit(LOCAL_CHANGED_EVENT, { project: "starter", paths: ["main.ts"] });
-    await local.store.reloadProject("starter");
-    expect(local.store.get("starter")?.diskRevision).toBe(0);
-
-    // Someone else's.
-    local.changeOnDisk("starter", { ...STARTER.files, "main.ts": "theirs" }, "Retitled");
-    await vi.waitFor(() => expect(local.store.get("starter")?.diskRevision).toBe(1));
-    expect(local.store.get("starter")).toMatchObject({ title: "Retitled", files: { "main.ts": "theirs" } });
-    expect(seen.at(-1)).toBe(1);
-
-    // A project made on disk joins; one deleted there goes.
-    local.changeOnDisk("fresh", { "main.ts": "f" });
-    await vi.waitFor(() => expect(local.store.list().map((project) => project.id)).toEqual(["fresh", "starter"]));
-    local.changeOnDisk("fresh", null);
-    await vi.waitFor(() => expect(local.store.list().map((project) => project.id)).toEqual(["starter"]));
-    // An event that names no project is let be.
-    local.emit(LOCAL_CHANGED_EVENT, null);
-    local.emit(LOCAL_CHANGED_EVENT, { paths: [] });
-  });
-
-  it("reads again after a change of the page's queued behind a read, so its newer edit isn't overwritten", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER } });
-    await local.store.ready;
-    local.disk.get("starter")!.files["lib/a.ts"] = "theirs";
-    const reading = local.store.reloadProject("starter");
-    // The page's edit lands while the read is out.
-    const saving = local.store.update("starter", { files: { ...STARTER.files, "main.ts": "mine" } });
-    await Promise.all([reading, saving]);
-    await vi.waitFor(() => expect(local.store.get("starter")?.diskRevision).toBe(1));
-    expect(local.disk.get("starter")?.files).toEqual({ "main.ts": "mine", "lib/a.ts": "theirs" });
-    expect(local.store.get("starter")?.files).toEqual({ "main.ts": "mine", "lib/a.ts": "theirs" });
-  });
-
-  it("deletes a project, and puts it back when the server didn't", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER, other: { files: { "main.ts": "o" } } } });
-    await local.store.ready;
-    await local.store.remove("other");
-    expect(local.disk.has("other")).toBe(false);
-    expect(local.store.list().map((project) => project.id)).toEqual(["starter"]);
-    local.setDown(true);
-    await local.store.remove("starter");
-    expect(local.store.list().map((project) => project.id)).toEqual(["starter"]);
-  });
-
-  it("reads everything again when the dev server's socket is back after being down — not on its first connect", async () => {
-    const local = fakeLocalFolder({ projects: { starter: STARTER } });
-    await local.store.ready;
-    const refresh = vi.spyOn(local.store, "refresh");
-    local.emit("vite:ws:connect");
-    expect(refresh).not.toHaveBeenCalled();
-    local.setDown(true);
-    await local.store.reloadProject("starter");
-    expect(local.store.snapshot().connection).toBe("down");
-    local.setDown(false);
-    local.emit("vite:ws:connect");
-    expect(refresh).toHaveBeenCalledTimes(1);
-    await vi.waitFor(() => expect(local.store.snapshot().connection).toBe("ok"));
+    expect(local.store.snapshot()).toMatchObject({ dir: FAKE_LOCAL_DIR, connection: "ok", folders: [] });
   });
 });

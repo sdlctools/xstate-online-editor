@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import { useState, type MouseEvent, type ReactNode, type SyntheticEvent } from "react";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
@@ -52,10 +52,23 @@ export type IconActionProps = {
 };
 
 /**
+ * Focus handed back to the action by a menu or a dialog closing: it comes from inside one (a menu item, the dialog's
+ * field), from an element already removed with it, or from nowhere. A Tab from a neighbour comes from that neighbour.
+ */
+function isFocusReturned(event: SyntheticEvent): boolean {
+  if (!(event.nativeEvent instanceof FocusEvent)) return false;
+  const from = event.nativeEvent.relatedTarget;
+  if (!(from instanceof Element) || !from.isConnected) return true;
+  return from.closest('[role="menu"], [role="dialog"], [role="alertdialog"]') !== null;
+}
+
+/**
  * **An icon-only action**: a small `IconButton` under its tooltip,
  * named by the tooltip's words. It always sits in an inline-flex `span`, so a
  * **disabled** action still shows its tooltip . `pressed` makes it a toggle (a "show
  * details" switch); `link` makes it a link (a row's Open).
+ * The tooltip shows on hover and on keyboard focus, but not when a closing menu or dialog gives the focus back: it
+ * would stay up, covering the actions around it, until the focus moved on.
  */
 function IconAction({
   label,
@@ -75,8 +88,17 @@ function IconAction({
   const { direction } = useTheme();
   const rtl = direction === "rtl";
   const placement = tooltipPlacement === "start" ? (rtl ? "right" : "left") : tooltipPlacement === "end" ? (rtl ? "left" : "right") : tooltipPlacement;
+  const [tooltipOpen, setTooltipOpen] = useState(false);
   return (
-    <Tooltip title={label} placement={placement}>
+    <Tooltip
+      title={label}
+      placement={placement}
+      open={tooltipOpen}
+      onOpen={(event) => {
+        if (!isFocusReturned(event)) setTooltipOpen(true);
+      }}
+      onClose={() => setTooltipOpen(false)}
+    >
       {/* The button is named (below); the tooltip would name this span too — a plain span may carry no name (ARIA
           1.2), and one outside a landmark reads as stray content. The child's props win over the tooltip's. */}
       <Box component="span" aria-label={undefined} sx={{ display: "inline-flex", flexShrink: 0 }}>

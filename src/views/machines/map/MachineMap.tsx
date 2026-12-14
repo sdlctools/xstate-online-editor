@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import { FullScreenDialog } from "../../../design-system/components/dialogs";
 import { ActionBar, IconAction } from "../../../design-system/components/toolbars";
-import { ForceLTR, MONOSPACE_FONT_FAMILY, paletteVar } from "../../../design-system/theme";
+import { ForceLTR, MONOSPACE_FONT_FAMILY } from "../../../design-system/theme";
 import type { Chart } from "../playground/chartModel";
 import {
   MAP_DX,
@@ -41,6 +41,7 @@ import {
   type MapLayout,
   type MapView,
 } from "./machineMap";
+import { drawingSx } from "./mapStyle";
 import { edgeText, eventLeadingTo, linkTexts, type MachineLink, type MachineTree, type MachineTreeNode } from "./machineTree";
 
 /**
@@ -79,38 +80,6 @@ import { edgeText, eventLeadingTo, linkTexts, type MachineLink, type MachineTree
  * every scale (`non-scaling-stroke`); dots and labels scale with the drawing. The drawing is a diagram: it stays left
  * to right under Hebrew (`ForceLTR`).
  */
-
-/** The drawing's look, for every `<svg>` it is drawn in: the theme's colours. */
-const drawingSx = (theme: Theme) => {
-  const c = (key: string) => paletteVar(theme, key);
-  return {
-    display: "block",
-    fill: "none",
-    strokeLinecap: "round",
-    strokeLinejoin: "round",
-    "& .map-tree": { stroke: c("text.secondary") },
-    "& .map-link": { stroke: c("text.disabled") },
-    "& .map-trail": { stroke: c("primary.main") },
-    "& .map-ring": { stroke: c("text.secondary") },
-    "& .map-plain": { stroke: c("background.paper") },
-    "& .map-visited": { stroke: c("text.secondary") },
-    "& .map-active": { stroke: c("primary.main") },
-    "& .map-label": {
-      fill: c("text.primary"),
-      // A halo in the paper colour, painted under the glyphs, so a label stays legible where it crosses a line.
-      stroke: c("background.paper"),
-      strokeWidth: 1,
-      paintOrder: "stroke",
-    },
-    "& .map-label-active": { fill: c("primary.main"), fontWeight: 700 },
-    "& .map-label-live": { fill: c("primary.main"), textDecoration: "underline" },
-    "& .map-edge-label": { fill: c("text.secondary"), stroke: c("background.paper"), strokeWidth: 0.8, paintOrder: "stroke" },
-    "& .map-hit": { cursor: "pointer", outline: "none" },
-    "& .map-hit:hover .map-label": { fill: c("primary.main") },
-    "& .map-hit:focus-visible .map-target": { stroke: c("primary.main"), strokeWidth: 0.8 },
-    "& .map-here": { fill: c("primary.main"), stroke: c("background.paper") },
-  };
-};
 
 /** How far a pointer may travel and still be a click rather than a drag. */
 const CLICK_SLOP_PX = 4;

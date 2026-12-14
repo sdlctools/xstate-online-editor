@@ -54,6 +54,8 @@ export type TextInputFieldProps = {
    * the arrows only; the host still judges what is typed. Absent, none.
    */
   numberBounds?: { min?: number; max?: number; step?: number | "any" };
+  /** Focused when it mounts: the one field of a dialog that asks for it (a name). Absent, not. */
+  autoFocus?: boolean;
   /** On the input. */
   testId: string;
 };
@@ -82,6 +84,7 @@ function TextInputField({
   autoComplete,
   end,
   numberBounds,
+  autoFocus = false,
   testId,
 }: TextInputFieldProps) {
   const lines = rows !== undefined && rows > 0 ? { minRows: rows, maxRows: rows * 2 } : { minRows: 2, maxRows: 6 };
@@ -97,6 +100,7 @@ function TextInputField({
       required={required}
       id={id}
       type={type}
+      autoFocus={autoFocus}
       size="small"
       fullWidth
       {...(multiline ? { multiline: true, ...lines } : {})}

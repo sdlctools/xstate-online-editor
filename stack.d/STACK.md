@@ -1,6 +1,7 @@
 # Stack: xstate-online-editor
 
-Written by /stack:survey on 2026-12-15 from development at e6ddb1d.
+Written by /stack:survey on 2026-12-15 from development at e6ddb1d, surveyed again on 2026-12-16 from development at
+bb2aec6.
 
 ## What it is
 
@@ -14,12 +15,23 @@ on disk. There is no database, queue or other service. The one process is the Vi
 
 ## Project type
 
-| | Value | Evidence |
-| -- | -- | -- |
-| Repo layout | `single` | no `.gitmodules`, and no nested repos. One app (`src/`), plus `plugins/` (the dev server's Local folder handler) and `examples/` (the shipped projects, type-checked by `tsc -b`) |
-| Run pattern | `vite-spa` | one Vite dev server, and no backend of its own. The Local folder's storage is a Vite plugin inside that server, not a separate process |
+The repo layout is `single`: there is no `.gitmodules` and no nested repo, so there are no members (`stack.d/stack.conf`
+records `MEMBERS=none`). It holds one app (`src/`), plus `plugins/` (the dev server's Local folder handler) and
+`examples/` (the shipped projects, type-checked by `tsc -b`).
 
-Members: none
+The run pattern is `vite-spa`: one Vite dev server and no backend of its own. The Local folder's storage is a Vite
+plugin inside that server, not a separate process.
+
+## Branches
+
+Features merge into `development` (the base), and `main` is what is released (production); `stack.d/stack.conf`
+records them. Read from the repo, not asked: origin's default branch is `development`; `cut-release.yml` cuts
+`release/v<next>` from `development` and opens its draft pull request into `main`; `release.yml` tags and releases on
+every push to `main` and opens the back-merge pull request `main` → `development`. jira-sdlc's `.jst/jira-sdlc-tools.env`
+(`DEFAULT_BASE_BRANCH=development`, `PRODUCTION_BRANCH=main`) says the same; `stack.conf` is now the record.
+
+Hotfixes: `hotfix/<name>` is cut from `main` and its pull request goes into `main`; the merge is a patch release
+(`release.yml` tags it), merged back into `development` by the back-merge pull request.
 
 ## Components
 
@@ -131,7 +143,20 @@ none.
   use the Local folder (copied in) or Clone from the examples.
 - `.jst/` is untracked in the main checkout (`jira-sdlc-tools.env` is meant to be committed, and its `.gitignore`
   keeps the `.local.env` out). That is the host's, and it is outside this stack.
+- The repo's own release workflows (`cut-release.yml`, `release.yml`) are not the stack plugin's: they name
+  `development` and `main` themselves and don't read `stack.d/stack.conf`. They agree with it today. `release.yml`
+  releases a push to `main` only when `package.json`'s version isn't tagged yet, so a hotfix's branch bumps the patch
+  version itself for its merge to be released.
+
+## Release
+
+`/stack:release` hasn't run here. Until it does, `stack.d/stack.conf` holds the survey's defaults: `RELEASE_BUMP=minor`
+and `RELEASE_MEMBERS=none` (a single repo has no member to release). The repo's own Cut release asks the bump each time
+(patch, minor or major). No release credential beyond the workflows' built-in `GITHUB_TOKEN`.
 
 ## Changes
 
 - 2026-12-15 /stack:survey: written.
+- 2026-12-16 /stack:survey: surveyed again for stack contract 4: `stack.d/stack.conf` added (members, branches,
+  release defaults), the *Members* line moved there, *Branches* and *Release* added. Nothing else in the repo changed
+  since the first survey, so every decision stands.

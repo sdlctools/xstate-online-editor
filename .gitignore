@@ -33,3 +33,7 @@ coverage
 
 # The Local folder's projects (`yarn local`, XSTATE_EDITOR_DIR's default)
 local-projects/
+local-projects.copying/
+
+# ./stack's PID files and logs in the main checkout (an instance's are in its home)
+.stack/

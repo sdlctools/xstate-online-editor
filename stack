@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# stack-contract: 4
+# stack: xstate-online-editor's stack, in the main checkout or as instance N, a running copy of a checkout (an issue's
+# worktree, a playground, a job's environment). One service: the Vite dev server with the Local folder on (`yarn local`).
+#
+#   ./stack start     [--instance N|auto [--kind issue|job]]  prepare the checkout, start the dev server, wait until it
+#                                      answers; an instance ends with {"instance": N, "urls": {…}} on stdout
+#   ./stack stop      [--instance N|auto]   stop the dev server (files stay)
+#   ./stack teardown  --instance N|auto     remove what instance N made (its logs stay) and free N; refuses while the
+#                                      dev server runs. stop and teardown also run in the main checkout, for an
+#                                      orphan's N (its checkout gone), never for another existing checkout's
+#   ./stack status    [--instance N|auto]   its first line names the instance, then whether it runs and answers
+#   ./stack bootstrap [--instance N|auto [--kind issue|job]]  prepare the checkout (node_modules, local-projects/)
+#                                      only; an instance first records N as this checkout's (its owner file)
+#
+# --instance auto: the N this checkout holds; in one that holds none, start and bootstrap take the lowest free N of
+# --kind's range (ISSUE_RANGE, JOB_RANGE) and record it. Stack contract 4: ./stack hands out its own numbers.
+#
+# The main checkout's verbs (stack.d/main.sh, generic: the hooks below are this app's part):
+#   ./stack clone <name> [--base <b>]  a playground: playground/<name>, its worktree, its instance bootstrapped
+#   ./stack discard <name> [--confirm] remove it; refused (exit 3) while it holds unpushed work
+#   ./stack update                     ff-only pull, install what changed, restart what needs it
+#
+# The values: stack.d/resources.conf; the members and branches: stack.d/stack.conf. The helpers: stack.d/lib.sh.
+# Instance N has its dev server on PORT_BASE + (N - 1) x PORTS_PER_INSTANCE; the main checkout's on MAIN_WEB_PORT.
+# An instance's Local folder is the checkout's own local-projects/ (XSTATE_EDITOR_DIR set by the stack), copied once
+# from the main checkout's; the main checkout's dev server keeps whatever XSTATE_EDITOR_DIR the person sets.
+# Instance N's home (PID files, logs, its owner file) is STACK_INSTANCE_HOME, else ~/.local/state/<NAME_PREFIX>/iN.
+# The main checkout (local-projects/ to copy) is STACK_MAIN_CHECKOUT, else the repository's main worktree.
+# Exit 0 done; 1 a step failed; 2 refused before touching anything (a full range too); 3 teardown while the dev server
+# runs, or a bootstrap's N is another checkout's.
+
+set -euo pipefail
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+# shellcheck source=stack.d/lib.sh
+. "$HERE/stack.d/lib.sh"
+read_conf "$HERE/stack.d/resources.conf"
+STATE_DIR=$HOME/.local/state/$NAME_PREFIX
+
+usage() { log "usage: ./stack <start|stop|teardown|status|bootstrap> [--instance N|auto [--kind issue|job]] | <clone|discard> <name> | update"; exit 2; }
+VERB=${1:-}
+[ -n "$VERB" ] || usage
+shift
+INSTANCE="" KIND="" ARGS=() IN_MAIN=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    --instance) [ $# -ge 2 ] || usage; INSTANCE=$2; shift 2 ;;
+    --kind) [ $# -ge 2 ] || usage; KIND=$2; shift 2 ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
+done
+case $VERB in clone | discard | update) ;; *) [ ${#ARGS[@]} = 0 ] || usage ;; esac
+[ -z "$KIND" ] || [ "$INSTANCE" = auto ] || refuse "--kind goes with --instance auto"
+check_ranges
+
+# Node 24 and Yarn classic from fnm: a caller may run this with a small PATH (NODE_BIN overrides).
+NODE_BIN=${NODE_BIN:-$HOME/.local/share/fnm/aliases/default/bin}
+export PATH="$NODE_BIN:$PATH"
+NODE_MAJOR=24
+# An instance's Local folder, relative to the checkout (the stack's choice: the worktree's own, whatever the shell or
+# an env file says; Vite's loadEnv lets the process environment win).
+LOCAL_DIR=local-projects
+
+if [ -n "$INSTANCE" ]; then
+  MAIN=${STACK_MAIN_CHECKOUT:-$(main_worktree "$HERE")}
+  real_dir "$MAIN" || refuse "the main checkout $MAIN is missing"
+  [ "$(readlink -f "$MAIN")" != "$HERE" ] || IN_MAIN=1
+  if [ "$INSTANCE" = auto ]; then
+    # This checkout's N: the one it holds; start and bootstrap take one when it holds none (never the main checkout).
+    [ -z "${STACK_INSTANCE_HOME+x}" ] || refuse "--instance auto with STACK_INSTANCE_HOME set: a caller that sets the home names its N"
+    INSTANCE=$(held_instance "$HERE") || exit $?
+    if [ -z "$INSTANCE" ]; then
+      case $VERB in
+        start | bootstrap)
+          [ -z "$IN_MAIN" ] || refuse "this is the main checkout: an instance runs from another checkout"
+          INSTANCE=$(auto_instance "$KIND" "$HERE") || exit $? ;;
+        status) printf 'instance: none\n'; exit 1 ;;
+        *) log "this checkout holds no instance: nothing to $VERB"; exit 0 ;;
+      esac
+    fi
+  fi
+  # An N outside the ranges whose home still has an owner is kept until its teardown.
+  [[ $INSTANCE =~ ^[1-9][0-9]{0,3}$ ]] \
+    && { in_ranges "$INSTANCE" || [ -f "${STACK_INSTANCE_HOME:-$STATE_DIR/i$INSTANCE}/owner" ]; } \
+    || refuse "--instance must be auto, or in ISSUE_RANGE $ISSUE_RANGE, PLAYGROUND_RANGE $PLAYGROUND_RANGE, JOB_RANGE $JOB_RANGE or TRIAL_RANGE $TRIAL_RANGE (got '$INSTANCE')"
+  if [ -n "${STACK_INSTANCE_HOME+x}" ]; then
+    real_dir "$STACK_INSTANCE_HOME" || refuse "STACK_INSTANCE_HOME is set but missing, empty or a symlink"
+    HOME_DIR=$STACK_INSTANCE_HOME
+  else
+    HOME_DIR=$STATE_DIR/i$INSTANCE
+  fi
+  # The main checkout runs no instance, but stops and tears down an orphan's (its checkout gone: discard's, or by
+  # hand), never another existing checkout's (refuse_others).
+  if [ -n "$IN_MAIN" ]; then
+    case $VERB in
+      stop | teardown) ;;
+      *) refuse "this is the main checkout: an instance runs from another checkout (stop and teardown of an orphan's excepted)" ;;
+    esac
+  fi
+  WEB_PORT=$((PORT_BASE + (INSTANCE - 1) * PORTS_PER_INSTANCE))
+else
+  [ "$VERB" != teardown ] || refuse "teardown is for an instance (--instance N|auto); the main checkout keeps its files"
+  HOME_DIR=$HERE/.stack
+  MAIN=$HERE
+  WEB_PORT=$MAIN_WEB_PORT
+fi
+RUN=$HOME_DIR/run
+LOGS=$HOME_DIR/logs
+WEB_URL=http://127.0.0.1:$WEB_PORT
+
+# --- the steps -----------------------------------------------------------------------------------
+
+check_host() {
+  local missing="" v
+  if [ -x "$NODE_BIN/node" ]; then
+    v=$("$NODE_BIN/node" --version 2>/dev/null || true)
+    [[ $v == "v$NODE_MAJOR."* ]] || missing+=" node $NODE_MAJOR (found ${v:-none}: fnm install $NODE_MAJOR && fnm default $NODE_MAJOR)"
+  else
+    missing+=" node (fnm install $NODE_MAJOR && fnm default $NODE_MAJOR)"
+  fi
+  if [ -x "$NODE_BIN/yarn" ]; then
+    v=$("$NODE_BIN/yarn" --version 2>/dev/null || true)
+    [[ $v == 1.* ]] || missing+=" yarn classic 1.x (found ${v:-none}: npm install -g yarn@1.22.22)"
+  else
+    missing+=" yarn (npm install -g yarn@1.22.22)"
+  fi
+  for tool in curl ss setsid; do command -v "$tool" >/dev/null || missing+=" $tool"; done
+  [ -z "$missing" ] || { log "NOT DONE:$missing missing (Node and Yarn through fnm, NODE_BIN overrides its path; curl, iproute2, util-linux)"; return 1; }
+}
+
+make_home() { mkdir -p "$RUN" "$LOGS"; chmod 700 "$HOME_DIR"; }
+
+# The checkout's own node_modules, from Yarn's offline cache when it can (STACK.md: Vite's pre-bundle cache lives in
+# node_modules/.vite, and a branch's lockfile change must not reach the main checkout). Yarn itself skips an install
+# that is already up to date (.yarn-integrity).
+node_modules() {
+  ( cd "$HERE" && yarn install --frozen-lockfile --prefer-offline --non-interactive --silent ) >&2
+  log "node_modules: up to date"
+}
+
+# An instance's Local folder: the main checkout's local-projects/ copied in once (never linked: a branch's writes must
+# not reach the person's files). No folder there: the dev server makes an empty one.
+copy_local_projects() {
+  [ "$MAIN" != "$HERE" ] || return 0
+  if [ -e "$HERE/$LOCAL_DIR" ]; then return 0; fi
+  if [ ! -d "$MAIN/$LOCAL_DIR" ]; then log "$LOCAL_DIR: the main checkout has none; the dev server makes an empty one"; return 0; fi
+  rm -rf -- "$HERE/$LOCAL_DIR.copying"
+  cp -a "$MAIN/$LOCAL_DIR" "$HERE/$LOCAL_DIR.copying" && mv "$HERE/$LOCAL_DIR.copying" "$HERE/$LOCAL_DIR"
+  log "$LOCAL_DIR: copied from the main checkout"
+}
+
+start_web() {
+  if ! alive web && listening "$WEB_PORT"; then
+    log "port $WEB_PORT is taken by another process: ss -ltnp 'sport = :$WEB_PORT'"
+    return 1
+  fi
+  if [ "$MAIN" != "$HERE" ]; then
+    launch web "$HERE" env XSTATE_EDITOR_DIR="$LOCAL_DIR" yarn local --host 127.0.0.1 --port "$WEB_PORT" --strictPort
+  else
+    launch web "$HERE" yarn local --host 127.0.0.1 --port "$WEB_PORT" --strictPort
+  fi
+}
+
+# Up when the app answers and the Local folder's storage is mounted.
+wait_web() {
+  wait_http web "$WEB_URL/" 200
+  wait_http web "$WEB_URL/__xstate-online-editor/tree" 200
+}
+
+answers() { [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 "$1" 2>/dev/null || true)" = 200 ]; }
+
+refuse_while_running() {
+  if alive web; then log "refused: web still runs (pid $(pid_of web)): stop it first"; exit 3; fi
+}
+
+# N is freed last: the owner file goes after everything else. The checkout's node_modules/ and local-projects/ are
+# the checkout's (the person's edits in the Local folder among them): they go with it, not here.
+remove_home() { rm -rf -- "$RUN"; rm -f -- "$HOME_DIR/owner"; log "teardown: done, instance $INSTANCE is free (logs kept in $LOGS)"; }
+
+# Another existing checkout's N is never torn down from here; an orphan's (its checkout gone) is, from anywhere.
+refuse_others() {
+  local owner
+  owner=$(head -1 "$HOME_DIR/owner" 2>/dev/null || true)
+  if [ -n "$owner" ] && [ -d "$owner" ] && [ "$(readlink -f "$owner")" != "$(this_checkout "$HERE")" ]; then
+    refuse "instance $INSTANCE is $owner's (its owner file): tear it down there"
+  fi
+}
+
+# --- update's hooks (stack.d/main.sh asks them): this app's one service, the dev server ---------------------------
+SERVICES="web"
+# Vite hot-reloads the code and restarts itself on vite.config.ts, plugins/ and .env.local-folder; only a dependency
+# change needs a restart, after yarn install.
+update_needs() { grep -qE '^(package\.json|yarn\.lock)$' <<<"$2" && echo web; return 0; }
+update_install() {
+  grep -qE '^(package\.json|yarn\.lock)$' <<<"$2" || return 0
+  ( cd "$HERE" && yarn install --frozen-lockfile --prefer-offline --non-interactive --silent ) >&2 && log "  yarn install"
+}
+update_migrate() { return 0; }          # no data of its own (My projects are in the browser, the Local folder on disk)
+update_running() { alive "$1"; }
+update_busy() { echo idle; return 0; }  # a dev server holds no work a restart would kill
+update_restart() { make_home && stop_svc web && start_web && wait_web; }
+
+# --- the verbs -----------------------------------------------------------------------------------
+
+case $VERB in
+  clone | discard | update)
+    # shellcheck source=stack.d/main.sh
+    . "$HERE/stack.d/main.sh"
+    main_verb "$VERB" "${ARGS[@]}"
+    exit $?
+    ;;
+  bootstrap)
+    [ -z "$INSTANCE" ] || own_instance "$HOME_DIR" "$INSTANCE" "$HERE"
+    step "Check the host" check_host
+    step "Make the home" make_home
+    step "Prepare node_modules" node_modules
+    step "Copy the Local folder" copy_local_projects
+    ;;
+  start)
+    [ -z "$INSTANCE" ] || own_instance "$HOME_DIR" "$INSTANCE" "$HERE"
+    step "Check the host" check_host
+    step "Make the home" make_home
+    step "Prepare node_modules" node_modules
+    step "Copy the Local folder" copy_local_projects
+    step "Start the dev server" start_web
+    step "Wait for the dev server" wait_web
+    [ -z "$INSTANCE" ] || printf '{"instance": %s, "urls": {"web app": "%s"}}\n' "$INSTANCE" "$WEB_URL"
+    ;;
+  stop)
+    [ -z "$IN_MAIN" ] || refuse_others
+    step "Stop the dev server" stop_svc web
+    ;;
+  teardown)
+    refuse_others
+    refuse_while_running
+    step "Remove the instance's files" remove_home
+    ;;
+  status)
+    if [ -n "$INSTANCE" ]; then
+      printf 'instance: %s (owner: %s)\n' "$INSTANCE" "$(head -1 "$HOME_DIR/owner" 2>/dev/null || echo none)"
+    else
+      printf 'instance: main\n'
+    fi
+    if alive web && answers "$WEB_URL/" && answers "$WEB_URL/__xstate-online-editor/tree"; then
+      printf 'web: running, answers on %s (Local folder on)\n' "$WEB_URL"
+    else
+      printf 'web: not answering\n'
+      exit 1
+    fi
+    ;;
+  *) usage ;;
+esac

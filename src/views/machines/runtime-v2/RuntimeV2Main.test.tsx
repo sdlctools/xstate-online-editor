@@ -118,7 +118,7 @@ describe("Runtime v2", () => {
     // No examples menu of the Code tab's own: the sidebar has them.
     expect(screen.queryByTestId("playground-examples")).not.toBeInTheDocument();
 
-    expect(within(group("EVENTS.USER")).getByRole("button", { name: "USER.APPROVE" })).toBeEnabled();
+    expect(within(group("EVENTS.EXTERNAL")).getByRole("button", { name: "EXTERNAL.APPROVE" })).toBeEnabled();
     expect(within(controls()).queryByRole("group", { name: "EVENTS.AGENT" })).not.toBeInTheDocument();
     expect(within(controls()).getByRole("switch", { name: "Show internal events" })).not.toBeChecked();
     await expectNoAxeViolations(screen.getByRole("main"));
@@ -128,9 +128,9 @@ describe("Runtime v2", () => {
     const user = userEvent.setup();
     await openPage();
     await waitFor(() => expect(state()).toHaveTextContent("planned"));
-    await user.click(within(group("EVENTS.USER")).getByRole("button", { name: "USER.APPROVE" }));
+    await user.click(within(group("EVENTS.EXTERNAL")).getByRole("button", { name: "EXTERNAL.APPROVE" }));
     expect(state()).toHaveTextContent('"start":"waiting"');
-    await user.click(within(group("EVENTS.USER")).getByRole("button", { name: "USER.EXECUTE" }));
+    await user.click(within(group("EVENTS.EXTERNAL")).getByRole("button", { name: "EXTERNAL.EXECUTE" }));
     expect(state()).toHaveTextContent("executing");
 
     await pickActor(user, "station");
@@ -143,7 +143,7 @@ describe("Runtime v2", () => {
     await user.click(within(controls()).getByRole("switch", { name: "Show internal events" }));
     const groups = within(screen.getByTestId("playground-tabs-events")).getAllByRole("group");
     expect(groups.map((g) => g.getAttribute("data-testid"))).toEqual([
-      "playground-tabs-events-group-EVENTS.USER",
+      "playground-tabs-events-group-EVENTS.EXTERNAL",
       "playground-tabs-events-group-EVENTS.FACTS",
       "playground-tabs-events-group-EVENTS.AGENT",
     ]);
@@ -153,7 +153,7 @@ describe("Runtime v2", () => {
     const user = userEvent.setup();
     await openPage("?tab=snapshot");
     await waitFor(() => expect(state()).toHaveTextContent("planned"));
-    await user.click(within(group("EVENTS.USER")).getByRole("button", { name: "USER.APPROVE" }));
+    await user.click(within(group("EVENTS.EXTERNAL")).getByRole("button", { name: "EXTERNAL.APPROVE" }));
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(JSON.parse(localStorage.getItem(SNAPSHOT_STORAGE_KEY)!)).toMatchObject({ value: { approved: { start: "waiting" } } });
   });

@@ -10,7 +10,7 @@ import { groupEvents, hasInternal } from "./eventGroups";
 
 /**
  * **Runtime v2's events in the controls**: in place of the tabbed Playground's flat row (`ControlsEvents`), a group
- * per namespace (`eventGroups.ts`) under its heading — `EVENTS.USER`, `EVENTS.SIM`, `EVENTS.FACTS`, … — each button
+ * per namespace (`eventGroups.ts`) under its heading — `EVENTS.EXTERNAL`, `EVENTS.SIM`, `EVENTS.FACTS`, … — each button
  * enabled when `snapshot.can` says the actor would take it now. The events only machines send each other are
  * hidden behind the **Show internal events** switch (the page's state, so the sidebar and the rail's popover agree);
  * the switch shows when the actor has any. A namespace is code: its heading is written as is, left to right.

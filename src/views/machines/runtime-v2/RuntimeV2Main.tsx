@@ -83,7 +83,7 @@ const noVersion = () => 0;
  * - **the root registered by its machine's id** (`systemId`), so the draft's station answers the issue by
  *   `system.get("issue")`, as the app would `issue:JSW-120`;
  * - **the controls grouped by namespace** (`GroupedControlsEvents`, `eventGroups.ts`): the picked actor's events
- *   under `EVENTS.USER`, `EVENTS.SIM`, `EVENTS.FACTS`…, those only machines send each other behind a switch, off at
+ *   under `EVENTS.EXTERNAL`, `EVENTS.SIM`, `EVENTS.FACTS`…, those only machines send each other behind a switch, off at
  *   first.
  */
 export default function RuntimeV2Main() {

@@ -31,8 +31,8 @@ function start() {
   const child = (id: string) => snap(issue).children[id]!;
   const runs = () => snap(station).context.runs as Run[];
   const sim = (type: string, payload: Record<string, unknown> = {}) => station.send({ type: `EVENTS.SIM.${type}`, ...payload });
-  const user = (type: string, payload: Record<string, unknown> = {}) => issue.send({ type: `EVENTS.USER.${type}`, ...payload });
-  return { issue, station, broker, child, runs, sim, user };
+  const external = (type: string, payload: Record<string, unknown> = {}) => issue.send({ type: `EVENTS.EXTERNAL.${type}`, ...payload });
+  return { issue, station, broker, child, runs, sim, external };
 }
 
 beforeEach(() => {
@@ -53,7 +53,7 @@ describe("Runtime v2's example project", () => {
     expect(chart.nodes.find((n) => n.id === "issue.approved")?.kind).toBe("parallel");
     expect(chart.nodes.filter((n) => n.id.startsWith("issue.approved.") && n.region).map((n) => n.key)).toEqual(["dependencies", "start"]);
     expect(chart.nodes.find((n) => n.id === "issue.merging.gate")?.kind).toBe("parallel");
-    expect(chart.userEvents).toEqual(expect.arrayContaining(["EVENTS.USER.APPROVE", "EVENTS.USER.EXECUTE", "EVENTS.USER.MERGE", "EVENTS.USER.DONE", "EVENTS.USER.RETRY", "EVENTS.FACTS.UPDATE"]));
+    expect(chart.userEvents).toEqual(expect.arrayContaining(["EVENTS.EXTERNAL.APPROVE", "EVENTS.EXTERNAL.EXECUTE", "EVENTS.EXTERNAL.MERGE", "EVENTS.EXTERNAL.DONE", "EVENTS.EXTERNAL.RETRY", "EVENTS.FACTS.UPDATE"]));
     // The root's two services: the station and the broker (its id unlike its source's).
     const rows = chart.nodes.find((n) => n.id === "issue")?.rows.map((r) => r.text);
     expect(rows).toEqual(expect.arrayContaining(["invoke / station", "invoke / permissionBroker #permissions"]));
@@ -79,15 +79,15 @@ describe("Runtime v2's example project", () => {
   });
 
   it("runs the issue end to end: the station, the start gate, a run by request, an ask, revisions, the merge gate and the landing", async () => {
-    const { issue, station, broker, child, runs, sim, user } = start();
+    const { issue, station, broker, child, runs, sim, external } = start();
     // The station is up at once (jsw whoami): the issue has left connecting.
     expect(snap(station).value).toBe("ready");
     expect(snap(issue).value).toBe("planned");
 
     // Approved: no dependencies (met), auto start off — the gate waits on start alone.
-    user("APPROVE");
+    external("APPROVE");
     expect(snap(issue).value).toEqual({ approved: { dependencies: "met", start: "waiting" } });
-    user("EXECUTE");
+    external("EXECUTE");
     expect(snap(issue).value).toBe("executing");
     const executor = child("executor");
     expect(issue.system.get("agent:executor")).toBe(executor);
@@ -102,7 +102,7 @@ describe("Runtime v2's example project", () => {
     expect(snap(issue).value).toBe("executing");
     expect(snap(issue).context.attention).toEqual({ role: "executor", kind: "permission", tool: "Bash" });
     expect(runs()[0].status).toBe("asking");
-    broker.send({ type: "EVENTS.USER.PERMISSION.ALLOW_ONCE" });
+    broker.send({ type: "EVENTS.EXTERNAL.PERMISSION.ALLOW_ONCE" });
     expect(snap(executor).value).toBe("working");
     expect(snap(executor).context.lastAnswer).toMatchObject({ decision: "allowed", by: "you" });
     expect(snap(issue).context.attention).toBeNull();
@@ -130,7 +130,7 @@ describe("Runtime v2's example project", () => {
     expect(snap(issue).value).toBe("executing");
     expect(snap(issue).context.revisions).toBe(1);
     expect(runs().at(-1)).toMatchObject({ runId: 4, role: "executor", round: 2, status: "running" });
-    issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_QA" });
+    issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_QA" });
     sim("RUN.FINISH");
     expect(snap(issue).value).toBe("reviewing");
 
@@ -139,13 +139,13 @@ describe("Runtime v2's example project", () => {
     expect(snap(issue).value).toEqual({ merging: { gate: { checks: "waiting", decision: "waiting" } } });
     sim("CHECKS.GREEN");
     expect(snap(issue).value).toEqual({ merging: { gate: { checks: "green", decision: "waiting" } } });
-    user("MERGE");
+    external("MERGE");
     expect(snap(issue).value).toEqual({ merging: "merge" });
     await vi.advanceTimersByTimeAsync(600);
     expect(snap(issue).value).toBe("landing");
     await vi.advanceTimersByTimeAsync(600);
     expect(snap(issue).value).toBe("landed");
-    user("DONE");
+    external("DONE");
     expect(snap(issue).value).toBe("done");
     expect(snap(issue).status).toBe("done");
     // No run was ever cancelled.
@@ -154,9 +154,9 @@ describe("Runtime v2's example project", () => {
   });
 
   it("cancels the run of a state left mid-run: the facts win, a hand merge goes straight to landing", () => {
-    const { issue, child, runs, sim, user } = start();
-    issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_AUTO_START" });
-    user("APPROVE");
+    const { issue, child, runs, sim, external } = start();
+    issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AUTO_START" });
+    external("APPROVE");
     // Auto start, no dependencies: the gate opens at once.
     expect(snap(issue).value).toBe("executing");
     expect(snap(child("executor")).value).toBe("working");
@@ -168,10 +168,10 @@ describe("Runtime v2's example project", () => {
   });
 
   it("goes from merging to landing when the PR is merged by hand, and the agents merge when they may", async () => {
-    const { issue, runs, sim, user } = start();
-    issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_QA" });
-    user("APPROVE");
-    user("EXECUTE");
+    const { issue, runs, sim, external } = start();
+    issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_QA" });
+    external("APPROVE");
+    external("EXECUTE");
     sim("RUN.FINISH");
     sim("RUN.FINISH");
     expect(snap(issue).value).toEqual({ merging: { gate: { checks: "waiting", decision: "waiting" } } });
@@ -182,11 +182,11 @@ describe("Runtime v2's example project", () => {
 
     // Agents may merge, the checks already green: the gate opens at once, the station merges.
     const second = start();
-    second.issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_QA" });
-    second.issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_AGENTS_MAY_MERGE" });
+    second.issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_QA" });
+    second.issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AGENTS_MAY_MERGE" });
     second.sim("CHECKS.GREEN");
-    second.user("APPROVE");
-    second.user("EXECUTE");
+    second.external("APPROVE");
+    second.external("EXECUTE");
     second.sim("RUN.FINISH");
     // The script fails (the station's outcome is fixed when the request arrives): the merge falls back to the user.
     second.sim("TOGGLE.SCRIPT_FAILS");
@@ -195,18 +195,18 @@ describe("Runtime v2's example project", () => {
     await vi.advanceTimersByTimeAsync(600);
     expect(snap(second.issue).value).toEqual({ merging: "failed" });
     second.sim("TOGGLE.SCRIPT_FAILS");
-    second.user("MERGE");
+    second.external("MERGE");
     await vi.advanceTimersByTimeAsync(1200);
     expect(snap(second.issue).value).toBe("landed");
     second.issue.stop();
   });
 
   it("holds the dependencies until the facts say they landed", () => {
-    const { issue, sim, user } = start();
+    const { issue, sim, external } = start();
     sim("DEPENDENCY.ADD");
     expect(snap(issue).context.facts).toMatchObject({ dependencies: ["JSW-119"] });
-    issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_AUTO_START" });
-    user("APPROVE");
+    issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AUTO_START" });
+    external("APPROVE");
     expect(snap(issue).value).toEqual({ approved: { dependencies: "waiting", start: "started" } });
     sim("DEPENDENCY.LAND");
     expect(snap(issue).value).toBe("executing");
@@ -214,16 +214,16 @@ describe("Runtime v2's example project", () => {
   });
 
   it("waits for the lead on a failed run or a failed landing, and the retry goes back where it failed", async () => {
-    const { issue, child, runs, sim, user } = start();
-    issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_QA" });
-    issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_AGENTS_MAY_MERGE" });
-    user("APPROVE");
-    user("EXECUTE");
+    const { issue, child, runs, sim, external } = start();
+    issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_QA" });
+    issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AGENTS_MAY_MERGE" });
+    external("APPROVE");
+    external("EXECUTE");
     sim("RUN.FAIL");
     expect(snap(issue).value).toBe("waitingOnLead");
     expect(snap(issue).context.failedAt).toBe("executing");
     expect(runs()[0].status).toBe("failed");
-    user("RETRY");
+    external("RETRY");
     expect(snap(issue).value).toBe("executing");
     expect(snap(child("executor")).value).toBe("working");
 
@@ -240,7 +240,7 @@ describe("Runtime v2's example project", () => {
     expect(snap(issue).value).toBe("waitingOnLead");
     expect(snap(issue).context.failedAt).toBe("landing");
     sim("TOGGLE.SCRIPT_FAILS");
-    user("RETRY");
+    external("RETRY");
     expect(snap(issue).value).toBe("landing");
     await vi.advanceTimersByTimeAsync(600);
     expect(snap(issue).value).toBe("landed");
@@ -248,10 +248,10 @@ describe("Runtime v2's example project", () => {
   });
 
   it("keeps v1's decision chain: a reviewer may not write, the away box hands the card to the lead, an ask expires", async () => {
-    const { issue, broker, child, sim, user } = start();
-    issue.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_QA" });
-    user("APPROVE");
-    user("EXECUTE");
+    const { issue, broker, child, sim, external } = start();
+    issue.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_QA" });
+    external("APPROVE");
+    external("EXECUTE");
     // Nobody answers a question: it expires, a denial the run is told about.
     sim("RUN.ASK_QUESTION", { question: "Which base?" });
     expect(snap(broker).value).toBe("waitingOnUser");
@@ -261,13 +261,13 @@ describe("Runtime v2's example project", () => {
     expect(snap(broker).value).toBe("idle");
     sim("RUN.FINISH");
 
-    broker.send({ type: "EVENTS.USER.SETTINGS.TOGGLE_AWAY_PERMISSION" });
+    broker.send({ type: "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AWAY_PERMISSION" });
     const reviewer = child("reviewer");
     sim("RUN.ASK_PERMISSION", { tool: "Edit", input: { file: "a.ts" } });
     expect(snap(reviewer).context.lastAnswer).toMatchObject({ decision: "denied", by: "role" });
     sim("RUN.ASK_PERMISSION", { tool: "WebFetch", input: {} });
     expect(snap(broker).value).toBe("waitingOnLead");
-    broker.send({ type: "EVENTS.USER.PERMISSION.ALLOW_FOR_RUN" });
+    broker.send({ type: "EVENTS.EXTERNAL.PERMISSION.ALLOW_FOR_RUN" });
     expect(snap(reviewer).context.lastAnswer).toMatchObject({ decision: "allowed", by: "lead" });
     // Allowed for this run (by its runId): the same tool passes by rule.
     sim("RUN.ASK_PERMISSION", { tool: "WebFetch", input: {} });
@@ -282,8 +282,8 @@ describe("Runtime v2's page data", () => {
     const root = RuntimeSession.of(machine, { systemId: machine.id });
     root.start();
     expect(root.snapshot?.value).toBe("planned");
-    root.send({ type: "EVENTS.USER.APPROVE" });
-    root.send({ type: "EVENTS.USER.EXECUTE" });
+    root.send({ type: "EVENTS.EXTERNAL.APPROVE" });
+    root.send({ type: "EVENTS.EXTERNAL.EXECUTE" });
     root.at(["station"]).send({ type: "EVENTS.SIM.RUN.ASK_PERMISSION" });
     expect(root.at(["executor"]).snapshot?.value).toBe("asking");
     const back = root.back();

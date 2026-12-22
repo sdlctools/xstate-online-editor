@@ -1,7 +1,8 @@
 /**
  * **The Controls' events, grouped by namespace** — Runtime v2's sidebar draws the picked actor's events under a
- * heading per namespace (`EVENTS.USER`, `EVENTS.SIM`, `EVENTS.FACTS`, …), the convention of its draft machine:
- * `EVENTS.<DOMAIN>.<NOUN>.<VERB>`, the namespace saying who may send the event (planner §5c).
+ * heading per namespace (`EVENTS.EXTERNAL`, `EVENTS.SIM`, `EVENTS.FACTS`, …), the convention of its draft machine:
+ * `EVENTS.<DOMAIN>.<NOUN>.<VERB>`, the namespace saying where the event comes from (planner §5c);
+ * `EVENTS.EXTERNAL` is outside the machine, whoever sends it, a person or a program.
  *
  * The events only machines send each other — requests to the station and its replies (`EVENTS.API`), what a run
  * reports (`EVENTS.RUN`), the broker's asks and answers (`EVENTS.PERMISSION`), an agent session telling its issue
@@ -17,8 +18,8 @@ export const EVENTS_PREFIX = "EVENTS.";
 /** The namespaces of the events machines send each other, hidden by default. */
 export const INTERNAL_NAMESPACES: readonly string[] = ["EVENTS.API", "EVENTS.RUN", "EVENTS.PERMISSION", "EVENTS.AGENT"];
 
-/** The namespaces listed first, in this order: the user's, the world's (the simulator's), the sync's. */
-export const LEADING_NAMESPACES: readonly string[] = ["EVENTS.USER", "EVENTS.SIM", "EVENTS.FACTS"];
+/** The namespaces listed first, in this order: those from outside the machine, the world's (the simulator's), the sync's. */
+export const LEADING_NAMESPACES: readonly string[] = ["EVENTS.EXTERNAL", "EVENTS.SIM", "EVENTS.FACTS"];
 
 /** An event as a button shows it: its type, and its text (the type less `EVENTS.`). */
 export type GroupedEvent = { type: string; text: string };
@@ -26,7 +27,7 @@ export type GroupedEvent = { type: string; text: string };
 /** A namespace's events, in the order given; `namespace` `null` for the events outside the convention. */
 export type EventGroup = { namespace: string | null; internal: boolean; events: GroupedEvent[] };
 
-/** `EVENTS.USER.APPROVE` → `EVENTS.USER`; an event outside the convention (no domain after the prefix) → `null`. */
+/** `EVENTS.EXTERNAL.APPROVE` → `EVENTS.EXTERNAL`; an event outside the convention (no domain after the prefix) → `null`. */
 export function namespaceOf(type: string): string | null {
   if (!type.startsWith(EVENTS_PREFIX)) return null;
   const domain = type.slice(EVENTS_PREFIX.length).split(".")[0];

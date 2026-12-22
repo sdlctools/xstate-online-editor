@@ -4,7 +4,7 @@
 // AT THAT MOMENT on the server: the two flags here are the simulator's stand-ins. The asker is never its own decider.
 import { setup, assign, enqueueActions } from "xstate";
 
-import type { Ask, Caller, Decision, Ev, PermissionEvent, Role, UserEvent } from "./events";
+import type { Ask, Caller, Decision, Ev, PermissionEvent, Role, ExternalEvent } from "./events";
 
 type PendingAsk = Ask & { caller: Caller; runId: number; role: Role; state: string };
 type BrokerContext = {
@@ -16,7 +16,7 @@ type BrokerContext = {
   // Everything decided, recorded (idea 17).
   decisions: { role: Role; kind: string; tool: string; decision: string; by: string }[];
 };
-type BrokerEvent = Ev<PermissionEvent, "EVENTS.PERMISSION.ASK"> | Ev<PermissionEvent, "EVENTS.PERMISSION.ASK.WITHDRAW"> | UserEvent;
+type BrokerEvent = Ev<PermissionEvent, "EVENTS.PERMISSION.ASK"> | Ev<PermissionEvent, "EVENTS.PERMISSION.ASK.WITHDRAW"> | ExternalEvent;
 
 /** A reviewer and QA are read-only (§5a.5). */
 const READ_ONLY_ROLES = ["reviewer", "qa"];
@@ -80,8 +80,8 @@ export const permissionBroker = setup({
   context: { ruleAllows: false, awayPermission: false, runRules: [], pending: null, decisions: [] },
   initial: "idle",
   on: {
-    "EVENTS.USER.SETTINGS.TOGGLE_RULE_ALLOWS": { actions: assign({ ruleAllows: ({ context }) => !context.ruleAllows }) },
-    "EVENTS.USER.SETTINGS.TOGGLE_AWAY_PERMISSION": { actions: assign({ awayPermission: ({ context }) => !context.awayPermission }) },
+    "EVENTS.EXTERNAL.SETTINGS.TOGGLE_RULE_ALLOWS": { actions: assign({ ruleAllows: ({ context }) => !context.ruleAllows }) },
+    "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AWAY_PERMISSION": { actions: assign({ awayPermission: ({ context }) => !context.awayPermission }) },
   },
   states: {
     // One pending ask at a time, as in v1: an ask while one waits is dropped (the asker times out). A queue later.
@@ -97,25 +97,26 @@ export const permissionBroker = setup({
         { target: "waitingOnUser" },
       ],
     },
-    // A card for the user. EVENTS.USER.* is the user's namespace: the lead may send it too, within its grant.
+    // A card for the user. EVENTS.EXTERNAL.* says only that the answer comes from outside; the right says who may send
+    // it: the user, or the lead within its grant.
     waitingOnUser: {
       tags: ["waitingOnUser"],
       on: {
-        "EVENTS.USER.PERMISSION.ALLOW_ONCE": { guard: "isPermission", target: "idle", actions: { type: "decide", params: { decision: "allowed", by: "you" } } },
-        "EVENTS.USER.PERMISSION.ALLOW_FOR_RUN": { guard: "isPermission", target: "idle", actions: ["addRunRule", { type: "decide", params: { decision: "allowed", by: "you" } }] },
-        "EVENTS.USER.PERMISSION.DENY": { target: "idle", actions: { type: "decide", params: { decision: "denied", by: "you" } } },
-        "EVENTS.USER.QUESTION.ANSWER": { guard: "isQuestion", target: "idle", actions: { type: "decide", params: { decision: "answered", by: "you" } } },
+        "EVENTS.EXTERNAL.PERMISSION.ALLOW_ONCE": { guard: "isPermission", target: "idle", actions: { type: "decide", params: { decision: "allowed", by: "you" } } },
+        "EVENTS.EXTERNAL.PERMISSION.ALLOW_FOR_RUN": { guard: "isPermission", target: "idle", actions: ["addRunRule", { type: "decide", params: { decision: "allowed", by: "you" } }] },
+        "EVENTS.EXTERNAL.PERMISSION.DENY": { target: "idle", actions: { type: "decide", params: { decision: "denied", by: "you" } } },
+        "EVENTS.EXTERNAL.QUESTION.ANSWER": { guard: "isQuestion", target: "idle", actions: { type: "decide", params: { decision: "answered", by: "you" } } },
         "EVENTS.PERMISSION.ASK.WITHDRAW": { guard: "fromPendingAsker", target: "idle", actions: "forget" },
       },
     },
-    // The lead decides, within the away grant (it reads the grant itself, each time).
+    // The lead decides, within the away grant (it reads the grant itself, each time), by the same events.
     waitingOnLead: {
       tags: ["waitingOnLead"],
       on: {
-        "EVENTS.USER.PERMISSION.ALLOW_ONCE": { guard: "isPermission", target: "idle", actions: { type: "decide", params: { decision: "allowed", by: "lead" } } },
-        "EVENTS.USER.PERMISSION.ALLOW_FOR_RUN": { guard: "isPermission", target: "idle", actions: ["addRunRule", { type: "decide", params: { decision: "allowed", by: "lead" } }] },
-        "EVENTS.USER.PERMISSION.DENY": { target: "idle", actions: { type: "decide", params: { decision: "denied", by: "lead" } } },
-        "EVENTS.USER.QUESTION.ANSWER": { guard: "isQuestion", target: "idle", actions: { type: "decide", params: { decision: "answered", by: "lead" } } },
+        "EVENTS.EXTERNAL.PERMISSION.ALLOW_ONCE": { guard: "isPermission", target: "idle", actions: { type: "decide", params: { decision: "allowed", by: "lead" } } },
+        "EVENTS.EXTERNAL.PERMISSION.ALLOW_FOR_RUN": { guard: "isPermission", target: "idle", actions: ["addRunRule", { type: "decide", params: { decision: "allowed", by: "lead" } }] },
+        "EVENTS.EXTERNAL.PERMISSION.DENY": { target: "idle", actions: { type: "decide", params: { decision: "denied", by: "lead" } } },
+        "EVENTS.EXTERNAL.QUESTION.ANSWER": { guard: "isQuestion", target: "idle", actions: { type: "decide", params: { decision: "answered", by: "lead" } } },
         "EVENTS.PERMISSION.ASK.WITHDRAW": { guard: "fromPendingAsker", target: "idle", actions: "forget" },
       },
     },

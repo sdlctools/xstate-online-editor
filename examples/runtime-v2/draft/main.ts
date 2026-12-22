@@ -12,7 +12,7 @@
 //   permissions.ts   the permission broker's decision chain
 //
 // The techniques taken, each for a reason of this design:
-// 1. Namespaced events typed by origin: the namespace says who may send an event.
+// 1. Namespaced events typed by origin: the namespace says where an event comes from.
 // 2. One gateway at the root, "station": the one seam between the machines and the app, so the simulator swaps ONE
 //    machine for the world instead of a fake per actor.
 // 3. A run is a request to the gateway, not an invoked promise: the run lives on the server (its row, its runId),
@@ -27,13 +27,14 @@
 import { setup, assign, sendTo, enqueueActions } from "xstate";
 
 import { agentSession } from "./agentSession";
-import type { AgentEvent, ApiReply, ApiRequest, Caller, Ev, Facts, FactsEvent, Role, UserEvent, Verdict } from "./events";
+import type { AgentEvent, ApiReply, ApiRequest, Caller, Ev, Facts, FactsEvent, Role, ExternalEvent, Verdict } from "./events";
 import { AGENT, ISSUE, PERMISSIONS, STATION, toStation } from "./ids";
 import { permissionBroker } from "./permissions";
 import { station } from "./station";
 
 // ─── The issue machine (planner §3.1) ───────────────────────────────────────────────────────────────────────────
-// Human steps are states waiting for EVENTS.USER.* (§3.2). Every handoff the user may leave to the agents is a gate.
+// Human steps are states waiting for an event from outside, EVENTS.EXTERNAL.* (§3.2). Every handoff the user may
+// leave to the agents is a gate.
 
 /** How many times the reviewer may send the work back before the lead is asked (idea 13 Q2: revise by itself, up to N). */
 const MAX_REVISIONS = 2;
@@ -49,7 +50,7 @@ type IssueContext = {
   attention: { role: Role; kind: string; tool: string } | null;
   failedAt: string | null;
 };
-type IssueEvent = UserEvent | FactsEvent | ApiReply | AgentEvent;
+type IssueEvent = ExternalEvent | FactsEvent | ApiReply | AgentEvent;
 
 const outputOf = (event: unknown) => (event as { output?: { role: Role; verdict: Verdict | null } }).output;
 
@@ -140,9 +141,9 @@ export const machine = setup({
     "EVENTS.FACTS.UPDATE": { actions: "takeFacts" },
     "EVENTS.AGENT.ASKING": { actions: "noteAttention" },
     "EVENTS.AGENT.ANSWERED": { actions: "clearAttention" },
-    "EVENTS.USER.SETTINGS.TOGGLE_QA": { actions: assign({ qaOn: ({ context }) => !context.qaOn }) },
-    "EVENTS.USER.SETTINGS.TOGGLE_AGENTS_MAY_MERGE": { actions: "toggleAgentsMayMerge" },
-    "EVENTS.USER.SETTINGS.TOGGLE_AUTO_START": { actions: "toggleAutoStart" },
+    "EVENTS.EXTERNAL.SETTINGS.TOGGLE_QA": { actions: assign({ qaOn: ({ context }) => !context.qaOn }) },
+    "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AGENTS_MAY_MERGE": { actions: "toggleAgentsMayMerge" },
+    "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AUTO_START": { actions: "toggleAutoStart" },
   },
   initial: "connecting",
   states: {
@@ -151,7 +152,7 @@ export const machine = setup({
       on: { "EVENTS.API.READY": "planned" },
     },
     planned: {
-      on: { "EVENTS.USER.APPROVE": "approved" },
+      on: { "EVENTS.EXTERNAL.APPROVE": "approved" },
     },
     // A gate (technique 5): two prerequisites, each final once its own event arrives; all done → executing. Each
     // region's "checking" is read once on entry; after that only its event moves it.
@@ -180,8 +181,8 @@ export const machine = setup({
             checking: { always: [{ guard: "autoStart", target: "started" }, { target: "waiting" }] },
             waiting: {
               on: {
-                "EVENTS.USER.EXECUTE": "started",
-                "EVENTS.USER.SETTINGS.TOGGLE_AUTO_START": { target: "checking", actions: "toggleAutoStart" },
+                "EVENTS.EXTERNAL.EXECUTE": "started",
+                "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AUTO_START": { target: "checking", actions: "toggleAutoStart" },
               },
             },
             started: { type: "final" },
@@ -250,8 +251,8 @@ export const machine = setup({
                 checking: { always: [{ guard: "agentsMayMerge", target: "decided" }, { target: "waiting" }] },
                 waiting: {
                   on: {
-                    "EVENTS.USER.MERGE": "decided",
-                    "EVENTS.USER.SETTINGS.TOGGLE_AGENTS_MAY_MERGE": { target: "checking", actions: "toggleAgentsMayMerge" },
+                    "EVENTS.EXTERNAL.MERGE": "decided",
+                    "EVENTS.EXTERNAL.SETTINGS.TOGGLE_AGENTS_MAY_MERGE": { target: "checking", actions: "toggleAgentsMayMerge" },
                   },
                 },
                 decided: { type: "final" },
@@ -266,7 +267,7 @@ export const machine = setup({
         },
         // The merge failed: it falls back to the user, as in v1.
         failed: {
-          on: { "EVENTS.USER.MERGE": "merge" },
+          on: { "EVENTS.EXTERNAL.MERGE": "merge" },
         },
       },
     },
@@ -281,13 +282,13 @@ export const machine = setup({
       },
     },
     landed: {
-      on: { "EVENTS.USER.DONE": "done" },
+      on: { "EVENTS.EXTERNAL.DONE": "done" },
     },
     // A failed run, a failed landing, or the revisions spent: the lead looks. Its retry goes back where it failed
     // for a landing (v1's open point), else to executing.
     waitingOnLead: {
       on: {
-        "EVENTS.USER.RETRY": [
+        "EVENTS.EXTERNAL.RETRY": [
           { guard: "failedLanding", target: "landing", actions: "clearFailure" },
           { target: "executing", actions: "clearFailure" },
         ],
@@ -303,6 +304,6 @@ export const payloads = {
   "EVENTS.SIM.RUN.FAIL": { reason: "the tests are red" },
   "EVENTS.SIM.RUN.ASK_PERMISSION": { tool: "Bash", input: { command: "git push origin HEAD" } },
   "EVENTS.SIM.RUN.ASK_QUESTION": { question: "Which base branch?" },
-  "EVENTS.USER.QUESTION.ANSWER": { answer: "development" },
-  "EVENTS.USER.PERMISSION.DENY": { reason: "not now" },
+  "EVENTS.EXTERNAL.QUESTION.ANSWER": { answer: "development" },
+  "EVENTS.EXTERNAL.PERMISSION.DENY": { reason: "not now" },
 };

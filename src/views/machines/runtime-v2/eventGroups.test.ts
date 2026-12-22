@@ -52,6 +52,16 @@ describe("the controls' event groups", () => {
     expect(summary(events, true).hidden).toBe(0);
   });
 
+  it("gives the outside events' old name, EVENTS.USER, no place of its own: any other namespace, after the leading ones", () => {
+    expect(isInternal("EVENTS.USER.APPROVE")).toBe(false);
+    expect(summary(["EVENTS.CUSTOM.PING", "EVENTS.USER.APPROVE", "EVENTS.FACTS.UPDATE", "EVENTS.EXTERNAL.APPROVE"], false).groups).toEqual([
+      ["EVENTS.EXTERNAL", false, ["EXTERNAL.APPROVE"]],
+      ["EVENTS.FACTS", false, ["FACTS.UPDATE"]],
+      ["EVENTS.CUSTOM", false, ["CUSTOM.PING"]],
+      ["EVENTS.USER", false, ["USER.APPROVE"]],
+    ]);
+  });
+
   it("leaves a machine outside the convention as one group, and says whether a switch is worth showing", () => {
     expect(summary(["APPROVE", "toggle qa"], false)).toEqual({ groups: [[null, false, ["APPROVE", "toggle qa"]]], hidden: 0 });
     expect(summary([], false)).toEqual({ groups: [], hidden: 0 });

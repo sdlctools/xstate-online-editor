@@ -18,6 +18,17 @@ vi.mock("../projects/monacoHost", () => import("../../../test/fakeMonacoHost"));
 
 const STARTER = exampleFiles("basics/starter")["main.ts"];
 const STARTER_TITLE = "Starter: states, a guard, a parent";
+/** A reader's machine from before EVENTS.USER became EVENTS.EXTERNAL. */
+const OLD_NAMESPACE = `import { createMachine } from "xstate";
+export const machine = createMachine({
+  id: "old",
+  initial: "planned",
+  states: {
+    planned: { on: { "EVENTS.USER.APPROVE": "approved", "EVENTS.FACTS.UPDATE": "approved" } },
+    approved: {},
+  },
+});
+`;
 
 /** Runtime v2 at `path` and `search`, once its lazy screen is in. */
 const openPage = async (search = "", path = "/") => {
@@ -147,6 +158,17 @@ describe("Runtime v2", () => {
       "playground-tabs-events-group-EVENTS.FACTS",
       "playground-tabs-events-group-EVENTS.AGENT",
     ]);
+  });
+
+  it("loads and runs a machine still written with EVENTS.USER, its events in an ordinary group", async () => {
+    const user = userEvent.setup();
+    resetMyProjects(memorySpaceBackend({ projects: { old: { meta: { title: "Old" }, files: { "main.ts": OLD_NAMESPACE } } } }));
+    await openPage("", "/projects/old/main.ts");
+    await waitFor(() => expect(state()).toHaveTextContent("planned"));
+    const groups = within(screen.getByTestId("playground-tabs-events")).getAllByRole("group");
+    expect(groups.map((g) => g.getAttribute("data-testid"))).toEqual(["playground-tabs-events-group-EVENTS.FACTS", "playground-tabs-events-group-EVENTS.USER"]);
+    await user.click(within(group("EVENTS.USER")).getByRole("button", { name: "USER.APPROVE" }));
+    expect(state()).toHaveTextContent("approved");
   });
 
   it("saves the snapshot under its own key", async () => {

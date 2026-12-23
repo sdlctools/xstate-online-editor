@@ -211,6 +211,30 @@ const en = {
         object: "It must be a JSON object.",
       },
     },
+    /** The Context tab (`views/machines/playground-tabs/ContextTab.tsx`): what the actor remembers, in two views. */
+    context: {
+      views: { label: "Views of the context", tree: "Key-value", json: "JSON" },
+      none: "This actor has no context: its machine keeps nothing while it runs.",
+      /** Over the rows; the changed keys follow the last. */
+      changed: {
+        start: "As it started.",
+        nothing: "The last event changed nothing here.",
+        keys: "Changed with the last event:",
+      },
+      /** At a row's end. */
+      marks: { new: "new", changed: "changed" },
+      items_one: "{{count}} item",
+      items_two: "{{count}} items",
+      items_other: "{{count}} items",
+      empty: { list: "empty list", object: "empty object", text: "empty text" },
+      more_one: "Show all ({{count}} more character)",
+      more_two: "Show all ({{count}} more characters)",
+      more_other: "Show all ({{count}} more characters)",
+      less: "Show less",
+      copied: "Context copied",
+      copyFailed: "The context couldn't be copied",
+      notJson: "This context can't be written as JSON",
+    },
     /** The Flow view (`views/machines/flow/`): who works in each step, what comes out, and where it goes back. */
     flow: {
       /** The toolbar's toggle, beside the zoom: rows that fit the pane, or one line. */

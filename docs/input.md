@@ -3,8 +3,8 @@
 A machine that says what its **input** is gets a tab for it, right after Code: **Input** (`?tab=input`,
 `src/views/machines/input/`). Its values become the machine's `input` when the run starts again. A machine that says
 nothing has no such tab (its address opens Code, as an unknown tab's does) and starts as it always did, with no input.
-What a machine remembers while it runs is its context, on the **Context** tab. This page is the one home of what is read
-and what it does.
+What a machine remembers while it runs is its context, on the **Context** tab (`playground-tabs/ContextTab.tsx`). This page
+is the one home of what is read and what it does.
 
 ## What a machine says
 

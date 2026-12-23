@@ -59,6 +59,7 @@ const pick = async (user: ReturnType<typeof userEvent.setup>, name: string, opti
 /** What the machine was started with, as its context has it. */
 const given = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(tab("Context"));
+  await user.click(screen.getByRole("tab", { name: "JSON" }));
   const text = (await screen.findByTestId("runtime-v2-panel-context")).textContent;
   await user.click(tab(/^Input/));
   return text;

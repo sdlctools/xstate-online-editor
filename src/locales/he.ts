@@ -177,6 +177,28 @@ const he: typeof en = {
         object: "צריך להיות אובייקט JSON.",
       },
     },
+    /** The Context tab. */
+    context: {
+      views: { label: "תצוגות ההקשר", tree: "מפתח־ערך", json: "JSON" },
+      none: "לשחקן הזה אין הקשר: המכונה שלו לא שומרת דבר בזמן הריצה.",
+      changed: {
+        start: "כפי שהתחיל.",
+        nothing: "האירוע האחרון לא שינה כאן דבר.",
+        keys: "השתנו באירוע האחרון:",
+      },
+      marks: { new: "חדש", changed: "השתנה" },
+      items_one: "פריט אחד",
+      items_two: "שני פריטים",
+      items_other: "{{count}} פריטים",
+      empty: { list: "רשימה ריקה", object: "אובייקט ריק", text: "טקסט ריק" },
+      more_one: "הצגת הכול (עוד תו אחד)",
+      more_two: "הצגת הכול (עוד שני תווים)",
+      more_other: "הצגת הכול (עוד {{count}} תווים)",
+      less: "הצגת פחות",
+      copied: "ההקשר הועתק",
+      copyFailed: "לא ניתן להעתיק את ההקשר",
+      notJson: "אי אפשר לכתוב את ההקשר הזה כ־JSON",
+    },
     /** The Flow view (`views/machines/flow/`). */
     flow: {
       wrap: "שבירת המסלול הראשי לשורות",

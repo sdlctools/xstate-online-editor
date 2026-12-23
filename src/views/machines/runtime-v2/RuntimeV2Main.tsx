@@ -20,7 +20,7 @@ import { machineTreeOf } from "../map/machineTree";
 import { activeIds, eventsOf, valueText } from "../playground/chartModel";
 import { compileProject, type Compiled, type CompileError } from "../playground/compile";
 import type { PlaygroundSession } from "../playground/session";
-import ContextTab from "../playground-tabs/ContextTab";
+import ContextTab, { type ContextView } from "../playground-tabs/ContextTab";
 import type { ControlsInput } from "../playground-tabs/controlsModel";
 import GraphTab, { type ChartView } from "../playground-tabs/GraphTab";
 import { INITIAL_GRAPH_ZOOMS } from "../playground-tabs/graphZoom";
@@ -49,6 +49,9 @@ type RuntimeTab = (typeof RUNTIME_TABS)[number];
 const tabOf = (value: string | null): RuntimeTab => (RUNTIME_TABS as readonly string[]).includes(value ?? "") ? (value as RuntimeTab) : "code";
 /** The Graph tab's view is the address's `?view=`: Linear unless it says `flow` or `statechart`. */
 const viewOf = (value: string | null): ChartView => (value === "statechart" || value === "flow" ? value : "linear");
+/** The Context tab's view is the address's `?context=`: key-value unless it says `json`. */
+const contextViewOf = (value: string | null): ContextView => (value === "json" ? "json" : "tree");
+const NONE_OPEN: ReadonlySet<string> = new Set();
 /**
  * The sidebar (the controls) is a rail when the address says `?examples=0`, wide at `1`; with neither, a rail below
  * `md`. The parameter keeps its name from when the sidebar held the examples too, so the addresses already shared
@@ -134,6 +137,8 @@ function ProjectPage() {
   const [payloadText, setPayloadText] = useState("");
   // The Graph tab's zoom, each view's own, for the page's life.
   const [graphZooms, setGraphZooms] = useState(INITIAL_GRAPH_ZOOMS);
+  // What is open in the Context tab's rows, each actor's own by its project and path, for the page's life.
+  const [contextOpen, setContextOpen] = useState<Readonly<Record<string, ReadonlySet<string>>>>({});
   const [saved, setSaved] = useState<unknown>(readSaved);
   // The controls' "Show internal events" switch: the page's, so the sidebar and the rail's popover agree.
   const [showInternal, setShowInternal] = useState(false);
@@ -188,11 +193,13 @@ function ProjectPage() {
   }, [session]);
   useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getVersion ?? noVersion);
 
-  const setParam = (key: string, value: string) =>
+  /** `null`: the default, which the address needn't name. */
+  const setParam = (key: string, value: string | null) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        next.set(key, value);
+        if (value === null) next.delete(key);
+        else next.set(key, value);
         return next;
       },
       { replace: true },
@@ -294,7 +301,20 @@ function ProjectPage() {
       default:
         if (session === null || actor === null) return null;
         if (tab === "status") return <StatusTab session={actor} />;
-        if (tab === "context") return <ContextTab session={actor} />;
+        if (tab === "context") {
+          const place = `${open?.kind}:${open?.id}${picked?.key}`;
+          return (
+            <ContextTab
+              // Another actor's rows start at their own top.
+              key={place}
+              session={actor}
+              view={contextViewOf(params.get("context"))}
+              onView={(next) => setParam("context", next === "json" ? "json" : null)}
+              open={contextOpen[place] ?? NONE_OPEN}
+              onOpen={(next) => setContextOpen((all) => ({ ...all, [place]: next }))}
+            />
+          );
+        }
         return <SnapshotTab session={session} saved={saved} onSaved={setSaved} onReplace={replace} store={storeSaved} />;
     }
   })();
@@ -319,7 +339,7 @@ function ProjectPage() {
                 idPrefix={ID_PREFIX}
                 testId="runtime-v2-strip"
               />
-              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`runtime-v2-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" || tab === "input" ? "hidden" : "auto" }}>
+              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`runtime-v2-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" || tab === "input" || tab === "context" ? "hidden" : "auto" }}>
                 {content}
               </Box>
             </Box>

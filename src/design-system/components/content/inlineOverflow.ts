@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Theme } from "@mui/material/styles";
 
 /**
- * **Whether a box is wider inside than out** — the scrolling frame of a
- * code block or a prose table, measured now and whenever it (or `content`)
- * changes size. What makes the frame a named, focusable region only while it
+ * **Whether a box is bigger inside than out**, wider or (held to a height)
+ * taller — the scrolling frame of a code block or a prose table, measured now
+ * and whenever it (or `content`) changes size. What makes the frame a named, focusable region only while it
  * actually scrolls: a frame with nothing to scroll is no keyboard stop.
  * Off (`enabled` false), it measures nothing and says no.
  */
@@ -17,7 +17,7 @@ export const useInlineOverflow = <T extends HTMLElement>(enabled: boolean, conte
       setOverflows(false);
       return;
     }
-    const measure = () => setOverflows(element.scrollWidth > element.clientWidth + 1);
+    const measure = () => setOverflows(element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);

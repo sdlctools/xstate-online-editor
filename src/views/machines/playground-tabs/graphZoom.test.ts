@@ -73,7 +73,7 @@ describe("the Graph tab's zoom", () => {
     expect(scaleOf("fit", content, pane)).toBe(0.5);
   });
 
-  it("starts the Linear view at its size and the statechart fitted", () => {
-    expect(INITIAL_GRAPH_ZOOMS).toEqual({ linear: 1, statechart: "fit" });
+  it("starts the Linear and Flow views at their size and the statechart fitted", () => {
+    expect(INITIAL_GRAPH_ZOOMS).toEqual({ linear: 1, flow: 1, statechart: "fit" });
   });
 });

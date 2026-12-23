@@ -15,8 +15,9 @@ fits is no extra keyboard stop. Its name is therefore required — unless it is 
   (shown above the code in small monospace letters), `caption?` (a `figcaption` under it; the block is then a
   `figure` named by it), `wrap?` (default `false`), `label` (**required unless `wrap`**: the region's name while it
   scrolls — "Code", "Example: bash"), `testId` (the `pre` is `<testId>-code`, the language `-language`, the caption
-  `-caption`).
+  `-caption`), `shrinks?` (in a flex column: no taller than the room left, longer code scrolling inside, both its scroll
+  bars in sight, a named region while it does: the Context tab's JSON).
 - **Variations** — a few lines; with its language and a caption; a long line that scrolls (a region Tab reaches);
-  wrapped; under a Hebrew caption.
+  wrapped; held to the room it has; under a Hebrew caption.
 - No copy button: none of the four copies it was taken from had one. Add it as an optional `copyLabel` (an
   `IconAction`) when a screen wants it.

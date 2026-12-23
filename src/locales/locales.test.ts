@@ -37,7 +37,7 @@ describe("translation catalogs", () => {
   it("leave no string untranslated in Hebrew", () => {
     // Language names are written in each catalog's language, so `language.*` differs anyway.
     // A key written alike in both on purpose (a brand, a unit, an example of a file's name) goes here.
-    const identicalOnPurpose = new Set<string>(["app.brandText", "machines.projects.newFile.placeholder", "machines.projects.newFolder.placeholder"]);
+    const identicalOnPurpose = new Set<string>(["app.brandText", "machines.context.views.json", "machines.projects.newFile.placeholder", "machines.projects.newFolder.placeholder"]);
     const untranslated = leafKeys(en).filter((key) => !identicalOnPurpose.has(key) && read(en, key) === read(he, key));
     expect(untranslated).toEqual([]);
   });

@@ -10,6 +10,11 @@
  * persisted snapshot and `startError` are the whole session's, whichever actor it is seen from. The log is kept per
  * actor (XState's inspection API reports every actor's snapshots), so a child's Status tab shows its own steps.
  *
+ * What **the last event** changed: every context as it was before it (`contextBefore`). An event is one the reader sent
+ * with all it set off, or one that came by itself (a timer, a promise) with the same.
+ *
+ * A run may start with an input (`input`: Runtime v2's Input tab); Back and Reset keep it.
+ *
  * The root may be registered under a `systemId` (Runtime v2 gives its machine's id), so its children can address it
  * by `system.get(id)`; Back, Reset and Restore keep it.
  *
@@ -19,7 +24,7 @@
 import { createActor, type AnyActorRef, type AnyEventObject, type AnyStateMachine, type InspectionEvent } from "xstate";
 
 import { eventText } from "../playground/chartModel";
-import { PlaygroundSession, type ChildActor, type LogEntry } from "../playground/session";
+import { PlaygroundSession, takenIn, withTaken, type ChildActor, type LogEntry } from "../playground/session";
 import { actorAt, keyOf, machineOf } from "./actors";
 
 /** An event sent, and the path of the actor it was sent to (`[]` the root). */
@@ -27,6 +32,8 @@ export type SentEvent = { path: readonly string[]; event: AnyEventObject };
 
 /** What a machine snapshot exposes that the views read (as the Playground's session has it). */
 type MachineSnap = NonNullable<PlaygroundSession["snapshot"]>;
+
+const NONE_TAKEN: ReadonlySet<string> = new Set();
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -36,9 +43,18 @@ class Core {
   readonly base: unknown;
   readonly sent: SentEvent[];
   readonly systemId: string | undefined;
+  /** What the root starts with; none with a `base`, which has started already. */
+  readonly input: unknown;
   actor: ReturnType<typeof createActor<AnyStateMachine>> | null = null;
   /** Each actor's log, by its `sessionId`. */
   logs = new Map<string, LogEntry[]>();
+  /** The transitions each actor took, by its `sessionId`. */
+  taken = new Map<string, ReadonlySet<string>>();
+  /** Each actor's context now and before the event it last had one from, by its `sessionId`; `null` before its first. */
+  contexts = new Map<string, { turn: number; before: { context: unknown } | null; now: unknown }>();
+  /** The events so far, each with all it set off; `inTurn` while one is at work. */
+  turn = 0;
+  inTurn = false;
   version = 0;
   failure: string | null = null;
   readonly listeners = new Set<() => void>();
@@ -46,11 +62,12 @@ class Core {
   root!: RuntimeSession;
   readonly views = new Map<string, RuntimeSession>();
 
-  constructor(machine: AnyStateMachine, base: unknown, sent: readonly SentEvent[], systemId: string | undefined) {
+  constructor(machine: AnyStateMachine, base: unknown, sent: readonly SentEvent[], systemId: string | undefined, input: unknown) {
     this.machine = machine;
     this.base = base;
     this.sent = [...sent];
     this.systemId = systemId;
+    this.input = input;
   }
 
   bump() {
@@ -58,9 +75,38 @@ class Core {
     for (const listener of this.listeners) listener();
   }
 
+  /** One event, and all it sets off at once in every actor. */
+  asOneTurn(run: () => void) {
+    this.turn += 1;
+    this.inTurn = true;
+    try {
+      run();
+    } finally {
+      this.inTurn = false;
+    }
+  }
+
   inspect = (ev: InspectionEvent) => {
+    if (!this.inTurn) {
+      // Nobody sent it: a timer, or a promise that ended. What it sets off comes before the next microtask.
+      this.turn += 1;
+      this.inTurn = true;
+      queueMicrotask(() => {
+        this.inTurn = false;
+      });
+    }
+    if (ev.type === "@xstate.microstep") {
+      const { sessionId } = ev.actorRef as AnyActorRef;
+      this.taken.set(sessionId, withTaken(this.taken.get(sessionId), takenIn(ev)));
+    }
     if (ev.type !== "@xstate.snapshot") return;
     const snap = ev.snapshot as Partial<MachineSnap>;
+    if (snap.value !== undefined) {
+      const { sessionId } = ev.actorRef;
+      const last = this.contexts.get(sessionId);
+      const before = last === undefined ? null : last.turn === this.turn ? last.before : { context: last.now };
+      this.contexts.set(sessionId, { turn: this.turn, before, now: snap.context });
+    }
     // Machines' snapshots only: a promise's or a callback's has no state to log.
     if (snap.value !== undefined) {
       const log = this.logs.get(ev.actorRef.sessionId) ?? [];
@@ -90,18 +136,22 @@ class Core {
   start() {
     if (this.actor !== null) return;
     this.logs = new Map();
+    this.taken = new Map();
+    this.contexts = new Map();
     this.failure = null;
     try {
       const actor = createActor(this.machine, {
         ...(this.base !== undefined ? { snapshot: this.base as never } : {}),
         ...(this.systemId !== undefined ? { systemId: this.systemId } : {}),
+        // A copy: the machine may keep it in its context, and the next start takes it as it was.
+        ...(this.input !== undefined ? { input: structuredClone(this.input) as never } : {}),
         inspect: this.inspect,
       });
       // An error (an action throwing, a failed restore) becomes the snapshot's `error` status — never unhandled.
       actor.subscribe({ next: () => this.bump(), error: () => this.bump() });
       this.actor = actor;
-      actor.start();
-      for (const sent of this.sent) this.deliver(sent);
+      this.asOneTurn(() => actor.start());
+      for (const sent of this.sent) this.asOneTurn(() => this.deliver(sent));
     } catch (error) {
       this.failure = messageOf(error);
       this.actor?.stop();
@@ -129,10 +179,10 @@ export class RuntimeSession extends PlaygroundSession {
 
   /**
    * A new session of `machine`, from a saved snapshot (`base`) if given, replaying `sent`, its root registered as
-   * `systemId` if given. Seen from the root.
+   * `systemId` if given, starting with `input` if given. Seen from the root.
    */
-  static of(machine: AnyStateMachine, { base, sent = [], systemId }: { base?: unknown; sent?: readonly SentEvent[]; systemId?: string } = {}): RuntimeSession {
-    const core = new Core(machine, base, sent, systemId);
+  static of(machine: AnyStateMachine, { base, sent = [], systemId, input }: { base?: unknown; sent?: readonly SentEvent[]; systemId?: string; input?: unknown } = {}): RuntimeSession {
+    const core = new Core(machine, base, sent, systemId, input);
     core.root = new RuntimeSession(core, [], machine);
     return core.root;
   }
@@ -177,7 +227,7 @@ export class RuntimeSession extends PlaygroundSession {
     const ref = this.ref;
     if (ref === null) return;
     this.core.sent.push({ path: this.path, event });
-    ref.send(event);
+    this.core.asOneTurn(() => ref.send(event));
   }
 
   override subscribe = (listener: () => void) => {
@@ -203,6 +253,20 @@ export class RuntimeSession extends PlaygroundSession {
   override get entries(): readonly LogEntry[] {
     const ref = this.ref;
     return ref === null ? [] : (this.core.logs.get(ref.sessionId) ?? []);
+  }
+
+  /** The transitions this actor took. */
+  override get taken(): ReadonlySet<string> {
+    const ref = this.ref;
+    return ref === null ? NONE_TAKEN : (this.core.taken.get(ref.sessionId) ?? NONE_TAKEN);
+  }
+
+  /** This actor's context before the last event, whichever actor that went to; `null` when it started with it. */
+  override get contextBefore(): { context: unknown } | null {
+    const ref = this.ref;
+    const last = ref === null ? undefined : this.core.contexts.get(ref.sessionId);
+    if (last === undefined) return null;
+    return last.turn === this.core.turn ? last.before : { context: last.now };
   }
 
   /** Every event sent in the session, to whichever actor. */
@@ -243,14 +307,14 @@ export class RuntimeSession extends PlaygroundSession {
   }
 
   override back(): RuntimeSession {
-    return RuntimeSession.of(this.core.machine, { base: this.core.base, sent: this.core.sent.slice(0, -1), systemId: this.core.systemId });
+    return RuntimeSession.of(this.core.machine, { base: this.core.base, sent: this.core.sent.slice(0, -1), systemId: this.core.systemId, input: this.core.input });
   }
 
   override reset(): RuntimeSession {
-    return RuntimeSession.of(this.core.machine, { systemId: this.core.systemId });
+    return RuntimeSession.of(this.core.machine, { systemId: this.core.systemId, input: this.core.input });
   }
 
   override restore(snapshot: unknown): RuntimeSession {
-    return RuntimeSession.of(this.core.machine, { base: snapshot, systemId: this.core.systemId });
+    return RuntimeSession.of(this.core.machine, { base: snapshot, systemId: this.core.systemId, input: this.core.input });
   }
 }

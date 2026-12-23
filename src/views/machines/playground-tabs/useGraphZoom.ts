@@ -11,7 +11,11 @@ import {
 } from "./graphZoom";
 
 type Size = { width: number; height: number };
+/** The room left around what `reveal` brings into view. */
+const REVEAL_ROOM_PX = 24;
 const NONE: Size = { width: 0, height: 0 };
+/** An element's layout size, its borders and scrollbars included. */
+const sizeOf = (el: HTMLElement): Size => ({ width: el.offsetWidth, height: el.offsetHeight });
 const keepIfSame = (next: Size) => (current: Size) => (current.width === next.width && current.height === next.height ? current : next);
 
 /**
@@ -47,7 +51,10 @@ const measuredBy = (read: (el: HTMLElement) => Size, set: (update: (current: Siz
 export function useGraphZoom(level: GraphZoomLevel, onLevel: (next: GraphZoomLevel) => void) {
   const [contentSize, setContentSize] = useState<Size>(NONE);
   const [paneSize, setPaneSize] = useState<Size>(NONE);
+  /** The pane's width whether or not a scrollbar takes some of it. */
+  const [paneWidth, setPaneWidth] = useState(0);
   const viewport = useRef<HTMLDivElement | null>(null);
+  const content = useRef<HTMLDivElement | null>(null);
   const k = scaleOf(level, contentSize, paneSize);
 
   /*
@@ -96,8 +103,32 @@ export function useGraphZoom(level: GraphZoomLevel, onLevel: (next: GraphZoomLev
     viewport.current?.scrollTo?.(0, 0);
   };
 
+  /*
+    Scroll the viewport — it alone, not the page — as little as brings `el` (in the diagram) into view, with some room.
+    In two steps: the diagram may just have been laid out anew (a view that wraps), so it is measured first, and the
+    scroll made once the box around it has that size.
+  */
+  const [revealed, setRevealed] = useState<{ el: HTMLElement } | null>(null);
+  const reveal = useCallback((el: HTMLElement) => {
+    if (content.current !== null) setContentSize(keepIfSame(sizeOf(content.current)));
+    setRevealed({ el });
+  }, []);
+  useLayoutEffect(() => {
+    const box = viewport.current;
+    if (box === null || revealed === null) return;
+    const pane = box.getBoundingClientRect();
+    const at = revealed.el.getBoundingClientRect();
+    const by = (start: number, end: number, from: number, size: number) =>
+      start < from || end - start > size ? start - from : end > from + size ? end - from - size : 0;
+    box.scrollLeft += by(at.left - REVEAL_ROOM_PX, at.right + REVEAL_ROOM_PX, pane.left, box.clientWidth);
+    box.scrollTop += by(at.top - REVEAL_ROOM_PX, at.bottom + REVEAL_ROOM_PX, pane.top, box.clientHeight);
+  }, [revealed]);
+
   const bindContent = useCallback(
-    (el: HTMLDivElement | null) => (el === null ? undefined : measuredBy((e) => ({ width: e.offsetWidth, height: e.offsetHeight }), setContentSize)(el)),
+    (el: HTMLDivElement | null) => {
+      content.current = el;
+      return el === null ? undefined : measuredBy(sizeOf, setContentSize)(el);
+    },
     [],
   );
 
@@ -111,7 +142,10 @@ export function useGraphZoom(level: GraphZoomLevel, onLevel: (next: GraphZoomLev
       if (el === null) return;
       viewport.current = el;
       // The client area: the pane less its scrollbars.
-      const stopMeasuring = measuredBy((e) => ({ width: e.clientWidth, height: e.clientHeight }), setPaneSize)(el);
+      const stopMeasuring = measuredBy((e) => {
+        setPaneWidth(e.offsetWidth);
+        return { width: e.clientWidth, height: e.clientHeight };
+      }, setPaneSize)(el);
 
       const onWheel = (event: WheelEvent) => {
         if (!event.ctrlKey && !event.metaKey) return;
@@ -189,11 +223,13 @@ export function useGraphZoom(level: GraphZoomLevel, onLevel: (next: GraphZoomLev
     bindViewport,
     bindContent,
     contentSize,
+    paneWidth,
     k,
     zoomIn,
     zoomOut,
     reset,
     toggleFit,
+    reveal,
     dragging,
   };
 }

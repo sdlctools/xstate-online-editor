@@ -22,3 +22,33 @@ export function storeSaved(snapshot: unknown) {
     // Storage unavailable: the snapshot is still held for this visit.
   }
 }
+
+/** The values each project was last started with (Input, `../input/`), by its place and path (`local:team/job`). */
+export const INPUT_STORAGE_KEY = "xstate-online-editor.runtime-v2.input";
+
+function readInputs(): Record<string, unknown> {
+  try {
+    const all: unknown = JSON.parse(localStorage.getItem(INPUT_STORAGE_KEY) ?? "{}");
+    return typeof all === "object" && all !== null && !Array.isArray(all) ? (all as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The project's values, `null` when it has none. */
+export function readInput(project: string): { value: unknown } | null {
+  const all = readInputs();
+  return Object.hasOwn(all, project) ? { value: all[project] } : null;
+}
+
+/** The project's values kept, or (`null`) forgotten. */
+export function storeInput(project: string, values: { value: unknown } | null) {
+  const { [project]: _, ...rest } = readInputs();
+  const all = values === null ? rest : { ...rest, [project]: values.value };
+  try {
+    if (Object.keys(all).length === 0) localStorage.removeItem(INPUT_STORAGE_KEY);
+    else localStorage.setItem(INPUT_STORAGE_KEY, JSON.stringify(all));
+  } catch {
+    // Storage unavailable: they are still held for this visit.
+  }
+}

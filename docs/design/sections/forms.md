@@ -54,8 +54,8 @@ directly.
 - **Purpose** — a small select with its label always shrunk.
 - **Props** — `label`, `value`, `onChange`, `options: { value, label,
   disabled? }[]`, `emptyOption?` (a first `""` choice — "All categories"),
-  `helperText?`, `disabled?`, `fullWidth?`, `optionDir?`, `testId` (the
-  input; options `-option`). A value its options no longer hold still shows.
+  `helperText?`, `error?` (marked invalid, as `TextInputField`'s; `helperText` says why), `disabled?`, `fullWidth?`,
+  `optionDir?`, `testId` (the input; options `-option`). A value its options no longer hold still shows.
   It is at least 160 px wide **or as wide as its container where that is
   narrower** (`min-width: min(160px, 100%)`), so a grid of selects in
   a half-panel column — the mask editor's twelve — fits without `fullWidth`.
@@ -73,6 +73,7 @@ directly.
 - **`multiple`** — `value: string[]`, `onChange(string[])`, a tick box on each option, the picks joined in the closed
   field ("he, en, ja"), `locked?` (values always picked and not to be unpicked: a default language among its
   translations). It takes no `emptyOption` (a type error; ignored at run time): none picked is already "any".
+  `noneText?`: the closed field's words while none is picked ("none"), faded and no choice of the list's; blank without it.
 - **`actions?`** — `{ id, label, secondary?, icon?, disabled?, onSelect() }[]`: rows after the options, each under a
   divider, that run `onSelect` instead of being picked (the value and `onChange` untouched) — a switcher's "Add a
   folder" and "Manage folders". Each is `<testId>-action-<id>`. The divider is the row's top border: a Select makes
@@ -100,7 +101,8 @@ directly.
   `current-password`), `end?` (a unit at the box's end, inside it — "mm";
   shown, not part of the name or the value), `numberBounds?: { min?, max?, step? }` (with `type="number"`: the
   input's own bounds and stride — the arrows' and the announced range; the host still judges what is typed, as
-  `NumberField` does), `autoFocus?` (focused when it mounts: a dialog's one field), `testId` (the input).
+  `NumberField` does), `autoFocus?` (focused when it mounts: a dialog's one field), `labelHidden?` (the label read, not drawn, as
+  `SelectField`'s: a cell under its column's name), `testId` (the input).
 - **Variations** — a reader's words; machine words with a caption and a
   placeholder; invalid; disabled; several lines; a file to edit (twelve
   lines, monospace); required; a number; a number with its unit; a date; a

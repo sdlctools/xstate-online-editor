@@ -1,21 +1,26 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
+import { useSnackbar } from "../../../design-system/components/feedback";
 import { SelectField } from "../../../design-system/components/forms";
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
 import { EmptyState } from "../../../design-system/components/states";
 import { SplitPanes } from "../../../design-system/patterns/layout";
+import { flowModel } from "../flow/flowModel";
+import InputTab from "../input/InputTab";
+import InputTabLabel from "../input/InputTabLabel";
+import { useInput } from "../input/useInput";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
 import MachineMap from "../map/MachineMap";
 import { machineTreeOf } from "../map/machineTree";
 import { activeIds, eventsOf, valueText } from "../playground/chartModel";
 import { compileProject, type Compiled, type CompileError } from "../playground/compile";
 import type { PlaygroundSession } from "../playground/session";
-import ContextTab from "../playground-tabs/ContextTab";
+import ContextTab, { type ContextView } from "../playground-tabs/ContextTab";
 import type { ControlsInput } from "../playground-tabs/controlsModel";
 import GraphTab, { type ChartView } from "../playground-tabs/GraphTab";
 import { INITIAL_GRAPH_ZOOMS } from "../playground-tabs/graphZoom";
@@ -34,13 +39,19 @@ import FolderView from "./FolderView";
 import { useFolderAddress } from "./useFolderAddress";
 import { useOpenProject } from "./useOpenProject";
 
-/** The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). */
-const RUNTIME_TABS = ["code", "graph", "map", "status", "context", "snapshot"] as const;
+/**
+ * The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). Input is there for a
+ * machine that says what its input is.
+ */
+const RUNTIME_TABS = ["code", "input", "graph", "map", "status", "context", "snapshot"] as const;
 type RuntimeTab = (typeof RUNTIME_TABS)[number];
 
 const tabOf = (value: string | null): RuntimeTab => (RUNTIME_TABS as readonly string[]).includes(value ?? "") ? (value as RuntimeTab) : "code";
-/** The Graph tab's view is the address's `?view=`: Linear unless it says `statechart`. */
-const viewOf = (value: string | null): ChartView => (value === "statechart" ? "statechart" : "linear");
+/** The Graph tab's view is the address's `?view=`: Linear unless it says `flow` or `statechart`. */
+const viewOf = (value: string | null): ChartView => (value === "statechart" || value === "flow" ? value : "linear");
+/** The Context tab's view is the address's `?context=`: key-value unless it says `json`. */
+const contextViewOf = (value: string | null): ContextView => (value === "json" ? "json" : "tree");
+const NONE_OPEN: ReadonlySet<string> = new Set();
 /**
  * The sidebar (the controls) is a rail when the address says `?examples=0`, wide at `1`; with neither, a rail below
  * `md`. The parameter keeps its name from when the sidebar held the examples too, so the addresses already shared
@@ -60,8 +71,8 @@ const ID_PREFIX = "runtime-v2";
 
 const noSubscribe = () => () => {};
 
-/** A session of `machine`, its root registered under the machine's id (`system.get("issue")` for the draft). */
-const sessionOf = (machine: Compiled["machine"]) => RuntimeSession.of(machine, { systemId: machine.id });
+/** A session of `machine`, its root registered under the machine's id (`system.get("issue")` for the draft), started with `input`. */
+const sessionOf = (machine: Compiled["machine"], input: unknown) => RuntimeSession.of(machine, { systemId: machine.id, input });
 const noVersion = () => 0;
 
 /**
@@ -82,6 +93,9 @@ const noVersion = () => 0;
  * - **its own snapshot** (`storage.ts`'s key);
  * - **the root registered by its machine's id** (`systemId`), so the draft's station answers the issue by
  *   `system.get("issue")`, as the app would `issue:JSW-120`;
+ * - **what the machine starts with** (`../input/`): one that says what its input is (`meta.input`) gets a form for it
+ *   in a tab of its own, Input, marked while the run has values of the reader's; they are kept for the project, and
+ *   through Back and Reset;
  * - **the controls grouped by namespace** (`GroupedControlsEvents`, `eventGroups.ts`): the picked actor's events
  *   under `EVENTS.EXTERNAL`, `EVENTS.SIM`, `EVENTS.FACTS`…, those only machines send each other behind a switch, off at
  *   first.
@@ -98,10 +112,8 @@ function ProjectPage() {
   const [params, setParams] = useSearchParams();
   // The project the address names, its files, and what may be done with them.
   const project = useOpenProject();
-  useUnsavedWorkGuard(project.saving);
   // The page is the project open: its title is the page's ("<project> — xstate-online-editor"), as its header's h1 is.
   usePageTitle(project.title, { alone: true });
-  const tab = tabOf(params.get("tab"));
   const view = viewOf(params.get("view"));
   const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
   const sidebarCollapsed = sidebarCollapsedOf(params.get("examples"), narrow);
@@ -124,20 +136,46 @@ function ProjectPage() {
   const [payloadText, setPayloadText] = useState("");
   // The Graph tab's zoom, each view's own, for the page's life.
   const [graphZooms, setGraphZooms] = useState(INITIAL_GRAPH_ZOOMS);
+  // What is open in the Context tab's rows, each actor's own by its project and path, for the page's life.
+  const [contextOpen, setContextOpen] = useState<Readonly<Record<string, ReadonlySet<string>>>>({});
   const [saved, setSaved] = useState<unknown>(readSaved);
   // The controls' "Show internal events" switch: the page's, so the sidebar and the rail's popover agree.
   const [showInternal, setShowInternal] = useState(false);
   // The project's files, compiled: at once when a project opens or a file is added, renamed, deleted or reset, a
   // moment after the last keystroke otherwise. A new machine is a new session; an error keeps the last machine.
   const open = project.project;
+  // What the machine starts with: chosen in its tab, kept for the project.
+  const { show } = useSnackbar();
+  const asked = tabOf(params.get("tab"));
+  const input = useInput({
+    onStart: (values) => {
+      if (compiled !== null) setSession(sessionOf(compiled.machine, values));
+    },
+    // Its own tab says so itself, and which.
+    onDropped: () => {
+      if (asked !== "input") show({ message: t("machines.input.started.dropped"), severity: "warning" });
+    },
+  });
+  // An edit not in its place yet, or values typed in Input that no run was started with.
+  useUnsavedWorkGuard(project.saving || input.form?.edited === true);
+  // A machine that says nothing of its input has no Input tab, and an address asking for it opens the first, as an
+  // unknown tab's does; until the project has compiled once, there is no telling.
+  const hasInput = input.form !== null || (asked === "input" && compiled === null && error === null);
+  const tab = asked === "input" && !hasInput ? "code" : asked;
+  const loadInput = useEffectEvent(input.load);
+  const lastOpen = useRef<typeof open>(null);
   useEffect(() => {
     if (open === null) return;
+    // The same project under another path (moved while open): what it was started with goes with it.
+    const last = lastOpen.current;
+    const movedFrom = last !== null && last.kind === open.kind && last.id !== open.id && last.files === open.files && last.revision === open.revision ? `${last.kind}:${last.id}` : null;
+    lastOpen.current = open;
     const apply = () => {
       const result = compileProject(open.files);
       if (result.ok) {
         setCompiled(result.value);
         setError(null);
-        setSession(sessionOf(result.value.machine));
+        setSession(sessionOf(result.value.machine, loadInput(`${open.kind}:${open.id}`, result.value.machine, movedFrom)));
       } else setError(result.error);
     };
     if (open.immediate) {
@@ -156,11 +194,13 @@ function ProjectPage() {
   }, [session]);
   useSyncExternalStore(session?.subscribe ?? noSubscribe, session?.getVersion ?? noVersion);
 
-  const setParam = (key: string, value: string) =>
+  /** `null`: the default, which the address needn't name. */
+  const setParam = (key: string, value: string | null) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        next.set(key, value);
+        if (value === null) next.delete(key);
+        else next.set(key, value);
         return next;
       },
       { replace: true },
@@ -206,6 +246,7 @@ function ProjectPage() {
   const activeSet = useMemo(() => new Set(active), [active]);
   const events = machine !== null && snapshot?.status === "active" ? eventsOf(machine, active) : [];
   const linear = useMemo(() => (actorCompiled === null ? null : linearModel(actorCompiled.chart, { mainPath: mainPathMeta(actorCompiled.machine) })), [actorCompiled]);
+  const flow = useMemo(() => (actorCompiled === null || linear === null ? null : flowModel(actorCompiled.machine, actorCompiled.chart, linear)), [actorCompiled, linear]);
   const mapTree = useMemo(() => (actorCompiled === null ? null : machineTreeOf(actorCompiled.chart, { mainPath: mainPathMeta(actorCompiled.machine) })), [actorCompiled]);
   const visited = useMemo(() => {
     const out = new Set<string>();
@@ -221,14 +262,20 @@ function ProjectPage() {
     switch (tab) {
       case "code":
         return <ProjectCodePane project={project} compiled={compiled} error={error} />;
+      case "input":
+        return input.form === null ? null : <InputTab form={input.form} eventsSent={session?.eventsSent.length ?? 0} testId="runtime-v2-input" />;
       case "graph":
         return (
           <GraphTab
             compiled={actorCompiled}
             session={actor}
             linear={linear}
+            flow={flow}
             view={view}
             onView={(next) => setParam("view", next)}
+            // The Flow view's rows: the address's `?wrap=1`, one line without it.
+            wrap={params.get("wrap") === "1"}
+            onWrap={(next) => setParam("wrap", next ? "1" : "0")}
             zooms={graphZooms}
             onZooms={setGraphZooms}
             active={activeSet}
@@ -255,7 +302,20 @@ function ProjectPage() {
       default:
         if (session === null || actor === null) return null;
         if (tab === "status") return <StatusTab session={actor} />;
-        if (tab === "context") return <ContextTab session={actor} />;
+        if (tab === "context") {
+          const place = `${open?.kind}:${open?.id}${picked?.key}`;
+          return (
+            <ContextTab
+              // Another actor's rows start at their own top.
+              key={place}
+              session={actor}
+              view={contextViewOf(params.get("context"))}
+              onView={(next) => setParam("context", next === "json" ? "json" : null)}
+              open={contextOpen[place] ?? NONE_OPEN}
+              onOpen={(next) => setContextOpen((all) => ({ ...all, [place]: next }))}
+            />
+          );
+        }
         return <SnapshotTab session={session} saved={saved} onSaved={setSaved} onReplace={replace} store={storeSaved} />;
     }
   })();
@@ -268,7 +328,10 @@ function ProjectPage() {
           middle={
             <Box sx={{ height: "100%", minHeight: 0, display: "flex", flexDirection: "column" }}>
               <PanelTabs
-                tabs={RUNTIME_TABS.map((id) => ({ id, label: t(`machines.playgroundTabs.tabs.${id}`) }))}
+                tabs={RUNTIME_TABS.filter((id) => id !== "input" || hasInput).map((id) => ({
+                  id,
+                  label: id === "input" && input.form !== null ? <InputTabLabel form={input.form} /> : t(`machines.playgroundTabs.tabs.${id}`),
+                }))}
                 value={tab}
                 onChange={(id) => setParam("tab", id)}
                 size="tall"
@@ -277,7 +340,7 @@ function ProjectPage() {
                 idPrefix={ID_PREFIX}
                 testId="runtime-v2-strip"
               />
-              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`runtime-v2-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" ? "hidden" : "auto" }}>
+              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`runtime-v2-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" || tab === "input" || tab === "context" ? "hidden" : "auto" }}>
                 {content}
               </Box>
             </Box>

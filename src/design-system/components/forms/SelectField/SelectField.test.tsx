@@ -32,6 +32,14 @@ describe("SelectField", () => {
     expect(screen.getByRole("combobox")).toHaveTextContent("gone");
   });
 
+  it("is marked invalid with `error`, its helper saying why", () => {
+    const { rerender } = render(<SelectField label="Project" value="" onChange={() => {}} options={OPTIONS} helperText="Pick one" testId="probe" />);
+    expect(screen.getByRole("combobox")).not.toBeInvalid();
+    rerender(<SelectField label="Project" value="" onChange={() => {}} options={OPTIONS} helperText="Pick one" error testId="probe" />);
+    expect(screen.getByRole("combobox")).toBeInvalid();
+    expect(screen.getByRole("combobox")).toHaveAccessibleDescription("Pick one");
+  });
+
   it("is at least 160 px wide, or as wide as a container that is narrower", () => {
     render(<SelectField label="Project" value="a" onChange={() => {}} options={OPTIONS} testId="probe" />);
     // jsdom lays nothing out, so the floor is read off the rule emotion wrote.
@@ -44,6 +52,8 @@ describe("SelectField", () => {
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Any status");
     // The label is there for the name, hidden from sight.
     expect(screen.getByText("Status", { selector: ".MuiInputLabel-root" })).toBeInTheDocument();
+    // Nor has the outline a gap for it, though the empty choice's words are shown.
+    expect(document.querySelector("legend")).not.toHaveTextContent("Status");
   });
 
   it("can put its test id on the visible select instead", async () => {
@@ -271,6 +281,20 @@ describe("SelectField", () => {
     // Ignored, should a caller get past the type.
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Translations" }));
     expect(within(screen.getByRole("listbox")).getAllByRole("option").map((option) => option.textContent)).toEqual(["Alpha", "Beta"]);
+  });
+
+  it("says `noneText` while none of several is picked, no choice of the list's; blank without it", async () => {
+    const several = { label: "Tools", multiple: true, onChange: () => {}, options: OPTIONS, testId: "probe" } as const;
+    const { rerender } = render(<SelectField {...several} value={[]} noneText="none" />);
+    const select = screen.getByRole("combobox", { name: "Tools" });
+    expect(select).toHaveTextContent(/^none$/);
+    await expectNoAxeViolations();
+    fireEvent.mouseDown(select);
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").map((option) => option.textContent)).toEqual(["Alpha", "Beta"]);
+    rerender(<SelectField {...several} value={["b"]} noneText="none" />);
+    expect(select).toHaveTextContent(/^Beta$/);
+    rerender(<SelectField {...several} value={[]} />);
+    expect(select).not.toHaveTextContent(/\w/);
   });
 
   it("bar: named and titled by its label, not drawn; an icon at its start; its short words when closed", async () => {

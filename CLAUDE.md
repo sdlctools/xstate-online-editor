@@ -7,7 +7,8 @@ this one is `private`. The display name is `xstate-online-editor` everywhere (he
 at `/` (`views/machines/runtime-v2/`, still named Runtime v2; `/machines/runtime-v2` redirects there): a **project** —
 a folder of TypeScript files whose entry, `main.ts`, exports the machine — written in Monaco (a model per file, XState's
 types; `projects/ProjectEditor.tsx`), loaded by the project loader (sucrase, relative imports resolved as on disk, bare
-imports only `xstate`; `projects/loader.ts`), drawn (Graph by ELK, Map, Linear) and run, seen from any of its actors.
+imports only `xstate`; `projects/loader.ts`), drawn (Graph by ELK, Map, Linear, Flow: [`docs/flow-view.md`](docs/flow-view.md), `meta.flow`) and run, seen from any of its actors,
+started with the input chosen in the Input tab when it declares one (`input/`, `meta.input`: [`docs/input.md`](docs/input.md)).
 The header's trail links to a **folder's page** (`runtime-v2/FolderView.tsx`): its folders and projects as cards, each
 project's map drawn small, New folder made there. A project's own folders are real ones (empty ones kept, in every
 place): New folder / Rename folder / Delete folder in the Code tab's menu, New file asks which folder.

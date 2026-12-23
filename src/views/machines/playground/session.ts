@@ -13,7 +13,7 @@
  */
 import { createActor, type AnyActorRef, type AnyEventObject, type AnyStateMachine, type InspectionEvent, type StateValue } from "xstate";
 
-import { eventText } from "./chartModel";
+import { eventText, transitionIdsOf } from "./chartModel";
 
 /** A step of the log: its number, the event (as the chart writes it), the state value after it. */
 export type LogEntry = { n: number; event: string; eventType: string; value: StateValue | null; status: string };
@@ -39,6 +39,14 @@ export type SessionOptions = {
   sent?: readonly AnyEventObject[];
 };
 
+/** The transitions of an inspected microstep, by the chart's ids: `always` ones too, which no snapshot shows. */
+export const takenIn = (ev: InspectionEvent): string[] => (ev.type === "@xstate.microstep" ? ev._transitions.flatMap((t) => transitionIdsOf(t as Parameters<typeof transitionIdsOf>[0])) : []);
+
+const NONE_TAKEN: ReadonlySet<string> = new Set();
+/** `ids` added to `taken`: the same set when it has them all. */
+export const withTaken = (taken: ReadonlySet<string> = NONE_TAKEN, ids: readonly string[]): ReadonlySet<string> =>
+  ids.every((id) => taken.has(id)) ? taken : new Set([...taken, ...ids]);
+
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 export class PlaygroundSession {
@@ -47,6 +55,7 @@ export class PlaygroundSession {
   private sent: AnyEventObject[];
   private actor: ReturnType<typeof createActor<AnyStateMachine>> | null = null;
   private log: LogEntry[] = [];
+  private took: ReadonlySet<string> = NONE_TAKEN;
   private version = 0;
   private failure: string | null = null;
   private readonly listeners = new Set<() => void>();
@@ -63,6 +72,7 @@ export class PlaygroundSession {
   }
 
   private inspect = (ev: InspectionEvent) => {
+    if (ev.type === "@xstate.microstep" && (ev.actorRef as AnyActorRef).sessionId === ev.rootId) this.took = withTaken(this.took, takenIn(ev));
     if (ev.type !== "@xstate.snapshot") return;
     if (ev.actorRef.sessionId === ev.rootId) {
       const snap = ev.snapshot as Partial<MachineSnap>;
@@ -85,6 +95,7 @@ export class PlaygroundSession {
   start() {
     if (this.actor !== null) return;
     this.log = [];
+    this.took = NONE_TAKEN;
     this.failure = null;
     try {
       const actor = createActor(this.machine, { ...(this.base !== undefined ? { snapshot: this.base as never } : {}), inspect: this.inspect });
@@ -134,6 +145,16 @@ export class PlaygroundSession {
 
   get entries(): readonly LogEntry[] {
     return this.log;
+  }
+
+  /** The transitions taken since it started, by the chart's ids (`transitionIdsOf`): the edges it went along. */
+  get taken(): ReadonlySet<string> {
+    return this.took;
+  }
+
+  /** The actor's context before the last event: a session that doesn't keep it says none (`RuntimeSession` does). */
+  get contextBefore(): { context: unknown } | null {
+    return null;
   }
 
   get eventsSent(): readonly AnyEventObject[] {

@@ -12,6 +12,11 @@ export type CodeBlockProps = {
   language?: string;
   /** A line under the block, seen by everyone; with it the block is a `figure`. Absent, none. */
   caption?: ReactNode;
+  /**
+   * In a flex column: no taller than the room left there, longer code scrolling inside it (a named region, as a long
+   * line is), both its scroll bars in sight. Absent, as tall as its code.
+   */
+  shrinks?: boolean;
   /** The root's test id; the code is `<testId>-code`, the language `-language`, the caption `-caption`. */
   testId: string;
 } & (
@@ -28,20 +33,24 @@ export type CodeBlockProps = {
     }
 );
 
+/** A column that gives up its height to the part that scrolls. */
+const SHRINKING = { display: "flex", flexDirection: "column", flex: "0 1 auto", minHeight: 0 } as const;
+
 /**
  * **A block of code** — machine words, always left to right (`dir="ltr"`,
  * which the RTL plugin leaves alone), in the theme's monospace face on a
  * tinted frame. Long lines scroll sideways, and while they do the frame is a
  * named region in the tab order (`label`), so a reader without a mouse can
  * scroll it; `wrap` wraps them instead. An optional language above it and a
- * caption under it (then it is a `figure`).
+ * caption under it (then it is a `figure`). `shrinks` holds it to the room it
+ * is given, longer code scrolling inside.
  */
-function CodeBlock({ children, language, caption, wrap = false, label, testId }: CodeBlockProps) {
-  const [ref, overflows] = useInlineOverflow<HTMLPreElement>(!wrap, children);
+function CodeBlock({ children, language, caption, wrap = false, label, shrinks = false, testId }: CodeBlockProps) {
+  const [ref, overflows] = useInlineOverflow<HTMLPreElement>(!wrap || shrinks, children);
   const hasCaption = caption !== undefined && caption !== null && caption !== "";
   return (
-    <Box component={hasCaption ? "figure" : "div"} data-testid={testId} sx={{ mx: 0, mt: 0, mb: 2, minWidth: 0 }}>
-      <Box sx={{ borderRadius: 1, bgcolor: "action.hover", overflow: "hidden" }}>
+    <Box component={hasCaption ? "figure" : "div"} data-testid={testId} sx={{ mx: 0, mt: 0, mb: 2, minWidth: 0, ...(shrinks && { ...SHRINKING, mb: 0 }) }}>
+      <Box sx={{ borderRadius: 1, bgcolor: "action.hover", overflow: "hidden", ...(shrinks && SHRINKING) }}>
         {language !== undefined && language !== "" && (
           <Box
             dir="ltr"
@@ -73,6 +82,7 @@ function CodeBlock({ children, language, caption, wrap = false, label, testId }:
             color: "text.primary",
             textAlign: "start",
             overflowX: wrap ? "visible" : "auto",
+            ...(shrinks && { minHeight: 0, overflowY: "auto" }),
             whiteSpace: wrap ? "pre-wrap" : "pre",
             overflowWrap: wrap ? "anywhere" : "normal",
             "& code": { fontFamily: "inherit", fontSize: "inherit", bgcolor: "transparent", p: 0 },

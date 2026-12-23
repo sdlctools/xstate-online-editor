@@ -1,22 +1,28 @@
-import { Fragment, useRef, type FormEvent } from "react";
-import ExpandLessRounded from "@mui/icons-material/ExpandLessRounded";
-import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
+import { Fragment, useCallback, useRef, useState, type FormEvent } from "react";
+import CheckCircleOutlineRounded from "@mui/icons-material/CheckCircleOutlineRounded";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import ButtonBase from "@mui/material/ButtonBase";
 import Typography from "@mui/material/Typography";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
+import { visuallyHidden } from "../../../design-system/components/a11y";
 import { InlineAlert } from "../../../design-system/components/feedback";
 import { FieldLabel, SelectField, SwitchField, TextInputField } from "../../../design-system/components/forms";
 import { differing, type FieldProblem, type FormField } from "./startForm";
+import { tableOf, type StartTable } from "./startTable";
 import type { StartFormApi } from "./useStart";
 
-/** A text that starts longer than this gets a box of several lines. */
-const LINE = 40;
-/** A field this narrow stands beside others in a group: a choice, a number, with a short label and nothing under it. */
-const isCompact = (f: FormField) => (f.kind === "choice" || f.kind === "choices" || f.kind === "number") && f.label.length <= 14 && f.help === null && f.unchecked.length === 0 && rangeOf(f) === null;
+/** A text that starts longer than this, or than the form is wide, gets a box of several lines. */
+const LINE = 80;
+const LETTER_PX = 8.5;
+/** The form's own width at most: longer lines are harder to read, wider choices no easier to make. */
+const FORM_WIDTH_PX = 760;
+/** What a table's row names and each of its columns need; in less room its objects stand one under another. */
+const ROW_NAME_PX = 112;
+const COLUMN_PX = 116;
+/** A field that takes a line of its own, however wide the form. */
+const isWide = (f: FormField) => f.kind === "text" || f.kind === "list" || f.kind === "json" || f.kind === "extra" || f.kind === "group";
 
 /** A number's limits, when its schema has any. */
 function rangeOf(f: FormField): { min: number | null; max: number | null } | null {
@@ -24,6 +30,18 @@ function rangeOf(f: FormField): { min: number | null; max: number | null } | nul
   const limit = (key: string) => (typeof f.schema[key] === "number" ? f.schema[key] : null);
   const [min, max] = [limit("minimum"), limit("maximum")];
   return min === null && max === null ? null : { min, max };
+}
+
+/** What is said under a field while nothing is wrong with it. */
+function notesOf(f: FormField, t: TFunction): string[] {
+  const range = rangeOf(f);
+  return [
+    f.help,
+    range === null ? null : t(`machines.start.range.${range.min === null ? "max" : range.max === null ? "min" : "both"}`, range),
+    f.kind === "json" ? t("machines.start.asJson") : f.kind === "list" ? t("machines.start.asLines") : f.kind === "extra" ? t("machines.start.extraHelp") : null,
+    f.required || f.kind === "switch" || f.kind === "extra" || f.kind === "group" ? null : t("machines.start.optional"),
+    f.unchecked.length > 0 ? t("machines.start.unchecked", { keywords: f.unchecked.join(", ") }) : null,
+  ].filter((x) => x !== null);
 }
 
 /** What is wrong with a field, in words; inside a list or a JSON field, where. */
@@ -43,83 +61,150 @@ const Parts = ({ of }: { of: readonly string[] }) =>
     </Fragment>
   ));
 
-type FieldsProps = { form: StartFormApi; testId: string };
+/** `room`: the form's width in px, 0 until it is measured. */
+type FieldsProps = { form: StartFormApi; room: number; testId: string };
 
-/** The fields of an object: those narrow enough side by side, the others across. */
-function Fields({ of, form, testId }: FieldsProps & { of: FormField }) {
-  const inGroup = of.path.length > 0;
+/**
+ * The fields of an object: the plain ones first, those that need little width side by side; then the objects in it — those
+ * of a like shape as one table, where there is room for its columns — each in the order it was written.
+ */
+function Fields({ of, ...rest }: FieldsProps & { of: FormField }) {
+  const { room } = rest;
+  const plain = of.fields.filter((f) => f.kind !== "group");
+  const groups = of.fields.filter((f) => f.kind === "group");
+  const table = tableOf(groups);
+  const fits = table !== null && (room === 0 || room >= ROW_NAME_PX + COLUMN_PX * table.columns.length);
+  const inTable = new Set(fits ? table.rows : []);
   return (
-    <Box
-      sx={{
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(88px, 1fr))",
-        columnGap: 0.75,
-        rowGap: inGroup ? 1.25 : 1.5,
-        // Side by side a choice is narrow: its words smaller, and closer to its edges, so they fit whole.
-        ...(inGroup && {
-          "& .MuiInputBase-input": { fontSize: 14, py: 0.75 },
-          "& .MuiSelect-select.MuiSelect-select": { paddingInlineStart: 1.25, paddingInlineEnd: 3 },
-          "& .MuiSelect-icon": { insetInlineEnd: 2 },
-        }),
-      }}
-    >
-      {of.fields.map((f) => (
-        <Box key={f.key} sx={{ minWidth: 0, gridColumn: inGroup && isCompact(f) ? undefined : "1 / -1" }}>
-          {f.kind === "group" ? <Group f={f} form={form} testId={testId} /> : <Field f={f} form={form} testId={testId} />}
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      {plain.length > 0 && (
+        <Box sx={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(min(${of.path.length > 0 ? 104 : 220}px, 100%), 1fr))`, columnGap: 1.5, rowGap: 2 }}>
+          {plain.map((f) => (
+            <Box key={f.key} sx={{ minWidth: 0, gridColumn: isWide(f) ? "1 / -1" : undefined }}>
+              <Field f={f} {...rest} />
+            </Box>
+          ))}
         </Box>
-      ))}
+      )}
+      {groups.map((f) => (inTable.has(f) ? f === table!.rows[0] && <Table key={f.key} table={table!} {...rest} /> : <Group key={f.key} f={f} {...rest} />))}
     </Box>
   );
 }
 
-/** An object inside the input: its fields under its name. */
-function Group({ f, form, testId }: FieldsProps & { f: FormField }) {
+/** What is said of an object as a whole: its notes, and what is wrong with it. */
+function About({ f, form }: { f: FormField; form: StartFormApi }) {
   const { t } = useTranslation();
+  const notes = notesOf(f, t);
   const problem = form.problems[f.key];
-  const notes = [f.help, f.unchecked.length > 0 ? t("machines.start.unchecked", { keywords: f.unchecked.join(", ") }) : null].filter((x) => x !== null);
   return (
-    <Box component="fieldset" sx={{ border: 0, m: 0, p: 0, minWidth: 0 }} data-testid={`${testId}${f.key}`}>
-      <FieldLabel component="legend">
-        <span dir="auto">{f.label}</span>
-      </FieldLabel>
+    <>
       {notes.length > 0 && (
-        <Typography variant="caption" component="p" sx={{ m: 0, mb: 1, color: "text.secondary" }}>
+        <Typography variant="caption" component="p" sx={{ m: 0, color: "text.secondary", fontWeight: 400 }}>
           <Parts of={notes} />
         </Typography>
       )}
       {problem !== undefined && (
-        <Typography variant="caption" component="p" sx={{ m: 0, mb: 1, color: "error.main" }}>
+        <Typography variant="caption" component="p" sx={{ m: 0, color: "error.main", fontWeight: 400 }}>
           {problemText(problem, t)}
         </Typography>
       )}
-      {/* Its label's line is close over its first fields' labels, which stand on their outlines. */}
-      <Box sx={{ pt: 0.5 }}>
-        <Fields of={f} form={form} testId={testId} />
+    </>
+  );
+}
+
+/** An object inside the input: its fields under its name. */
+function Group({ f, ...rest }: FieldsProps & { f: FormField }) {
+  return (
+    <Box component="fieldset" sx={{ border: 0, m: 0, p: 0, minWidth: 0 }} data-testid={`${rest.testId}${f.key}`}>
+      <FieldLabel component="legend">
+        <span dir="auto">{f.label}</span>
+      </FieldLabel>
+      <About f={f} form={rest.form} />
+      {/* The legend's line is close over its first fields' labels, which stand on their outlines. */}
+      <Box sx={{ pt: 0.75 }}>
+        <Fields of={f} {...rest} />
       </Box>
     </Box>
   );
 }
 
-function Field({ f, form, testId }: FieldsProps & { f: FormField }) {
+/** Objects of a like shape, a row each; a column's name, and what every field in it says alike, once over it. */
+function Table({ table, form, room, testId }: FieldsProps & { table: StartTable }) {
+  const { t } = useTranslation();
+  const columns = table.columns.map(({ name, label }) => {
+    const notes = table.rows.flatMap((row) => row.fields.filter((f) => f.name === name)).map((f) => notesOf(f, t));
+    const alike = notes.every((n) => n.join() === notes[0].join());
+    return { name, label, notes: alike ? notes[0] : [], alike };
+  });
+  return (
+    <Box
+      component="table"
+      data-testid={`${testId}-table`}
+      sx={{
+        width: "100%",
+        tableLayout: "fixed",
+        borderCollapse: "collapse",
+        "& th, & td": { textAlign: "start", verticalAlign: "top", p: 0, paddingInlineEnd: 1, py: 0.5, fontSize: 14 },
+        "& th:last-child, & td:last-child": { paddingInlineEnd: 0 },
+        "& thead th": { pb: 0.25, fontSize: 13, fontWeight: 600, color: "text.secondary", verticalAlign: "bottom" },
+      }}
+    >
+      <thead>
+        <tr>
+          {/* Its own column's name is the group's, over the table: nothing to head it with. */}
+          <Box component="td" sx={{ width: ROW_NAME_PX }} />
+          {columns.map(({ name, label, notes }) => (
+            <th key={name} scope="col">
+              <span dir="auto">{label}</span>
+              {notes.length > 0 && (
+                <Typography variant="caption" component="p" sx={{ m: 0 }}>
+                  <Parts of={notes} />
+                </Typography>
+              )}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {table.rows.map((row) => (
+          <tr key={row.key} data-testid={`${testId}${row.key}`}>
+            <th scope="row">
+              {/* On the line of its fields' words. */}
+              <Box sx={{ pt: "9px", fontWeight: 600, overflowWrap: "anywhere" }} dir="auto">
+                {row.label}
+              </Box>
+              <About f={row} form={form} />
+            </th>
+            {columns.map(({ name, alike }) => {
+              const f = row.fields.find((x) => x.name === name);
+              return <td key={name}>{f !== undefined && <Field f={f} form={form} room={room} testId={testId} cell={{ row: row.label, notes: !alike }} />}</td>;
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </Box>
+  );
+}
+
+/** One value. In a table's `cell` its label is read, with its row's, and not drawn; its notes are drawn if its column's differ. */
+function Field({ f, form, room, testId, cell }: FieldsProps & { f: FormField; cell?: { row: string; notes: boolean } }) {
   const { t } = useTranslation();
   const typed = form.draft[f.key];
   const problem = form.problems[f.key];
   const range = rangeOf(f);
   const label = f.kind === "extra" ? t("machines.start.extra") : f.label === "" ? t("machines.start.whole") : f.label;
-  const help = [
-    f.help,
-    range === null ? null : t(`machines.start.range.${range.min === null ? "max" : range.max === null ? "min" : "both"}`, range),
-    f.kind === "json" ? t("machines.start.asJson") : f.kind === "list" ? t("machines.start.asLines") : f.kind === "extra" ? t("machines.start.extraHelp") : null,
-    f.required || f.kind === "switch" || f.kind === "extra" ? null : t("machines.start.optional"),
-    f.unchecked.length > 0 ? t("machines.start.unchecked", { keywords: f.unchecked.join(", ") }) : null,
-  ].filter((x) => x !== null);
-  const helperText = problem !== undefined ? problemText(problem, t) : help.length > 0 ? <Parts of={help} /> : undefined;
+  const notes = cell === undefined || cell.notes ? notesOf(f, t) : [];
+  const helperText = problem !== undefined ? problemText(problem, t) : notes.length > 0 ? <Parts of={notes} /> : undefined;
   const id = `${testId}${f.key}`;
-  const common = { label: <span dir="auto">{label}</span>, helperText, testId: id };
+  const labelHidden = cell !== undefined;
+  const common = { label: <span dir="auto">{labelHidden ? `${cell.row}: ${label}` : label}</span>, helperText, testId: id };
 
-  if (f.kind === "switch") return <SwitchField label={common.label} checked={typed === true} onChange={(on) => form.set(f.key, on)} size="small" help={helperText} testId={id} />;
+  if (f.kind === "switch") {
+    const words = labelHidden ? <Box component="span" sx={visuallyHidden}>{common.label}</Box> : common.label;
+    return <SwitchField label={words} checked={typed === true} onChange={(on) => form.set(f.key, on)} size="small" help={helperText} testId={id} />;
+  }
   if (f.kind === "choice" || f.kind === "choices") {
-    const select = { ...common, error: problem !== undefined, fullWidth: true, optionDir: "auto" as const, options: f.options.map((o) => ({ value: JSON.stringify(o), label: String(o) })) };
+    const select = { ...common, labelHidden, error: problem !== undefined, fullWidth: true, optionDir: "auto" as const, options: f.options.map((o) => ({ value: JSON.stringify(o), label: String(o) })) };
     return f.kind === "choices" ? (
       <SelectField {...select} multiple value={(typed as readonly string[] | undefined) ?? []} onChange={(v) => form.set(f.key, v)} />
     ) : (
@@ -128,10 +213,11 @@ function Field({ f, form, testId }: FieldsProps & { f: FormField }) {
   }
   const code = f.kind === "json" || f.kind === "extra";
   const first = String(form.start.first[f.key] ?? "");
-  const lines = code || f.kind === "list" || first.length > LINE || first.includes("\n");
+  const lines = code || f.kind === "list" || (!labelHidden && (first.length > LINE || (room > 0 && first.length * LETTER_PX > room - 32))) || first.includes("\n");
   return (
     <TextInputField
       {...common}
+      labelHidden={labelHidden}
       value={String(typed ?? "")}
       onChange={(v) => form.set(f.key, v)}
       error={problem !== undefined}
@@ -144,114 +230,137 @@ function Field({ f, form, testId }: FieldsProps & { f: FormField }) {
   );
 }
 
+/** An element's width, now and as it changes, through a callback ref. */
+function useWidth() {
+  const [width, setWidth] = useState(0);
+  const ref = useCallback((el: HTMLElement | null) => {
+    if (el === null) return;
+    const measure = () => setWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return [width, ref] as const;
+}
+
 /**
- * **Start with…**, in the controls of a machine that says what its input is (`meta.input`, `useStart.ts`): a line that
- * says what the run started with — the machine's defaults, or how many values are the reader's — and opens the form.
+ * **The Start with… tab**, of a machine that says what its input is (`meta.input`, `useStart.ts`): what the run started
+ * with, the form, and its two actions, which stay in sight under it while it scrolls.
  *
- * The form's fields are drawn from the schema (`startForm.ts`): an object's under its name, its choices and numbers
- * side by side, so a row holds a role. Over its two buttons it says what they do to the run: both start it again, with
- * what is typed, or with the machine's own defaults (the values chosen are then forgotten). A start folds the form and
- * gives its line the focus back; one refused goes to the first field that is wrong, each saying why.
+ * The form is drawn from the schema (`startForm.ts`), whatever the machine: the plain values first, then the objects in
+ * it, those of a like shape as one table (`startTable.ts`) where the tab is wide enough, else one under another.
+ *
+ * Both actions start the run again, with what is typed or with the machine's own defaults (the values chosen are then
+ * forgotten), and the line beside them says what that loses. The tab stays, and says there that it started; a start
+ * refused goes to the first field that is wrong, each saying why.
  */
 export default function StartForm({ form, eventsSent, testId }: { form: StartFormApi; /** How many events the run has had: what starting again loses. */ eventsSent: number; testId: string }) {
   const { t } = useTranslation();
-  const line = useRef<HTMLButtonElement>(null);
   const body = useRef<HTMLFormElement>(null);
-  const { start, open, dropped } = form;
-  const bodyId = `${testId}-form`;
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const [room, measured] = useWidth();
+  /** The start just made, told beside the buttons until something else happens: with whose values, and which one it was. */
+  const [told, setTold] = useState<{ as: "yours" | "defaults" | "none"; n: number } | null>(null);
+  const tell = (as: "yours" | "defaults" | "none") => setTold((last) => ({ as, n: (last?.n ?? 0) + 1 }));
+  const { start, dropped } = form;
+  const nothingOwn = start.chosen === null && differing(start.form, form.draft, start.first) === 0;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (form.submit()) {
-      line.current?.focus();
+      tell(nothingOwn ? "defaults" : "yours");
       return;
     }
     // Once the problems are drawn.
     setTimeout(() => body.current?.querySelector<HTMLElement>('[aria-invalid="true"]:not([aria-hidden="true"])')?.focus());
   };
+  const useDefaults = () => {
+    form.useDefaults();
+    // This button is off now: the keyboard goes on from the one beside it.
+    submitButton.current?.focus();
+    tell(form.hasDefaults ? "defaults" : "none");
+  };
 
   const inUse = form.chosen > 0 ? t("machines.start.inUse.yours", { count: form.chosen }) : t(`machines.start.inUse.${form.hasDefaults ? "defaults" : "none"}`);
   return (
-    <Box data-testid={testId} sx={{ border: 1, borderColor: "divider", borderRadius: 1, bgcolor: "background.paper", minWidth: 0 }}>
-      <Typography component="h3" sx={{ m: 0 }}>
-        <ButtonBase
-          ref={line}
-          onClick={() => form.setOpen(!open)}
-          aria-expanded={open}
-          aria-controls={open ? bodyId : undefined}
-          data-testid={`${testId}-toggle`}
-          sx={(theme) => ({ width: "100%", px: 1.25, py: 0.75, gap: 1, borderRadius: 1, textAlign: "start", justifyContent: "flex-start", "&:focus-visible": { ...theme.mixins.focusRing } })}
-        >
-          <Box component="span" sx={{ flex: 1, minWidth: 0 }}>
-            <Box component="span" sx={{ display: "block", fontSize: 14, fontWeight: 600, lineHeight: 1.4 }}>
-              {t("machines.start.title")}
-            </Box>
-            <Box component="span" sx={{ display: "block", fontSize: 12, lineHeight: 1.4, color: "text.secondary" }} data-testid={`${testId}-in-use`}>
-              {form.edited ? t("machines.start.inUse.edited", { now: inUse }) : inUse}
-            </Box>
-          </Box>
-          {open ? <ExpandLessRounded fontSize="small" /> : <ExpandMoreRounded fontSize="small" />}
-        </ButtonBase>
-      </Typography>
-      {dropped.length > 0 && (
-        <Box sx={{ px: 1, pb: 1 }}>
-          <InlineAlert severity="warning" title={t("machines.start.dropped.title")} dense onClose={form.dismiss} testId={`${testId}-dropped`}>
-            {t("machines.start.dropped.body")}
-            <Box component="ul" sx={{ m: 0, mt: 0.5, paddingInlineStart: 2 }}>
-              {dropped.map(({ name, problem }) => (
-                <li key={`${name}-${problem.at.join()}`}>
-                  <span dir="auto">{name === "" ? t("machines.start.whole") : name}</span>
-                  {": "}
-                  {problemText(problem, t)}
-                </li>
-              ))}
-            </Box>
-          </InlineAlert>
-        </Box>
-      )}
-      {open && (
-        <Box component="form" ref={body} id={bodyId} noValidate aria-label={t("machines.start.title")} onSubmit={submit} sx={{ px: 1.25, pt: 1, pb: 1.25, display: "flex", flexDirection: "column", gap: 1.5 }}>
+    <Box
+      component="form"
+      ref={body}
+      noValidate
+      aria-label={t("machines.start.title")}
+      onSubmit={submit}
+      data-testid={testId}
+      // Below `md` the page scrolls and its panes are as tall as what is in them: here a window's height, so the actions
+      // stay in sight.
+      sx={{ display: "flex", flexDirection: "column", height: { xs: "calc(100dvh - 224px)", md: "100%" }, minHeight: { xs: 360, md: 0 } }}
+    >
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 2, py: 2 }} data-testid={`${testId}-fields`}>
+        <Box ref={measured} sx={{ maxWidth: FORM_WIDTH_PX, display: "flex", flexDirection: "column", gap: 2 }}>
+          <Typography variant="body2" sx={{ color: "text.secondary" }} data-testid={`${testId}-in-use`}>
+            {form.edited ? t("machines.start.inUse.edited", { now: inUse }) : inUse}
+          </Typography>
+          {dropped.length > 0 && (
+            <InlineAlert severity="warning" title={t("machines.start.dropped.title")} dense onClose={form.dismiss} testId={`${testId}-dropped`}>
+              {t("machines.start.dropped.body")}
+              <Box component="ul" sx={{ m: 0, mt: 0.5, paddingInlineStart: 2 }}>
+                {dropped.map(({ name, problem }) => (
+                  <li key={`${name}-${problem.at.join()}`}>
+                    <span dir="auto">{name === "" ? t("machines.start.whole") : name}</span>
+                    {": "}
+                    {problemText(problem, t)}
+                  </li>
+                ))}
+              </Box>
+            </InlineAlert>
+          )}
           {start.form.kind === "group" ? (
             <>
-              {start.form.unchecked.length > 0 && (
-                <Typography variant="caption" component="p" sx={{ m: 0, color: "text.secondary" }}>
-                  {t("machines.start.unchecked", { keywords: start.form.unchecked.join(", ") })}
-                </Typography>
-              )}
-              <Fields of={start.form} form={form} testId={testId} />
+              <About f={start.form} form={form} />
+              <Fields of={start.form} form={form} room={room} testId={testId} />
             </>
           ) : (
-            <Field f={start.form} form={form} testId={testId} />
+            <Field f={start.form} form={form} room={room} testId={testId} />
           )}
-          {form.tried && form.wrong > 0 && (
-            <Typography role="alert" variant="body2" sx={{ color: "error.main" }} data-testid={`${testId}-wrong`}>
-              {t("machines.start.wrong", { count: form.wrong })}
-            </Typography>
-          )}
-          <Typography variant="caption" component="p" id={`${testId}-restarts`} sx={{ m: 0, color: "text.secondary" }} data-testid={`${testId}-restarts`}>
-            {eventsSent === 0 ? t("machines.start.restarts.fresh") : t("machines.start.restarts.events", { count: eventsSent })}
+        </Box>
+      </Box>
+      <Box sx={{ flexShrink: 0, px: 2, py: 1.25, borderBlockStart: "1px solid", borderColor: "divider", bgcolor: "background.paper" }} data-testid={`${testId}-actions`}>
+        {form.tried && form.wrong > 0 && (
+          <Typography role="alert" variant="body2" sx={{ color: "error.main", mb: 0.75 }} data-testid={`${testId}-wrong`}>
+            {t("machines.start.wrong", { count: form.wrong })}
           </Typography>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-            <Button type="submit" variant="contained" size="small" aria-describedby={`${testId}-restarts`} data-testid={`${testId}-submit`}>
-              {t("machines.start.submit")}
-            </Button>
-            <Button
-              variant="outlined"
-              size="small"
-              // Nothing of the reader's to undo.
-              disabled={start.chosen === null && differing(start.form, form.draft, start.first) === 0}
-              aria-describedby={`${testId}-restarts`}
-              onClick={() => {
-                form.useDefaults();
-                line.current?.focus();
-              }}
-              data-testid={`${testId}-defaults`}
-            >
-              {t("machines.start.useDefaults")}
-            </Button>
+        )}
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.75 }}>
+          <Button ref={submitButton} type="submit" variant="contained" size="small" aria-describedby={`${testId}-restarts`} data-testid={`${testId}-submit`}>
+            {t("machines.start.submit")}
+          </Button>
+          <Button
+            variant="outlined"
+            size="small"
+            // Nothing of the reader's to undo.
+            disabled={nothingOwn}
+            aria-describedby={`${testId}-restarts`}
+            onClick={useDefaults}
+            data-testid={`${testId}-defaults`}
+          >
+            {t("machines.start.useDefaults")}
+          </Button>
+          <Box sx={{ flex: "1 1 220px", minWidth: 0 }}>
+            {/* There all along, so a screen reader hears it filled. */}
+            <Box role="status" data-testid={`${testId}-started`}>
+              {told !== null && !form.edited && eventsSent === 0 && (
+                <Typography key={told.n} variant="body2" component="p" sx={{ m: 0, display: "flex", alignItems: "center", gap: 0.5, fontWeight: 600 }}>
+                  <CheckCircleOutlineRounded aria-hidden sx={{ fontSize: 18, color: "success.main" }} />
+                  {t(`machines.start.started.${told.as}`)}
+                </Typography>
+              )}
+            </Box>
+            <Typography variant="caption" component="p" id={`${testId}-restarts`} sx={{ m: 0, color: "text.secondary" }} data-testid={`${testId}-restarts`}>
+              {eventsSent === 0 ? t("machines.start.restarts.fresh") : t("machines.start.restarts.events", { count: eventsSent })}
+            </Typography>
           </Box>
         </Box>
-      )}
+      </Box>
     </Box>
   );
 }

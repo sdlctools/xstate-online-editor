@@ -5,6 +5,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 
+import { useSnackbar } from "../../../design-system/components/feedback";
 import { SelectField } from "../../../design-system/components/forms";
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
 import { EmptyState } from "../../../design-system/components/states";
@@ -26,6 +27,7 @@ import StatusTab from "../playground-tabs/StatusTab";
 import { actorsOf, chartFor, pickActor, ROOT_KEY } from "../runtime-v1/actors";
 import { RuntimeSession } from "../runtime-v1/session";
 import StartForm from "../start/StartForm";
+import StartTabLabel from "../start/StartTabLabel";
 import { useStart } from "../start/useStart";
 import { usePageTitle } from "../../main/pageTitle";
 import { useUnsavedWorkGuard } from "../../main/unsavedWork";
@@ -37,8 +39,11 @@ import FolderView from "./FolderView";
 import { useFolderAddress } from "./useFolderAddress";
 import { useOpenProject } from "./useOpenProject";
 
-/** The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). */
-const RUNTIME_TABS = ["code", "graph", "map", "status", "context", "snapshot"] as const;
+/**
+ * The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). Start with… is there for
+ * a machine that says what its input is.
+ */
+const RUNTIME_TABS = ["code", "start", "graph", "map", "status", "context", "snapshot"] as const;
 type RuntimeTab = (typeof RUNTIME_TABS)[number];
 
 const tabOf = (value: string | null): RuntimeTab => (RUNTIME_TABS as readonly string[]).includes(value ?? "") ? (value as RuntimeTab) : "code";
@@ -86,7 +91,8 @@ const noVersion = () => 0;
  * - **the root registered by its machine's id** (`systemId`), so the draft's station answers the issue by
  *   `system.get("issue")`, as the app would `issue:JSW-120`;
  * - **what the machine starts with** (`../start/`): one that says what its input is (`meta.input`) gets a form for it
- *   in the controls, Start with…; its values are kept for the project, and through Back and Reset;
+ *   in a tab of its own, Start with…, marked while the run has values of the reader's; they are kept for the project, and
+ *   through Back and Reset;
  * - **the controls grouped by namespace** (`GroupedControlsEvents`, `eventGroups.ts`): the picked actor's events
  *   under `EVENTS.EXTERNAL`, `EVENTS.SIM`, `EVENTS.FACTS`…, those only machines send each other behind a switch, off at
  *   first.
@@ -106,7 +112,6 @@ function ProjectPage() {
   useUnsavedWorkGuard(project.saving);
   // The page is the project open: its title is the page's ("<project> — xstate-online-editor"), as its header's h1 is.
   usePageTitle(project.title, { alone: true });
-  const tab = tabOf(params.get("tab"));
   const view = viewOf(params.get("view"));
   const narrow = useMediaQuery(useTheme().breakpoints.down("md"), { noSsr: true });
   const sidebarCollapsed = sidebarCollapsedOf(params.get("examples"), narrow);
@@ -135,10 +140,22 @@ function ProjectPage() {
   // The project's files, compiled: at once when a project opens or a file is added, renamed, deleted or reset, a
   // moment after the last keystroke otherwise. A new machine is a new session; an error keeps the last machine.
   const open = project.project;
-  // What the machine starts with: chosen in the controls, kept for the project.
-  const start = useStart((input) => {
-    if (compiled !== null) setSession(sessionOf(compiled.machine, input));
+  // What the machine starts with: chosen in its tab, kept for the project.
+  const { show } = useSnackbar();
+  const asked = tabOf(params.get("tab"));
+  const start = useStart({
+    onStart: (input) => {
+      if (compiled !== null) setSession(sessionOf(compiled.machine, input));
+    },
+    // Its own tab says so itself, and which.
+    onDropped: () => {
+      if (asked !== "start") show({ message: t("machines.start.started.dropped"), severity: "warning" });
+    },
   });
+  // A machine that says nothing of its input has no Start with… tab, and an address asking for it opens the first, as an
+  // unknown tab's does; until the project has compiled once, there is no telling.
+  const hasStart = start.form !== null || (asked === "start" && compiled === null && error === null);
+  const tab = asked === "start" && !hasStart ? "code" : asked;
   const loadStart = useEffectEvent(start.load);
   const lastOpen = useRef<typeof open>(null);
   useEffect(() => {
@@ -237,6 +254,8 @@ function ProjectPage() {
     switch (tab) {
       case "code":
         return <ProjectCodePane project={project} compiled={compiled} error={error} />;
+      case "start":
+        return start.form === null ? null : <StartForm form={start.form} eventsSent={session?.eventsSent.length ?? 0} testId="runtime-v2-start" />;
       case "graph":
         return (
           <GraphTab
@@ -288,7 +307,10 @@ function ProjectPage() {
           middle={
             <Box sx={{ height: "100%", minHeight: 0, display: "flex", flexDirection: "column" }}>
               <PanelTabs
-                tabs={RUNTIME_TABS.map((id) => ({ id, label: t(`machines.playgroundTabs.tabs.${id}`) }))}
+                tabs={RUNTIME_TABS.filter((id) => id !== "start" || hasStart).map((id) => ({
+                  id,
+                  label: id === "start" && start.form !== null ? <StartTabLabel form={start.form} /> : t(`machines.playgroundTabs.tabs.${id}`),
+                }))}
                 value={tab}
                 onChange={(id) => setParam("tab", id)}
                 size="tall"
@@ -297,7 +319,7 @@ function ProjectPage() {
                 idPrefix={ID_PREFIX}
                 testId="runtime-v2-strip"
               />
-              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`runtime-v2-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" ? "hidden" : "auto" }}>
+              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`runtime-v2-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" || tab === "start" ? "hidden" : "auto" }}>
                 {content}
               </Box>
             </Box>
@@ -308,7 +330,6 @@ function ProjectPage() {
               collapsed={sidebarCollapsed}
               onToggleCollapsed={() => setParam("examples", sidebarCollapsed ? "1" : "0")}
               renderEvents={(testId) => <GroupedControlsEvents controls={controls} testId={testId} showInternal={showInternal} onShowInternal={setShowInternal} />}
-              renderStart={(testId) => start.form !== null && <StartForm form={start.form} eventsSent={session?.eventsSent.length ?? 0} testId={testId} />}
               renderActor={
                 picked === null
                   ? undefined

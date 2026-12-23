@@ -4,7 +4,7 @@ import type { AnyStateMachine } from "xstate";
 import { readStart, storeStart } from "../runtime-v2/storage";
 import { differing, draftOf, inputOf, readDraft, startOf, trailOf, type Draft, type FieldProblem, type Start } from "./startForm";
 
-/** The form as the page holds it, whichever place draws it (the sidebar, its rail's popover). */
+/** The form as the page holds it, whichever tab is open. */
 type Held = {
   /** The project's place and path. */
   project: string;
@@ -13,7 +13,6 @@ type Held = {
   /** The fields edited since the run started: their problems are said at once, the others' once a start was tried. */
   touched: ReadonlySet<string>;
   tried: boolean;
-  open: boolean;
   /** The values dropped because they no longer fit, by the name of what is wrong; until it is closed. */
   dropped: { name: string; problem: FieldProblem }[];
 };
@@ -32,8 +31,9 @@ const keysIn = (problems: Record<string, unknown>) => Object.keys(problems);
  * - What is typed and not started with yet stays while the same project's schema does, so an edit elsewhere in its code
  *   loses nothing.
  * - `onStart` is given the input of a run to start again: `form.submit`'s values, or `form.useDefaults`' none chosen.
+ *   `onDropped` is told when values were forgotten, whatever tab is open.
  */
-export function useStart(onStart: (input: unknown) => void) {
+export function useStart({ onStart, onDropped }: { onStart: (input: unknown) => void; onDropped: () => void }) {
   const [held, setHeld] = useState<Held | null>(null);
   // Beside the storage, which may be unavailable; and what `load` compares with, called from an effect.
   const kept = useRef(new Map<string, { value: unknown } | null>());
@@ -59,27 +59,30 @@ export function useStart(onStart: (input: unknown) => void) {
       hold(null);
       return undefined;
     }
-    if (start.dropped !== null) remember(project, null);
+    if (start.dropped !== null) {
+      remember(project, null);
+      onDropped();
+    }
     const same = before !== null && before.project === (movedFrom ?? project);
     const sameSchema = same && JSON.stringify(before.start.form.schema) === JSON.stringify(start.form.schema);
     const dropped = start.dropped === null ? (same ? before.dropped : []) : Object.entries(start.dropped).map(([key, problem]) => ({ name: trailOf(start.form, key), problem }));
     hold(
       sameSchema && start.dropped === null
         ? { ...before, project, start }
-        : { project, start, draft: runningDraft(start), touched: new Set(), tried: false, open: same && before.open, dropped },
+        : { project, start, draft: runningDraft(start), touched: new Set(), tried: false, dropped },
     );
     return inputOf(start);
   };
 
   if (held === null) return { load, form: null };
 
-  const { project, start, draft, touched, tried, open, dropped } = held;
+  const { project, start, draft, touched, tried, dropped } = held;
   const { value, problems } = readDraft(start.form, draft);
   const running = runningDraft(start);
   const begin = (chosen: Start["chosen"], next: Draft) => {
     remember(project, chosen);
     const started = { ...start, chosen, dropped: null };
-    hold({ ...held, start: started, draft: next, touched: new Set(), tried: false, open: false, dropped: [] });
+    hold({ ...held, start: started, draft: next, touched: new Set(), tried: false, dropped: [] });
     onStart(inputOf(started));
   };
   return {
@@ -87,7 +90,6 @@ export function useStart(onStart: (input: unknown) => void) {
     form: {
       start,
       draft,
-      open,
       dropped,
       /** The problems to show now. */
       problems: Object.fromEntries(Object.entries(problems).filter(([key]) => tried || touched.has(key))),
@@ -100,7 +102,6 @@ export function useStart(onStart: (input: unknown) => void) {
       /** The machine's defaults can start it: a required field has none otherwise. */
       hasDefaults: start.defaults !== undefined,
       set: (key: string, typed: Draft[string]) => hold({ ...held, draft: { ...draft, [key]: typed }, touched: new Set([...touched, key]) }),
-      setOpen: (next: boolean) => hold({ ...held, open: next }),
       dismiss: () => hold({ ...held, dropped: [] }),
       /** Starts the run again with what is typed; `false`, and every problem said, when something is wrong. */
       submit: (): boolean => {

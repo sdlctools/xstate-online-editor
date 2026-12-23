@@ -108,6 +108,16 @@ const he: typeof en = {
     /** Start with… (`views/machines/start/`). */
     start: {
       title: "התחלה עם…",
+      mark: {
+        yours: "(התחיל עם הערכים שלך)",
+        dropped: "(הערכים שלך כבר לא מתאימים)",
+      },
+      started: {
+        yours: "התחיל מחדש עם הערכים שלך",
+        defaults: "התחיל מחדש עם ברירות המחדל של המכונה",
+        none: "התחיל מחדש בלי ערכים",
+        dropped: "הערכים שלך כבר לא מתאימים למכונה ונמחקו: ראו „התחלה עם…”",
+      },
       inUse: {
         defaults: "התחיל עם ברירות המחדל של המכונה",
         none: "התחיל בלי ערכים: צריך להזין ערכים",
@@ -346,6 +356,7 @@ const he: typeof en = {
     playgroundTabs: {
       tabs: {
         code: "קוד",
+        start: "התחלה עם…",
         graph: "גרף",
         map: "מפה",
         status: "מצב",

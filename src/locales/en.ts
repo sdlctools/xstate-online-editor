@@ -133,10 +133,22 @@ const en = {
       },
       send: "Send {{event}}",
     },
-    /** Start with… (`views/machines/start/`): the form of what a machine says its input is, in the controls. */
+    /** Start with… (`views/machines/start/`): the tab of a machine that says what its input is. */
     start: {
       title: "Start with…",
-      /** Under it: what the run started with. */
+      /** The tab's mark, read after its name: the run has values of the reader's, or they were dropped. */
+      mark: {
+        yours: "(started with your values)",
+        dropped: "(your values no longer fit)",
+      },
+      /** Beside the buttons, after either; and a notice on the other tabs, when the values chosen were dropped. */
+      started: {
+        yours: "Started again with your values",
+        defaults: "Started again with the machine's defaults",
+        none: "Started again with nothing",
+        dropped: "Your values no longer fit the machine and were dropped: see Start with…",
+      },
+      /** Over the form: what the run started with. */
       inUse: {
         defaults: "Started with the machine's defaults",
         none: "Started with nothing: it needs values of yours",
@@ -147,7 +159,7 @@ const en = {
       },
       submit: "Start again with these",
       useDefaults: "Start with the defaults",
-      /** Over both buttons: what they do to the run. */
+      /** Beside both buttons: what they do to the run. */
       restarts: {
         fresh: "Either one starts the run again from the beginning.",
         events_one: "Either one starts the run again from the beginning: the {{count}} event you sent is lost.",
@@ -382,6 +394,7 @@ const en = {
     playgroundTabs: {
       tabs: {
         code: "Code",
+        start: "Start with…",
         graph: "Graph",
         map: "Map",
         status: "Status",

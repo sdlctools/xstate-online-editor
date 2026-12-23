@@ -6,6 +6,7 @@ import i18n from "../../../i18n";
 import { expectNoAxeViolations } from "../../../test/axe";
 import { fakeEditorOf } from "../../../test/fakeMonacoHost";
 import { renderApp } from "../../../test/renderApp";
+import { hasUnsavedWork } from "../../main/unsavedWork";
 import { myProjectsSpace, resetMyProjects } from "../projects/myProjects";
 import { memorySpaceBackend } from "../projects/spaceBackend";
 import { INPUT_STORAGE_KEY } from "../runtime-v2/storage";
@@ -190,6 +191,52 @@ describe("the Input tab", () => {
     await user.click(tab("Status"));
     await user.click(tab("Input"));
     expect(field("combobox", "Writer: Effort")).toHaveTextContent("low");
+  });
+
+  it("is unsaved work while something typed isn't in the run: a change of language asks first, and either button ends it", async () => {
+    const user = userEvent.setup();
+    await open({ job: JOB });
+    await formIn();
+    expect(hasUnsavedWork()).toBe(false);
+    await user.type(field("textbox", "Topic"), " of trains");
+    expect(hasUnsavedWork()).toBe(true);
+    // Whatever tab is open.
+    await user.click(tab("Status"));
+    expect(hasUnsavedWork()).toBe(true);
+    await user.click(screen.getByRole("combobox", { name: "Switch language" }));
+    await user.click(await screen.findByRole("option", { name: "Hebrew" }));
+    await screen.findByRole("dialog", { name: "Switch language?" });
+    await user.click(screen.getByRole("button", { name: "Stay" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await user.click(tab("Input"));
+    expect(field("textbox", "Topic")).toHaveValue("Maps of trains");
+
+    await user.click(screen.getByRole("button", { name: "Start again with this input" }));
+    expect(hasUnsavedWork()).toBe(false);
+    await user.type(field("textbox", "Topic"), "!");
+    expect(hasUnsavedWork()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Start with the machine's defaults" }));
+    expect(field("textbox", "Topic")).toHaveValue("Maps");
+    expect(hasUnsavedWork()).toBe(false);
+  });
+
+  it("has nothing left unsaved once started, however a value was written", async () => {
+    const user = userEvent.setup();
+    await open({ job: JOB });
+    await formIn();
+    // JSON in one line, a number with a leading zero: the run has the same values, written its own way.
+    await user.click(field("textbox", "Hints"));
+    await user.paste('[{"a":1}]');
+    await user.clear(field("spinbutton", "Extra rounds"));
+    await user.type(field("spinbutton", "Extra rounds"), "02");
+    expect(hasUnsavedWork()).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Start again with this input" }));
+    expect(hasUnsavedWork()).toBe(false);
+    expect(screen.getByTestId("runtime-v2-input-started")).toHaveTextContent("Started again with your values");
+    expect(screen.getByTestId("runtime-v2-input-in-use")).toHaveTextContent(/^Started with 2 values of yours$/);
+    expect(field("spinbutton", "Extra rounds")).toHaveValue(2);
+    expect(JSON.parse((field("textbox", "Hints") as HTMLTextAreaElement).value)).toEqual([{ a: 1 }]);
+    expect(stored()["mine:job"]).toMatchObject({ rounds: 2, hints: [{ a: 1 }] });
   });
 
   it("remembers the values per project, a move included", async () => {

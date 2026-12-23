@@ -112,7 +112,6 @@ function ProjectPage() {
   const [params, setParams] = useSearchParams();
   // The project the address names, its files, and what may be done with them.
   const project = useOpenProject();
-  useUnsavedWorkGuard(project.saving);
   // The page is the project open: its title is the page's ("<project> — xstate-online-editor"), as its header's h1 is.
   usePageTitle(project.title, { alone: true });
   const view = viewOf(params.get("view"));
@@ -157,6 +156,8 @@ function ProjectPage() {
       if (asked !== "input") show({ message: t("machines.input.started.dropped"), severity: "warning" });
     },
   });
+  // An edit not in its place yet, or values typed in Input that no run was started with.
+  useUnsavedWorkGuard(project.saving || input.form?.edited === true);
   // A machine that says nothing of its input has no Input tab, and an address asking for it opens the first, as an
   // unknown tab's does; until the project has compiled once, there is no telling.
   const hasInput = input.form !== null || (asked === "input" && compiled === null && error === null);

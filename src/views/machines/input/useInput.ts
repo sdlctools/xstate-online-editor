@@ -79,10 +79,11 @@ export function useInput({ onStart, onDropped }: { onStart: (input: unknown) => 
   const { project, input, draft, touched, tried, dropped } = held;
   const { value, problems } = readDraft(input.form, draft);
   const running = runningDraft(input);
-  const begin = (chosen: MachineInput["chosen"], next: Draft) => {
+  const begin = (chosen: MachineInput["chosen"]) => {
     remember(project, chosen);
     const started = { ...input, chosen, dropped: null };
-    hold({ ...held, input: started, draft: next, touched: new Set(), tried: false, dropped: [] });
+    // The form as the run has it: JSON typed in one line, or "02", would else stay an edit the run hasn't got.
+    hold({ ...held, input: started, draft: runningDraft(started), touched: new Set(), tried: false, dropped: [] });
     onStart(inputOf(started));
   };
   return {
@@ -97,7 +98,7 @@ export function useInput({ onStart, onDropped }: { onStart: (input: unknown) => 
       tried,
       /** How many of the run's values differ from the machine's defaults. */
       chosen: input.chosen === null ? 0 : differing(input.form, running, input.first),
-      /** Something typed isn't in the run yet. */
+      /** Something typed isn't in the run yet: the page's unsaved work. */
       edited: differing(input.form, draft, running) > 0,
       /** The machine's defaults can start it: a required field has none otherwise. */
       hasDefaults: input.defaults !== undefined,
@@ -110,12 +111,12 @@ export function useInput({ onStart, onDropped }: { onStart: (input: unknown) => 
           return false;
         }
         // Just what the defaults say is no choice: the machine's defaults may change, and are then followed.
-        const own = input.defaults !== undefined && differing(input.form, draft, input.first) === 0;
-        begin(own ? null : { value }, draft);
+        const own = input.defaults !== undefined && differing(input.form, draftOf(input.form, value), input.first) === 0;
+        begin(own ? null : { value });
         return true;
       },
       /** The machine's own defaults back, the values chosen forgotten, and the run started again. */
-      useDefaults: () => begin(null, input.first),
+      useDefaults: () => begin(null),
     },
   };
 }

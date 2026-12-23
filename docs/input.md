@@ -39,6 +39,10 @@ export type JobInput = FromSchema<typeof inputSchema>;
 | Anything else (an object with no `properties`, a list of objects, no `type`) | JSON, checked too |
 | The keys an object lets in and doesn't name | A JSON object, *Other values*, with `additionalProperties: true` or when its default has some |
 
+**An empty field is no value**, as in agentic-state's form: one that isn't required is left out, a required one "needs a
+value". So an empty text can't be given, and a required text whose default is `""` counts as having none: the machine
+starts with no input until it is given one. Leave it out of `required` when it may be empty.
+
 The plain values come first, then the groups, each in the order written. Where the pane is too narrow for a table's columns
 its objects stand one under another.
 
@@ -55,7 +59,10 @@ its objects stand one under another.
   top says which, or how many values are yours. While some are, the tab has a **dot**, said in words too.
 - **Start again with this input** checks every value first; a wrong one is said at its field and nothing starts. It restarts
   the run: the line beside the buttons, which stay in sight, says so, with how many events that loses. The tab stays open
-  and says there that the run started; the controls beside it show the run.
+  and says there that the run started, its fields as the run has them (JSON laid out, `02` as `2`); the controls beside it
+  show the run.
+- **Typed and not started with** is unsaved work: a reload, a closed tab and a change of language ask first. It is kept while
+  another tab is open, and not when another project or a folder's page is.
 - **Back and Reset keep the values. Start with the machine's defaults** brings the machine's own back, forgets yours, and
   restarts.
 - **Remembered per project** (`localStorage`, `xstate-online-editor.runtime-v2.input`, by place and path), through a reload,

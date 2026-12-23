@@ -25,6 +25,12 @@ function Host({ onChange }: { onChange: (value: string) => void }) {
 }
 
 describe("TextInputField", () => {
+  it("keeps its label as the name, undrawn, where `labelHidden` — a cell under its column's name", () => {
+    render(<TextInputField label="Planner: Wait" value="" onChange={() => {}} labelHidden testId="probe" />);
+    expect(screen.getByRole("textbox", { name: "Planner: Wait" })).toBeInTheDocument();
+    expect(screen.getByText("Planner: Wait", { selector: "label" })).toHaveStyle({ position: "absolute", width: "1px" });
+  });
+
   it("is named by its label, described by its caption, and reports what is typed", async () => {
     const onChange = vi.fn();
     render(<Host onChange={onChange} />);

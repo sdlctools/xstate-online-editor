@@ -3,7 +3,7 @@ import InputAdornment from "@mui/material/InputAdornment";
 import TextField from "@mui/material/TextField";
 
 import { monospaceOf } from "../../../theme/typography";
-import type { VisibleLabel } from "../../a11y";
+import { visuallyHidden, type VisibleLabel } from "../../a11y";
 
 export type TextInputFieldProps = {
   label: VisibleLabel;
@@ -56,6 +56,12 @@ export type TextInputFieldProps = {
   numberBounds?: { min?: number; max?: number; step?: number | "any" };
   /** Focused when it mounts: the one field of a dialog that asks for it (a name). Absent, not. */
   autoFocus?: boolean;
+  /**
+   * **The label read, not drawn**, as `SelectField`'s — an input whose place
+   * names it already: a cell under its column's name. The label stays the
+   * input's accessible name; the outline has no notch for it. Absent, it shows.
+   */
+  labelHidden?: boolean;
   /** On the input. */
   testId: string;
 };
@@ -85,6 +91,7 @@ function TextInputField({
   end,
   numberBounds,
   autoFocus = false,
+  labelHidden = false,
   testId,
 }: TextInputFieldProps) {
   const lines = rows !== undefined && rows > 0 ? { minRows: rows, maxRows: rows * 2 } : { minRows: 2, maxRows: 6 };
@@ -106,7 +113,7 @@ function TextInputField({
       {...(multiline ? { multiline: true, ...lines } : {})}
       {...(monospace ? { sx: { "& textarea, & input": { fontFamily: monospaceOf, fontSize: "0.8125rem" } } } : {})}
       slotProps={{
-        inputLabel: { shrink: true },
+        inputLabel: { shrink: true, ...(labelHidden && { sx: visuallyHidden }) },
         htmlInput: {
           "data-testid": testId,
           dir: dir ?? (type === "email" ? "ltr" : undefined),

@@ -90,6 +90,8 @@ export type SelectFieldProps = SelectFieldValue & {
   label: VisibleLabel;
   options: readonly SelectOption[];
   helperText?: ReactNode;
+  /** The choice is not one it takes (none made where one is wanted): marked invalid, and `helperText` should say why. */
+  error?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
   /** Each option's text direction — `ltr` for codes and ids, `auto` for names. */
@@ -150,6 +152,7 @@ function SelectField(props: SelectFieldProps) {
     options,
     emptyOption,
     helperText,
+    error = false,
     disabled = false,
     fullWidth = false,
     optionDir,
@@ -254,6 +257,7 @@ function SelectField(props: SelectFieldProps) {
         }
       }}
       helperText={helperText}
+      error={error}
       disabled={disabled}
       fullWidth={fullWidth}
       slotProps={{

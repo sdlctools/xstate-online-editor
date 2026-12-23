@@ -32,6 +32,14 @@ describe("SelectField", () => {
     expect(screen.getByRole("combobox")).toHaveTextContent("gone");
   });
 
+  it("is marked invalid with `error`, its helper saying why", () => {
+    const { rerender } = render(<SelectField label="Project" value="" onChange={() => {}} options={OPTIONS} helperText="Pick one" testId="probe" />);
+    expect(screen.getByRole("combobox")).not.toBeInvalid();
+    rerender(<SelectField label="Project" value="" onChange={() => {}} options={OPTIONS} helperText="Pick one" error testId="probe" />);
+    expect(screen.getByRole("combobox")).toBeInvalid();
+    expect(screen.getByRole("combobox")).toHaveAccessibleDescription("Pick one");
+  });
+
   it("is at least 160 px wide, or as wide as a container that is narrower", () => {
     render(<SelectField label="Project" value="a" onChange={() => {}} options={OPTIONS} testId="probe" />);
     // jsdom lays nothing out, so the floor is read off the rule emotion wrote.

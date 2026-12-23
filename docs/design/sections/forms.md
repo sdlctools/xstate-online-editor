@@ -54,8 +54,8 @@ directly.
 - **Purpose** — a small select with its label always shrunk.
 - **Props** — `label`, `value`, `onChange`, `options: { value, label,
   disabled? }[]`, `emptyOption?` (a first `""` choice — "All categories"),
-  `helperText?`, `disabled?`, `fullWidth?`, `optionDir?`, `testId` (the
-  input; options `-option`). A value its options no longer hold still shows.
+  `helperText?`, `error?` (marked invalid, as `TextInputField`'s; `helperText` says why), `disabled?`, `fullWidth?`,
+  `optionDir?`, `testId` (the input; options `-option`). A value its options no longer hold still shows.
   It is at least 160 px wide **or as wide as its container where that is
   narrower** (`min-width: min(160px, 100%)`), so a grid of selects in
   a half-panel column — the mask editor's twelve — fits without `fullWidth`.

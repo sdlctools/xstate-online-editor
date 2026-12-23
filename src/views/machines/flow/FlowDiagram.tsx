@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import ArrowForwardRounded from "@mui/icons-material/ArrowForwardRounded";
 import ExpandMoreRounded from "@mui/icons-material/ExpandMoreRounded";
 import LoginRounded from "@mui/icons-material/LoginRounded";
@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { visuallyHidden } from "../../../design-system/components/a11y";
 import { ForceLTR, paletteVar } from "../../../design-system/theme";
 import { FlowCard, Said } from "./FlowCard";
-import { CARD_W, GAP_W, lineWidth, placeArcs, type FlowLanes, type PlacedArc } from "./flowLayout";
+import { CARD_W, FRAME, placeFlow, type PlacedArc, type Piece, type Stretch } from "./flowLayout";
 import { textOf } from "./flowMeta";
 import { flowStatus, type FlowModel, type FlowState, type FlowWay } from "./flowModel";
 import { say } from "./flowWords";
@@ -34,14 +34,16 @@ export type FlowDiagramProps = {
   onSend: (event: string) => void;
   /** Bring the current card into the viewport when the machine moves. */
   onReveal?: (card: HTMLElement) => void;
+  /** Wrap the main path into rows that fit this width (`wrapRoom`); one line without it. */
+  wrapWidth?: number | null;
   testId: string;
 };
 
 const plainList = { listStyle: "none", m: 0, p: 0 } as const;
 const STROKE = 2;
 const STROKE_TAKEN = 3;
-/** The first bit of a lane's verticals, beside the cards: room for an arrowhead. */
-const HEAD_ROOM = 16;
+/** The heights of the grid's tracks (`flowLayout.ts`): the room for an arrowhead beside the cards, and a lane at least. */
+const TRACK = { cards: "auto", lane: "minmax(30px, auto)", head: "16px" } as const;
 const lineColour = (taken: boolean) => (taken ? "success.main" : "text.secondary");
 
 /** The names of a card's active states, from the card down: `working › running, waiting`. */
@@ -58,16 +60,20 @@ function placeOf(state: FlowState, active: ReadonlySet<string>): string {
  * path below, with what leads to them in words, the cards that lead there carrying their mark; and a list, closed at
  * first, of the transitions that have no place in the drawing. What a machine may say for it: `docs/flow-view.md`.
  *
+ * The line can be wrapped into rows that fit a width (`wrapWidth`): the path then goes on from a row's end to the next
+ * one's start, and an arrow between rows runs between them or along the diagram's edge.
+ *
  * The cards and the words are HTML in CSS grids, so they wrap and grow by themselves; the arrows are borders between
  * them. The arrows taken in this run are thicker and in the success colour. Left to right whatever the language
  * (`ForceLTR`), each text in its own direction.
  */
-export default function FlowDiagram({ model, active, visited, taken, snapshot, canSend, onSend, onReveal, testId }: FlowDiagramProps) {
+export default function FlowDiagram({ model, active, visited, taken, snapshot, canSend, onSend, onReveal, wrapWidth = null, testId }: FlowDiagramProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const cards = [...model.steps, ...model.sides];
   const current = cards.find((c) => active.has(c.state.id))?.state ?? null;
 
+  const placed = useMemo(() => placeFlow(model.steps.length, model.arcs, wrapWidth), [model, wrapWidth]);
   const currentCard = useRef<HTMLDivElement>(null);
   const reveal = useRef(onReveal);
   useEffect(() => {
@@ -76,7 +82,7 @@ export default function FlowDiagram({ model, active, visited, taken, snapshot, c
   const currentId = current?.id;
   useEffect(() => {
     if (currentCard.current !== null) reveal.current?.(currentCard.current);
-  }, [currentId]);
+  }, [currentId, placed.perRow]);
 
   if (model.steps.length === 0) {
     return (
@@ -161,68 +167,73 @@ export default function FlowDiagram({ model, active, visited, taken, snapshot, c
     return `${t("machines.flow.now.running", { state })}${progress === null ? "" : ` · ${progress}`}`;
   })();
 
-  const width = lineWidth(model.steps.length);
-  const back = placeArcs(model.arcs.filter((a) => a.direction === "back"));
-  const ahead = placeArcs(model.arcs.filter((a) => a.direction === "ahead"));
   const stepKey = (i: number) => model.steps[i].state.key;
-  const lanes = (of: FlowLanes, below: boolean) =>
-    of.count === 0 ? null : (
-      <Box
-        component="ul"
-        aria-label={t(below ? "machines.flow.back" : "machines.flow.ahead")}
-        sx={{
-          ...plainList,
-          gridColumn: 1,
-          gridRow: below ? 3 : 1,
-          position: "relative",
-          display: "grid",
-          gridTemplateColumns: "100%",
-          gridTemplateRows: below ? `${HEAD_ROOM}px repeat(${of.count}, minmax(30px, auto))` : `repeat(${of.count}, minmax(30px, auto)) ${HEAD_ROOM}px`,
-        }}
-      >
-        {of.arcs.map((placed) => {
-          const { arc } = placed;
-          const on = arc.legs.some((leg) => wasTaken(leg.ids));
+  const turnAt = new Map(placed.turns.map((turn) => [turn.step, turn]));
+  // Under the drawing, what is said in words is as wide as it, or as the pane it is wrapped in.
+  const below = wrapWidth === null ? Math.max(placed.width, 480) : Math.max(placed.width, wrapWidth);
+
+  const arrows = (direction: "back" | "ahead") => {
+    const list = placed.arcs.filter((a) => a.arc.direction === direction);
+    const back = direction === "back";
+    const Icon = back ? ReplyRounded : ArrowForwardRounded;
+    const icon = <Icon aria-hidden sx={{ fontSize: 14, verticalAlign: "-2px", marginInlineEnd: 0.5, color: "text.secondary" }} />;
+    return list.length === 0 ? null : (
+      <Box component="ul" aria-label={t(`machines.flow.${direction}`)} sx={{ ...plainList, display: "contents" }}>
+        {list.map((it) => {
+          const { arc, legs, crosses, arrival } = it;
+          const on = legs.some((leg) => wasTaken(leg.ids));
+          const from = names(legs.map((l) => stepKey(l.step)));
           return (
-            <Box component="li" key={`${arc.target}-${arc.legs.map((l) => l.step).join("-")}`} data-testid={`${testId}-arc-${stepKey(arc.legs[0].step)}-${stepKey(arc.target)}`} data-taken={on || undefined} sx={{ display: "contents" }}>
-              <ArcLines placed={placed} count={of.count} below={below} taken={arc.legs.map((leg) => wasTaken(leg.ids))} />
-              <Box
-                data-testid={`${testId}-arc-words`}
-                sx={{
-                  gridColumn: 1,
-                  gridRow: laneRow(placed.lane, of.count, below),
-                  alignSelf: "center",
-                  marginInlineStart: `${placed.label.x}px`,
-                  width: placed.label.width,
-                  zIndex: 2,
-                  py: 0.5,
-                  textAlign: "center",
-                  fontSize: 12.5,
-                  lineHeight: 1.35,
-                }}
-              >
+            <Box
+              component="li"
+              key={`${arc.target}-${legs.map((l) => l.step).join("-")}-${arc.ways[0].ids[0]}`}
+              data-testid={`${testId}-arc-${stepKey(legs[0].step)}-${stepKey(arc.target)}`}
+              data-taken={on || undefined}
+              data-crosses={crosses || undefined}
+              sx={{ display: "contents" }}
+            >
+              <ArcLines placed={it} taken={legs.map((leg) => wasTaken(leg.ids))} />
+              <LaneWords at={it.label} testId={`${testId}-arc-words`}>
                 <Box component="span" sx={visuallyHidden}>
-                  {t(below ? "machines.flow.backTo" : "machines.flow.aheadTo", { target: stepKey(arc.target), states: names(arc.legs.map((l) => stepKey(l.step))) })}
+                  {t(back ? "machines.flow.backTo" : "machines.flow.aheadTo", { target: stepKey(arc.target), states: from })}
                   {on ? ` (${t("machines.flow.taken")})` : ""}
                 </Box>
-                <Box component="span" sx={{ display: "inline-block", maxWidth: "100%", px: 0.75, bgcolor: "background.default" }}>
-                  {arc.ways.map((way, i) => (
-                    <Box key={way.ids[0]} component="span" sx={{ display: "block" }}>
-                      {i === 0 && below && <ReplyRounded aria-hidden sx={{ fontSize: 14, verticalAlign: "-2px", marginInlineEnd: 0.5, color: "text.secondary" }} />}
-                      {words(way)}
-                    </Box>
-                  ))}
-                </Box>
-              </Box>
+                {arc.ways.map((way, i) => (
+                  <Box key={way.ids[0]} component="span" sx={{ display: "block" }}>
+                    {i === 0 && (back || crosses) && icon}
+                    {words(way)}
+                  </Box>
+                ))}
+                {/* Between rows its other end is out of the eye's line: named, as it is above for a screen reader. */}
+                {crosses && (
+                  <Box component="span" aria-hidden sx={{ display: "block", color: "text.secondary" }}>
+                    <Said>{t("machines.flow.to", { states: stepKey(arc.target) })}</Said>
+                  </Box>
+                )}
+              </LaneWords>
+              {arrival !== null && (
+                <LaneWords at={arrival} hidden testId={`${testId}-arc-arrival`}>
+                  {icon}
+                  <Box component="span" sx={{ color: "text.secondary" }}>
+                    <Said>{t("machines.flow.from", { states: from })}</Said>
+                  </Box>
+                </LaneWords>
+              )}
             </Box>
           );
         })}
       </Box>
     );
+  };
 
   return (
     <ForceLTR>
-      <Box data-testid={testId} sx={{ width: "max-content", minWidth: "100%", boxSizing: "border-box", p: 2.5, bgcolor: "background.default", color: "text.primary" }}>
+      <Box
+        data-testid={testId}
+        data-per-row={placed.perRow}
+        sx={{ minWidth: "100%", boxSizing: "border-box", bgcolor: "background.default", color: "text.primary" }}
+        style={wrapWidth === null ? { width: "max-content", padding: 20 } : { width: below + 2 * FRAME, padding: `20px ${FRAME}px` }}
+      >
         <Typography component="p" sx={{ fontSize: 14, fontWeight: 600, m: 0 }} data-testid={`${testId}-now`}>
           <Said>{now}</Said>
         </Typography>
@@ -230,39 +241,48 @@ export default function FlowDiagram({ model, active, visited, taken, snapshot, c
           <Said>{t(`machines.linear.source.${model.source}`)}</Said>
         </Typography>
 
-        <Box sx={{ display: "grid", gridTemplateColumns: `${width}px` }}>
-          <Box
-            component="ol"
-            aria-label={t("machines.flow.label", { count: model.steps.length })}
-            sx={{
-              ...plainList,
-              gridColumn: 1,
-              gridRow: 2,
-              display: "grid",
-              gridTemplateColumns: model.steps.map((_, i) => (i === 0 ? `${CARD_W}px` : `${GAP_W}px ${CARD_W}px`)).join(" "),
-            }}
-          >
+        {/* One column, a grid row per track; everything in it is placed by its track and its x. The lists are in the
+            accessibility tree only (`display: contents`), so an arrow's box never covers a card's. */}
+        <Box style={{ display: "grid", gridTemplateColumns: `${placed.width}px`, gridTemplateRows: placed.tracks.map((track) => TRACK[track.kind]).join(" ") }}>
+          <Box component="ol" aria-label={t("machines.flow.label", { count: model.steps.length })} sx={{ ...plainList, display: "contents" }}>
             {model.steps.map((step, i) => {
-              const last = i === model.steps.length - 1;
+              const at = placed.cards[i];
+              const turn = turnAt.get(i);
+              const ways = model.next[i];
+              const forward = i === model.steps.length - 1 ? null : { ways, to: stepKey(i + 1), taken: ways.some((w) => wasTaken(w.ids)), words, testId: `${testId}-next-${step.state.key}` };
               return (
-                <Box
-                  component="li"
-                  key={step.state.id}
-                  aria-current={step.state.id === currentId ? "step" : undefined}
-                  sx={{ gridColumn: `span ${last ? 1 : 2}`, display: "grid", gridTemplateColumns: "subgrid" }}
-                >
-                  <FlowCard {...card(step.state)} marks={step.marks} sideName={(id) => nameOfSide.get(id) ?? id} />
-                  {!last && <Forward ways={model.next[i]} to={stepKey(i + 1)} taken={model.next[i].some((w) => wasTaken(w.ids))} words={words} testId={`${testId}-next-${step.state.key}`} />}
+                <Box component="li" key={step.state.id} aria-current={step.state.id === currentId ? "step" : undefined} sx={{ display: "contents" }}>
+                  <Box style={{ gridColumn: 1, gridRow: at.track + 1, marginInlineStart: at.x, width: CARD_W }}>
+                    <FlowCard {...card(step.state)} marks={step.marks} sideName={(id) => nameOfSide.get(id) ?? id} />
+                  </Box>
+                  {forward !== null && turn === undefined && (
+                    <Box style={{ gridColumn: 1, gridRow: at.track + 1, marginInlineStart: at.x + CARD_W, width: placed.gap, display: "grid" }}>
+                      <Forward {...forward} />
+                    </Box>
+                  )}
+                  {forward !== null && turn !== undefined && (
+                    <>
+                      <Lines pieces={turn.pieces} taken={forward.taken} dotted={ways.length === 0} />
+                      {ways.length > 0 && (
+                        <Box aria-hidden style={{ gridColumn: 1, gridRow: turn.head.track + 1, alignSelf: "center", marginInlineStart: turn.head.x - 12, width: 10, zIndex: 1 }}>
+                          <Head pointing="end" taken={forward.taken} />
+                        </Box>
+                      )}
+                      <LaneWords at={turn.label} testId={forward.testId} taken={forward.taken}>
+                        <ForwardWords {...forward} />
+                      </LaneWords>
+                    </>
+                  )}
                 </Box>
               );
             })}
           </Box>
-          {lanes(ahead, false)}
-          {lanes(back, true)}
+          {arrows("ahead")}
+          {arrows("back")}
         </Box>
 
         {(model.sides.length > 0 || model.anywhere.length > 0) && (
-          <Box sx={{ width: Math.max(width, 480), mt: 3, pt: 2, borderBlockStart: "1px solid", borderColor: "divider" }}>
+          <Box sx={{ width: below, mt: 3, pt: 2, borderBlockStart: "1px solid", borderColor: "divider" }}>
             {model.anywhere.length > 0 && (
               <Box component="ul" sx={{ ...plainList, mb: 2, fontSize: 13, lineHeight: 1.6 }} data-testid={`${testId}-anywhere`}>
                 {model.anywhere.map(({ way, to, in: around }) => (
@@ -281,9 +301,9 @@ export default function FlowDiagram({ model, active, visited, taken, snapshot, c
                 <Typography component="h3" sx={{ fontSize: 13, fontWeight: 700, color: "text.secondary", m: 0, mb: 1.5 }}>
                   {t("machines.flow.off")}
                 </Typography>
-                <Box component="ul" aria-label={t("machines.flow.off")} sx={{ ...plainList, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(470px, 1fr))", columnGap: 3, rowGap: 2 }}>
+                <Box component="ul" aria-label={t("machines.flow.off")} sx={{ ...plainList, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(470px, 100%), 1fr))", columnGap: 3, rowGap: 2 }}>
                   {model.sides.map((side) => (
-                    <Box component="li" key={side.state.id} aria-current={side.state.id === currentId ? "step" : undefined} sx={{ display: "grid", gridTemplateColumns: `${CARD_W}px 1fr`, gap: 2, alignItems: "center" }}>
+                    <Box component="li" key={side.state.id} aria-current={side.state.id === currentId ? "step" : undefined} sx={{ display: "grid", gridTemplateColumns: below < 420 ? `${CARD_W}px` : `${CARD_W}px 1fr`, gap: below < 420 ? 1 : 2, alignItems: "center" }}>
                       <FlowCard {...card(side.state)} letter={side.letter} failure={side.failure} />
                       <Box component="ul" data-testid={`${testId}-ways-${side.state.key}`} sx={{ ...plainList, fontSize: 13, lineHeight: 1.5, display: "flex", flexDirection: "column", gap: 0.5 }}>
                         {side.entries.length === 0 && <Box component="li" sx={{ color: "text.secondary" }}>{t("machines.flow.unreached")}</Box>}
@@ -307,7 +327,7 @@ export default function FlowDiagram({ model, active, visited, taken, snapshot, c
         )}
 
         {model.others.length > 0 && (
-          <Box sx={{ width: Math.max(width, 480), mt: 2.5 }}>
+          <Box sx={{ width: below, mt: 2.5 }}>
             <Button
               size="small"
               color="inherit"
@@ -315,12 +335,12 @@ export default function FlowDiagram({ model, active, visited, taken, snapshot, c
               onClick={() => setOpen(!open)}
               endIcon={<ExpandMoreRounded sx={{ transform: open ? "rotate(180deg)" : undefined }} />}
               data-testid={`${testId}-others-toggle`}
-              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", px: 0.5, mx: -0.5 }}
+              sx={{ textTransform: "none", fontWeight: 600, color: "text.secondary", px: 0.5, marginInlineStart: -0.5, maxWidth: "100%", textAlign: "start" }}
             >
               {t("machines.flow.others", { count: model.otherCount })}
             </Button>
             {open && (
-              <Box component="ul" data-testid={`${testId}-others`} sx={{ ...plainList, mt: 1, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", columnGap: 3, rowGap: 1.5 }}>
+              <Box component="ul" data-testid={`${testId}-others`} sx={{ ...plainList, mt: 1, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))", columnGap: 3, rowGap: 1.5 }}>
                 {model.others.map((other) => (
                   <Box component="li" key={other.state ?? ""} sx={{ fontSize: 12.5, lineHeight: 1.5 }}>
                     <Box sx={{ fontWeight: 700 }}>{other.state === null ? t("machines.flow.anyState") : <Said>{other.state}</Said>}</Box>
@@ -371,25 +391,54 @@ function SideLine({ Icon, taken, children }: { Icon: typeof LoginRounded; taken:
   );
 }
 
-/** The arrow between two cards, at their middle, its words over it; a dotted line with no head when nothing leads on. */
-function Forward({ ways, to, taken, words, testId }: { ways: readonly FlowWay[]; to: string; taken: boolean; words: (way: FlowWay) => ReactNode; testId: string }) {
+type ForwardProps = { ways: readonly FlowWay[]; to: string; taken: boolean; words: (way: FlowWay) => ReactNode; testId: string };
+
+/** What leads from a step to the next, in words. */
+function ForwardWords({ ways, to, taken, words }: ForwardProps) {
   const { t } = useTranslation();
   return (
-    <Box data-testid={testId} data-taken={taken || undefined} sx={{ display: "grid", gridTemplateRows: "1fr auto 1fr", minWidth: 0 }}>
-      <Box sx={{ alignSelf: "end", textAlign: "center", fontSize: 12.5, lineHeight: 1.3, px: 0.75, pb: 0.25 }}>
-        <Box component="span" sx={visuallyHidden}>
-          {t(ways.length === 0 ? "machines.flow.noForward" : "machines.flow.forward", { state: to })}
-          {taken ? ` (${t("machines.flow.taken")})` : ""}
+    <>
+      <Box component="span" sx={visuallyHidden}>
+        {t(ways.length === 0 ? "machines.flow.noForward" : "machines.flow.forward", { state: to })}
+        {taken ? ` (${t("machines.flow.taken")})` : ""}
+      </Box>
+      {ways.map((way) => (
+        <Box key={way.ids[0]} component="span" sx={{ display: "block", "& + &": { mt: 0.5 } }}>
+          {words(way)}
         </Box>
-        {ways.map((way) => (
-          <Box key={way.ids[0]} component="span" sx={{ display: "block", "& + &": { mt: 0.5 } }}>
-            {words(way)}
-          </Box>
-        ))}
+      ))}
+    </>
+  );
+}
+
+/** The arrow between two cards, at their middle, its words over it; a dotted line with no head when nothing leads on. */
+function Forward(props: ForwardProps) {
+  const { ways, taken, testId } = props;
+  return (
+    <Box data-testid={testId} data-taken={taken || undefined} sx={{ display: "grid", gridTemplateRows: "1fr auto 1fr", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0 }}>
+      <Box sx={{ alignSelf: "end", textAlign: "center", fontSize: 12.5, lineHeight: 1.3, px: 0.75, pb: 0.25 }}>
+        <ForwardWords {...props} />
       </Box>
       <Box aria-hidden sx={{ display: "flex", alignItems: "center", height: 12, px: "2px" }}>
         <Box sx={{ flex: 1, borderBlockStart: taken ? STROKE_TAKEN : STROKE, borderBlockStartStyle: ways.length === 0 ? "dotted" : "solid", borderColor: ways.length === 0 ? "divider" : lineColour(taken) }} />
         {ways.length > 0 && <Head pointing="end" taken={taken} />}
+      </Box>
+    </Box>
+  );
+}
+
+/** Words on an arrow's lane, over its line, in the stretch no other line passes through. */
+function LaneWords({ at, hidden = false, taken = false, children, testId }: { at: Stretch; hidden?: boolean; taken?: boolean; children: ReactNode; testId: string }) {
+  return (
+    <Box
+      aria-hidden={hidden || undefined}
+      data-testid={testId}
+      data-taken={taken || undefined}
+      sx={{ gridColumn: 1, alignSelf: "center", position: "relative", zIndex: 2, py: 0.5, textAlign: "center", fontSize: 12.5, lineHeight: 1.35 }}
+      style={{ gridRow: at.track + 1, marginInlineStart: at.x, width: at.width }}
+    >
+      <Box component="span" sx={{ display: "inline-block", maxWidth: "100%", px: 0.75, bgcolor: "background.default" }}>
+        {children}
       </Box>
     </Box>
   );
@@ -415,56 +464,65 @@ function Head({ pointing, taken }: { pointing: "up" | "down" | "end"; taken: boo
   );
 }
 
-/** A lane's grid row: the lanes go down from the cards below the line, up from them above it. */
-const laneRow = (lane: number, count: number, below: boolean) => (below ? lane + 2 : count - lane);
+/** An arrow's stretches (`Piece`), as boxes with a border where the line is: a corner is rounded, its line at the track's middle. */
+function Lines({ pieces, taken, dotted = false }: { pieces: readonly Piece[]; taken: boolean; dotted?: boolean }) {
+  const stroke = taken ? STROKE_TAKEN : STROKE;
+  const line = `${stroke}px ${dotted ? "dotted" : "solid"}`;
+  const borderColor = dotted ? "divider" : lineColour(taken);
+  return pieces.map((p, i) => {
+    if (p.kind === "vertical") {
+      return p.through < p.from ? null : (
+        <Box
+          key={i}
+          aria-hidden
+          sx={{ gridColumn: 1, width: 0, borderInlineStart: line, borderColor }}
+          style={{ gridRow: `${p.from + 1} / ${p.through + 2}`, marginInlineStart: p.x - stroke / 2, zIndex: taken ? 1 : 0 }}
+        />
+      );
+    }
+    const up = p.turns === "up";
+    const start = p.x <= p.to;
+    return (
+      <Box
+        key={i}
+        aria-hidden
+        sx={{
+          gridColumn: 1,
+          boxSizing: "border-box",
+          alignSelf: up ? "start" : "end",
+          [start ? "borderInlineStart" : "borderInlineEnd"]: line,
+          [up ? "borderBlockEnd" : "borderBlockStart"]: line,
+          [up ? (start ? "borderEndStartRadius" : "borderEndEndRadius") : start ? "borderStartStartRadius" : "borderStartEndRadius"]: `${Math.min(10, Math.abs(p.to - p.x))}px`,
+          borderColor,
+        }}
+        style={{
+          gridRow: p.track + 1,
+          height: `calc(50% + ${stroke / 2}px)`,
+          marginInlineStart: start ? p.x - stroke / 2 : p.to,
+          width: Math.abs(p.to - p.x) + stroke / 2,
+          zIndex: taken ? 1 : 0,
+        }}
+      />
+    );
+  });
+}
 
-/**
- * An arrow's lines: for each leg, a frame — from the card down (or up) through the nearer lanes, along its own lane, and
- * back to the target's card — the taken ones over the others; and one head at the target.
- */
-function ArcLines({ placed, count, below, taken }: { placed: PlacedArc; count: number; below: boolean; taken: readonly boolean[] }) {
-  const { lane, targetX, legX } = placed;
-  const row = laneRow(lane, count, below);
-  const nearer = below ? `1 / ${row}` : `${row + 1} / ${count + 2}`;
-  const legs = legX.map((x, i) => ({ x, on: taken[i] })).sort((a, b) => Number(a.on) - Number(b.on));
+/** An arrow past other cards: a line for each of its legs, those taken over the others, and one head at its target. */
+function ArcLines({ placed, taken }: { placed: PlacedArc; taken: readonly boolean[] }) {
+  const { legs, head } = placed;
+  const below = head.pointing === "up";
+  const order = legs.map((leg, i) => ({ leg, on: taken[i] })).sort((a, b) => Number(a.on) - Number(b.on));
   return (
     <>
-      {legs.map(({ x, on }) => {
-        const stroke = on ? STROKE_TAKEN : STROKE;
-        const from = Math.min(x, targetX);
-        const borderColor = lineColour(on);
-        const corner = below ? { borderEndStartRadius: 10, borderEndEndRadius: 10 } : { borderStartStartRadius: 10, borderStartEndRadius: 10 };
-        const vertical = (at: number) => (
-          <Box aria-hidden sx={{ gridColumn: 1, gridRow: nearer, marginInlineStart: `${at - stroke / 2}px`, width: stroke, bgcolor: borderColor, zIndex: on ? 1 : 0 }} />
-        );
-        return (
-          <Fragment key={x}>
-            {vertical(x)}
-            {vertical(targetX)}
-            <Box
-              aria-hidden
-              sx={{
-                gridColumn: 1,
-                gridRow: row,
-                alignSelf: below ? "start" : "end",
-                height: "50%",
-                boxSizing: "border-box",
-                marginInlineStart: `${from - stroke / 2}px`,
-                width: Math.abs(x - targetX) + stroke,
-                borderInline: stroke,
-                [below ? "borderBlockEnd" : "borderBlockStart"]: stroke,
-                borderStyle: "solid",
-                [below ? "borderBlockStartWidth" : "borderBlockEndWidth"]: 0,
-                borderColor,
-                ...corner,
-                zIndex: on ? 1 : 0,
-              }}
-            />
-          </Fragment>
-        );
-      })}
-      <Box aria-hidden sx={{ gridColumn: 1, gridRow: below ? 1 : count + 1, alignSelf: below ? "start" : "end", marginInlineStart: `${targetX - 6}px`, width: 12, zIndex: 1, bgcolor: "background.default", pt: below ? "2px" : 0, pb: below ? 0 : "2px" }}>
-        <Head pointing={below ? "up" : "down"} taken={taken.some(Boolean)} />
+      {order.map(({ leg, on }) => (
+        <Lines key={leg.step} pieces={leg.pieces} taken={on} />
+      ))}
+      <Box
+        aria-hidden
+        sx={{ gridColumn: 1, alignSelf: below ? "start" : "end", width: 12, zIndex: 1, bgcolor: "background.default", pt: below ? "2px" : 0, pb: below ? 0 : "2px" }}
+        style={{ gridRow: head.track + 1, marginInlineStart: head.x - 6 }}
+      >
+        <Head pointing={head.pointing} taken={taken.some(Boolean)} />
       </Box>
     </>
   );

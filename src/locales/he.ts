@@ -107,6 +107,7 @@ const he: typeof en = {
     },
     /** The Flow view (`views/machines/flow/`). */
     flow: {
+      wrap: "שבירת המסלול הראשי לשורות",
       label: "המכונה כזרימה: {{count}} שלבים במסלול הראשי",
       none: "אין מסלול ראשי: למכונה אין מצבים.",
       now: {

@@ -135,6 +135,8 @@ const en = {
     },
     /** The Flow view (`views/machines/flow/`): who works in each step, what comes out, and where it goes back. */
     flow: {
+      /** The toolbar's toggle, beside the zoom: rows that fit the pane, or one line. */
+      wrap: "Wrap the main path into rows",
       label: "The machine as a flow: {{count}} steps on its main path",
       none: "No main path: the machine has no states.",
       now: {

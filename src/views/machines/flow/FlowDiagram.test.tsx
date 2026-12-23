@@ -16,7 +16,10 @@ import { flowModel, visitedStates } from "./flowModel";
 let running: RuntimeSession | null = null;
 
 /** The research job after `events`, drawn as the Graph tab draws it. */
-const renderJob = (...events: string[]) => {
+const renderJob = (...events: string[]) => renderJobIn(null, ...events);
+
+/** The same, its main path wrapped to `wrapWidth`. */
+const renderJobIn = (wrapWidth: number | null, ...events: string[]) => {
   const chart = chartOf(researchJob);
   const model = flowModel(researchJob, chart, linearModel(chart, { mainPath: mainPathMeta(researchJob) }));
   const session = RuntimeSession.of(researchJob);
@@ -37,6 +40,7 @@ const renderJob = (...events: string[]) => {
         canSend={(type) => session.can({ type })}
         onSend={onSend}
         onReveal={onReveal}
+        wrapWidth={wrapWidth}
         testId="flow"
       />
     </AppThemeWithLang>,
@@ -113,6 +117,55 @@ describe("the Flow view", () => {
     expect(card("planning")).toHaveTextContent("סוכן");
     expect(card("planning").closest("[dir=ltr]")).not.toBeNull();
     expect(screen.getByRole("list", { name: "חזרה אחורה" })).toBeInTheDocument();
+  });
+
+  it("wraps into rows, the same steps and ways in the same order, those between rows named", async () => {
+    const { onReveal } = renderJobIn(1000, "DONE", "EVENTS.EXTERNAL.APPROVE", "DONE", "DONE", "DONE");
+    expect(screen.getByTestId("flow")).toHaveAttribute("data-per-row", "3");
+    const steps = within(screen.getByRole("list", { name: "The machine as a flow: 7 steps on its main path" })).getAllByRole("listitem").filter((li) => li.querySelector("[data-testid^=flow-card-]"));
+    expect(steps.map((li) => li.querySelector<HTMLElement>("[data-testid^=flow-card-]")!.dataset.testid!.slice("flow-card-".length))).toEqual(["planning", "planReady", "searching", "checking", "writing", "reportReady", "done"]);
+    // The turn is the step's way forward as any other: its words, taken or not, in the step's own item.
+    expect(within(steps[2]).getByTestId("flow-next-searching")).toHaveTextContent("To checking: (taken)all ended");
+    expect(within(steps[2]).getByTestId("flow-next-searching")).toHaveAttribute("data-taken", "true");
+    expect(within(steps[5]).getByTestId("flow-next-reportReady")).not.toHaveAttribute("data-taken");
+    // The loop from checking to searching crosses the rows; the other two are as in one line.
+    expect(screen.getByTestId("flow-arc-checking-searching")).toHaveAttribute("data-crosses", "true");
+    expect(screen.getByTestId("flow-arc-checking-searching")).toHaveTextContent("Back to searching, from checking:gaps, a round leftto searching");
+    expect(screen.getByTestId("flow-arc-planReady-planning")).not.toHaveAttribute("data-crosses");
+    expect(onReveal).toHaveBeenCalledExactlyOnceWith(card("checking"));
+    await expectNoAxeViolations(screen.getByTestId("flow"));
+  });
+
+  it("is switched from the toolbar, by the keyboard too, the choice in the address, and rows follow the pane", async () => {
+    const user = userEvent.setup();
+    let pane = 1000;
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === "playground-tabs-viewport" ? pane : 0;
+    });
+    const { router } = renderApp("/examples/runtime-v1/draft/main.ts?tab=graph&view=flow");
+    const perRow = async () => (await screen.findByTestId("playground-tabs-flow", {}, { timeout: 10000 })).dataset.perRow;
+    expect(await perRow()).toBe("10");
+    const toggle = screen.getByRole("button", { name: "Wrap the main path into rows" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    toggle.focus();
+    await user.keyboard("{Enter}");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(router.state.location.search).toContain("wrap=1");
+    expect(await perRow()).toBe("3");
+    // Zoomed in, the rows are shorter rather than wider than the pane.
+    await user.click(screen.getByRole("button", { name: "Zoom in (+)" }));
+    expect(await perRow()).toBe("2");
+    await user.click(screen.getByRole("button", { name: /back to 100%/ }));
+    // The other views have no line to wrap; the choice is kept for the way back, and by the address.
+    await user.click(screen.getByRole("button", { name: "Linear" }));
+    expect(screen.queryByRole("button", { name: "Wrap the main path into rows" })).not.toBeInTheDocument();
+    pane = 700;
+    await user.click(screen.getByRole("button", { name: "Flow" }));
+    expect(await perRow()).toBe("2");
+    await expectNoAxeViolations(screen.getByRole("tabpanel", { name: "Graph" }));
+    await user.click(screen.getByRole("button", { name: "Wrap the main path into rows" }));
+    expect(await perRow()).toBe("10");
+    expect(router.state.location.search).toContain("wrap=0");
   });
 
   it("is the Graph tab's third view, by its toggle and its address, over a machine that says nothing of itself", async () => {

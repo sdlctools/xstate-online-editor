@@ -232,6 +232,9 @@ function ProjectPage() {
             flow={flow}
             view={view}
             onView={(next) => setParam("view", next)}
+            // The Flow view's rows: the address's `?wrap=1`, one line without it.
+            wrap={params.get("wrap") === "1"}
+            onWrap={(next) => setParam("wrap", next ? "1" : "0")}
             zooms={graphZooms}
             onZooms={setGraphZooms}
             active={activeSet}

@@ -1,4 +1,5 @@
 import FitScreenRoundedIcon from "@mui/icons-material/FitScreenRounded";
+import WrapTextRoundedIcon from "@mui/icons-material/WrapTextRounded";
 import ZoomInRoundedIcon from "@mui/icons-material/ZoomInRounded";
 import ZoomOutRoundedIcon from "@mui/icons-material/ZoomOutRounded";
 import Box from "@mui/material/Box";
@@ -12,6 +13,7 @@ import { EmptyState } from "../../../design-system/components/states";
 import { IconAction } from "../../../design-system/components/toolbars";
 import { ForceLTR } from "../../../design-system/theme";
 import FlowDiagram from "../flow/FlowDiagram";
+import { wrapRoom } from "../flow/flowLayout";
 import { visitedStates, type FlowModel } from "../flow/flowModel";
 import LinearDiagram from "../linear/LinearDiagram";
 import type { LinearModel } from "../linear/linearModel";
@@ -35,7 +37,8 @@ export type ChartView = "statechart" | "linear" | "flow";
  * the header's zoom out, the percentage (a click resets 100%), zoom in and Fit (a toggle: the whole diagram in the
  * pane, never above 100%, following the pane as it resizes — the statechart's former fit switch, merged into it);
  * Ctrl/⌘ + wheel about the pointer; `+` / `-` / `0` with the viewport focused; a mouse drag pans. Each view has its own
- * zoom, kept by the page (`zooms`, `INITIAL_GRAPH_ZOOMS`). The diagrams are shared with the Playground and draw as they
+ * zoom, kept by the page (`zooms`, `INITIAL_GRAPH_ZOOMS`). The Flow view has a toggle beside them: its line of cards
+ * wrapped into rows that fit the pane (`wrap`). The diagrams are shared with the Playground and draw as they
  * always did: the viewport scales them from outside (the statechart always at its own size, its `fit` off).
  *
  * **Why `transform: scale()` in a sized box**, not CSS `zoom`: the diagram is laid out once at its own size (its width
@@ -52,6 +55,8 @@ export default function GraphTab({
   flow,
   view,
   onView,
+  wrap,
+  onWrap,
   zooms,
   onZooms,
   active,
@@ -64,6 +69,9 @@ export default function GraphTab({
   flow: FlowModel | null;
   view: ChartView;
   onView: (view: ChartView) => void;
+  /** The Flow view's main path is wrapped into rows rather than one line: the page's choice, in its address too. */
+  wrap: boolean;
+  onWrap: (wrap: boolean) => void;
   /** Each view's zoom (a scale, or `"fit"`), kept by the page so it outlives the tab. */
   zooms: GraphZooms;
   onZooms: (next: GraphZooms) => void;
@@ -73,7 +81,7 @@ export default function GraphTab({
 }) {
   const { t } = useTranslation();
   const level = zooms[view];
-  const { k, contentSize, bindViewport, bindContent, zoomIn, zoomOut, reset, toggleFit, reveal, dragging } = useGraphZoom(level, (next) =>
+  const { k, contentSize, paneWidth, bindViewport, bindContent, zoomIn, zoomOut, reset, toggleFit, reveal, dragging } = useGraphZoom(level, (next) =>
     onZooms({ ...zooms, [view]: next }),
   );
   const percent = zoomPercent(k);
@@ -81,6 +89,10 @@ export default function GraphTab({
   const { width, height } = contentSize;
   // Unmeasured (jsdom, before the first layout), the box is left to its content's size rather than collapsed.
   const measured = width > 0 && height > 0;
+
+  // Wrapped, the rows fill the pane at the scale it is drawn at, so a zoom in makes them shorter rather than run out of
+  // it; Fit shrinks the rows as they are at 100%. Unmeasured, it stays the one line.
+  const wrapWidth = wrap && paneWidth > 0 ? wrapRoom(paneWidth, level === "fit" ? 1 : k) : null;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
@@ -100,6 +112,11 @@ export default function GraphTab({
           size="small"
           testId="playground-tabs-view"
         />
+        {view === "flow" && compiled !== null && session !== null && (
+          <IconAction label={t("machines.flow.wrap")} pressed={wrap} onClick={() => onWrap(!wrap)} testId="playground-tabs-wrap">
+            <WrapTextRoundedIcon fontSize="small" />
+          </IconAction>
+        )}
         {compiled !== null && session !== null && (
           <Box role="group" aria-label={t("machines.playground.chart.zoom.toolbar")} sx={{ display: "flex", alignItems: "center", gap: 0.25 }}>
             <IconAction label={t("machines.playground.chart.zoom.out")} disabled={k <= GRAPH_ZOOM_MIN} onClick={zoomOut} testId="playground-tabs-zoom-out">
@@ -186,6 +203,7 @@ export default function GraphTab({
                       canSend={(type) => session.can(sampleEvent(type))}
                       onSend={(type) => session.send(sampleEvent(type))}
                       onReveal={reveal}
+                      wrapWidth={wrapWidth}
                       testId="playground-tabs-flow"
                     />
                   ) : (

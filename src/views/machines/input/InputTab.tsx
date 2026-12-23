@@ -9,9 +9,9 @@ import { useTranslation } from "react-i18next";
 import { visuallyHidden } from "../../../design-system/components/a11y";
 import { InlineAlert } from "../../../design-system/components/feedback";
 import { FieldLabel, SelectField, SwitchField, TextInputField } from "../../../design-system/components/forms";
-import { differing, type FieldProblem, type FormField } from "./startForm";
-import { tableOf, type StartTable } from "./startTable";
-import type { StartFormApi } from "./useStart";
+import { differing, type FieldProblem, type FormField } from "./inputForm";
+import { tableOf, type InputTable } from "./inputTable";
+import type { InputFormApi } from "./useInput";
 
 /** A text that starts longer than this, or than the form is wide, gets a box of several lines. */
 const LINE = 80;
@@ -37,16 +37,16 @@ function notesOf(f: FormField, t: TFunction): string[] {
   const range = rangeOf(f);
   return [
     f.help,
-    range === null ? null : t(`machines.start.range.${range.min === null ? "max" : range.max === null ? "min" : "both"}`, range),
-    f.kind === "json" ? t("machines.start.asJson") : f.kind === "list" ? t("machines.start.asLines") : f.kind === "extra" ? t("machines.start.extraHelp") : null,
-    f.required || f.kind === "switch" || f.kind === "extra" || f.kind === "group" ? null : t("machines.start.optional"),
-    f.unchecked.length > 0 ? t("machines.start.unchecked", { keywords: f.unchecked.join(", ") }) : null,
+    range === null ? null : t(`machines.input.range.${range.min === null ? "max" : range.max === null ? "min" : "both"}`, range),
+    f.kind === "json" ? t("machines.input.asJson") : f.kind === "list" ? t("machines.input.asLines") : f.kind === "extra" ? t("machines.input.extraHelp") : null,
+    f.required || f.kind === "switch" || f.kind === "extra" || f.kind === "group" ? null : t("machines.input.optional"),
+    f.unchecked.length > 0 ? t("machines.input.unchecked", { keywords: f.unchecked.join(", ") }) : null,
   ].filter((x) => x !== null);
 }
 
 /** What is wrong with a field, in words; inside a list or a JSON field, where. */
 function problemText({ is, than, at }: FieldProblem, t: TFunction): string {
-  const words = is === "type" ? t(`machines.start.problems.types.${than}`) : t(`machines.start.problems.${is}`, { than });
+  const words = is === "type" ? t(`machines.input.problems.types.${than}`) : t(`machines.input.problems.${is}`, { than });
   return at.length === 0 ? words : `${at.map((p) => (typeof p === "number" ? p + 1 : p)).join(" › ")}: ${words}`;
 }
 
@@ -62,7 +62,7 @@ const Parts = ({ of }: { of: readonly string[] }) =>
   ));
 
 /** `room`: the form's width in px, 0 until it is measured. */
-type FieldsProps = { form: StartFormApi; room: number; testId: string };
+type FieldsProps = { form: InputFormApi; room: number; testId: string };
 
 /**
  * The fields of an object: the plain ones first, those that need little width side by side; then the objects in it — those
@@ -92,7 +92,7 @@ function Fields({ of, ...rest }: FieldsProps & { of: FormField }) {
 }
 
 /** What is said of an object as a whole: its notes, and what is wrong with it. */
-function About({ f, form }: { f: FormField; form: StartFormApi }) {
+function About({ f, form }: { f: FormField; form: InputFormApi }) {
   const { t } = useTranslation();
   const notes = notesOf(f, t);
   const problem = form.problems[f.key];
@@ -129,7 +129,7 @@ function Group({ f, ...rest }: FieldsProps & { f: FormField }) {
 }
 
 /** Objects of a like shape, a row each; a column's name, and what every field in it says alike, once over it. */
-function Table({ table, form, room, testId }: FieldsProps & { table: StartTable }) {
+function Table({ table, form, room, testId }: FieldsProps & { table: InputTable }) {
   const { t } = useTranslation();
   const columns = table.columns.map(({ name, label }) => {
     const notes = table.rows.flatMap((row) => row.fields.filter((f) => f.name === name)).map((f) => notesOf(f, t));
@@ -192,7 +192,7 @@ function Field({ f, form, room, testId, cell }: FieldsProps & { f: FormField; ce
   const typed = form.draft[f.key];
   const problem = form.problems[f.key];
   const range = rangeOf(f);
-  const label = f.kind === "extra" ? t("machines.start.extra") : f.label === "" ? t("machines.start.whole") : f.label;
+  const label = f.kind === "extra" ? t("machines.input.extra") : f.label === "" ? t("machines.input.whole") : f.label;
   const notes = cell === undefined || cell.notes ? notesOf(f, t) : [];
   const helperText = problem !== undefined ? problemText(problem, t) : notes.length > 0 ? <Parts of={notes} /> : undefined;
   const id = `${testId}${f.key}`;
@@ -206,13 +206,13 @@ function Field({ f, form, room, testId, cell }: FieldsProps & { f: FormField; ce
   if (f.kind === "choice" || f.kind === "choices") {
     const select = { ...common, labelHidden, error: problem !== undefined, fullWidth: true, optionDir: "auto" as const, options: f.options.map((o) => ({ value: JSON.stringify(o), label: String(o) })) };
     return f.kind === "choices" ? (
-      <SelectField {...select} multiple value={(typed as readonly string[] | undefined) ?? []} onChange={(v) => form.set(f.key, v)} />
+      <SelectField {...select} multiple noneText={t("machines.input.noneChosen")} value={(typed as readonly string[] | undefined) ?? []} onChange={(v) => form.set(f.key, v)} />
     ) : (
-      <SelectField {...select} value={String(typed ?? "")} onChange={(v) => form.set(f.key, v)} {...(f.required ? {} : { emptyOption: t("machines.start.none") })} />
+      <SelectField {...select} value={String(typed ?? "")} onChange={(v) => form.set(f.key, v)} {...(f.required ? {} : { emptyOption: t("machines.input.none") })} />
     );
   }
   const code = f.kind === "json" || f.kind === "extra";
-  const first = String(form.start.first[f.key] ?? "");
+  const first = String(form.input.first[f.key] ?? "");
   const lines = code || f.kind === "list" || (!labelHidden && (first.length > LINE || (room > 0 && first.length * LETTER_PX > room - 32))) || first.includes("\n");
   return (
     <TextInputField
@@ -245,17 +245,17 @@ function useWidth() {
 }
 
 /**
- * **The Start with… tab**, of a machine that says what its input is (`meta.input`, `useStart.ts`): what the run started
- * with, the form, and its two actions, which stay in sight under it while it scrolls.
+ * **The Input tab**, of a machine that says what its input is (`meta.input`, `useInput.ts`): what that is, what the
+ * run started with, the form, and its two actions, which stay in sight under it while it scrolls.
  *
- * The form is drawn from the schema (`startForm.ts`), whatever the machine: the plain values first, then the objects in
- * it, those of a like shape as one table (`startTable.ts`) where the tab is wide enough, else one under another.
+ * The form is drawn from the schema (`inputForm.ts`), whatever the machine: the plain values first, then the objects in
+ * it, those of a like shape as one table (`inputTable.ts`) where the tab is wide enough, else one under another.
  *
  * Both actions start the run again, with what is typed or with the machine's own defaults (the values chosen are then
  * forgotten), and the line beside them says what that loses. The tab stays, and says there that it started; a start
  * refused goes to the first field that is wrong, each saying why.
  */
-export default function StartForm({ form, eventsSent, testId }: { form: StartFormApi; /** How many events the run has had: what starting again loses. */ eventsSent: number; testId: string }) {
+export default function InputTab({ form, eventsSent, testId }: { form: InputFormApi; /** How many events the run has had: what starting again loses. */ eventsSent: number; testId: string }) {
   const { t } = useTranslation();
   const body = useRef<HTMLFormElement>(null);
   const submitButton = useRef<HTMLButtonElement>(null);
@@ -263,8 +263,8 @@ export default function StartForm({ form, eventsSent, testId }: { form: StartFor
   /** The start just made, told beside the buttons until something else happens: with whose values, and which one it was. */
   const [told, setTold] = useState<{ as: "yours" | "defaults" | "none"; n: number } | null>(null);
   const tell = (as: "yours" | "defaults" | "none") => setTold((last) => ({ as, n: (last?.n ?? 0) + 1 }));
-  const { start, dropped } = form;
-  const nothingOwn = start.chosen === null && differing(start.form, form.draft, start.first) === 0;
+  const { input, dropped } = form;
+  const nothingOwn = input.chosen === null && differing(input.form, form.draft, input.first) === 0;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -282,13 +282,13 @@ export default function StartForm({ form, eventsSent, testId }: { form: StartFor
     tell(form.hasDefaults ? "defaults" : "none");
   };
 
-  const inUse = form.chosen > 0 ? t("machines.start.inUse.yours", { count: form.chosen }) : t(`machines.start.inUse.${form.hasDefaults ? "defaults" : "none"}`);
+  const inUse = form.chosen > 0 ? t("machines.input.inUse.yours", { count: form.chosen }) : t(`machines.input.inUse.${form.hasDefaults ? "defaults" : "none"}`);
   return (
     <Box
       component="form"
       ref={body}
       noValidate
-      aria-label={t("machines.start.title")}
+      aria-label={t("machines.input.title")}
       onSubmit={submit}
       data-testid={testId}
       // Below `md` the page scrolls and its panes are as tall as what is in them: here a window's height, so the actions
@@ -297,16 +297,19 @@ export default function StartForm({ form, eventsSent, testId }: { form: StartFor
     >
       <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 2, py: 2 }} data-testid={`${testId}-fields`}>
         <Box ref={measured} sx={{ maxWidth: FORM_WIDTH_PX, display: "flex", flexDirection: "column", gap: 2 }}>
+          <Typography variant="body2" data-testid={`${testId}-about`}>
+            {t("machines.input.about")}
+          </Typography>
           <Typography variant="body2" sx={{ color: "text.secondary" }} data-testid={`${testId}-in-use`}>
-            {form.edited ? t("machines.start.inUse.edited", { now: inUse }) : inUse}
+            {form.edited ? t("machines.input.inUse.edited", { now: inUse }) : inUse}
           </Typography>
           {dropped.length > 0 && (
-            <InlineAlert severity="warning" title={t("machines.start.dropped.title")} dense onClose={form.dismiss} testId={`${testId}-dropped`}>
-              {t("machines.start.dropped.body")}
+            <InlineAlert severity="warning" title={t("machines.input.dropped.title")} dense onClose={form.dismiss} testId={`${testId}-dropped`}>
+              {t("machines.input.dropped.body")}
               <Box component="ul" sx={{ m: 0, mt: 0.5, paddingInlineStart: 2 }}>
                 {dropped.map(({ name, problem }) => (
                   <li key={`${name}-${problem.at.join()}`}>
-                    <span dir="auto">{name === "" ? t("machines.start.whole") : name}</span>
+                    <span dir="auto">{name === "" ? t("machines.input.whole") : name}</span>
                     {": "}
                     {problemText(problem, t)}
                   </li>
@@ -314,25 +317,25 @@ export default function StartForm({ form, eventsSent, testId }: { form: StartFor
               </Box>
             </InlineAlert>
           )}
-          {start.form.kind === "group" ? (
+          {input.form.kind === "group" ? (
             <>
-              <About f={start.form} form={form} />
-              <Fields of={start.form} form={form} room={room} testId={testId} />
+              <About f={input.form} form={form} />
+              <Fields of={input.form} form={form} room={room} testId={testId} />
             </>
           ) : (
-            <Field f={start.form} form={form} room={room} testId={testId} />
+            <Field f={input.form} form={form} room={room} testId={testId} />
           )}
         </Box>
       </Box>
       <Box sx={{ flexShrink: 0, px: 2, py: 1.25, borderBlockStart: "1px solid", borderColor: "divider", bgcolor: "background.paper" }} data-testid={`${testId}-actions`}>
         {form.tried && form.wrong > 0 && (
           <Typography role="alert" variant="body2" sx={{ color: "error.main", mb: 0.75 }} data-testid={`${testId}-wrong`}>
-            {t("machines.start.wrong", { count: form.wrong })}
+            {t("machines.input.wrong", { count: form.wrong })}
           </Typography>
         )}
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.75 }}>
           <Button ref={submitButton} type="submit" variant="contained" size="small" aria-describedby={`${testId}-restarts`} data-testid={`${testId}-submit`}>
-            {t("machines.start.submit")}
+            {t("machines.input.submit")}
           </Button>
           <Button
             variant="outlined"
@@ -343,7 +346,7 @@ export default function StartForm({ form, eventsSent, testId }: { form: StartFor
             onClick={useDefaults}
             data-testid={`${testId}-defaults`}
           >
-            {t("machines.start.useDefaults")}
+            {t("machines.input.useDefaults")}
           </Button>
           <Box sx={{ flex: "1 1 220px", minWidth: 0 }}>
             {/* There all along, so a screen reader hears it filled. */}
@@ -351,12 +354,12 @@ export default function StartForm({ form, eventsSent, testId }: { form: StartFor
               {told !== null && !form.edited && eventsSent === 0 && (
                 <Typography key={told.n} variant="body2" component="p" sx={{ m: 0, display: "flex", alignItems: "center", gap: 0.5, fontWeight: 600 }}>
                   <CheckCircleOutlineRounded aria-hidden sx={{ fontSize: 18, color: "success.main" }} />
-                  {t(`machines.start.started.${told.as}`)}
+                  {t(`machines.input.started.${told.as}`)}
                 </Typography>
               )}
             </Box>
             <Typography variant="caption" component="p" id={`${testId}-restarts`} sx={{ m: 0, color: "text.secondary" }} data-testid={`${testId}-restarts`}>
-              {eventsSent === 0 ? t("machines.start.restarts.fresh") : t("machines.start.restarts.events", { count: eventsSent })}
+              {eventsSent === 0 ? t("machines.input.restarts.fresh") : t("machines.input.restarts.events", { count: eventsSent })}
             </Typography>
           </Box>
         </Box>

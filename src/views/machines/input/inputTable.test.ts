@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { formOf } from "./startForm";
-import { tableOf } from "./startTable";
+import { formOf } from "./inputForm";
+import { tableOf } from "./inputTable";
 
 const text = { type: "string" };
 const of = (properties: Record<string, object>) => {

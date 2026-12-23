@@ -133,9 +133,11 @@ const en = {
       },
       send: "Send {{event}}",
     },
-    /** Start with… (`views/machines/start/`): the tab of a machine that says what its input is. */
-    start: {
-      title: "Start with…",
+    /** Input (`views/machines/input/`): the tab of a machine that says what its input is. */
+    input: {
+      title: "Input",
+      /** The tab's first line: what it is, and what is the Context tab's. */
+      about: "What the machine is given when it starts; what it remembers while it runs is on Context.",
       /** The tab's mark, read after its name: the run has values of the reader's, or they were dropped. */
       mark: {
         yours: "(started with your values)",
@@ -145,20 +147,20 @@ const en = {
       started: {
         yours: "Started again with your values",
         defaults: "Started again with the machine's defaults",
-        none: "Started again with nothing",
-        dropped: "Your values no longer fit the machine and were dropped: see Start with…",
+        none: "Started again with no input",
+        dropped: "Your values no longer fit the machine and were dropped: see Input",
       },
       /** Over the form: what the run started with. */
       inUse: {
         defaults: "Started with the machine's defaults",
-        none: "Started with nothing: it needs values of yours",
+        none: "Started with no input: it needs values of yours",
         yours_one: "Started with {{count}} value of yours",
         yours_two: "Started with {{count}} values of yours",
         yours_other: "Started with {{count}} values of yours",
         edited: "{{now}}; your edits aren't in it yet",
       },
-      submit: "Start again with these",
-      useDefaults: "Start with the defaults",
+      submit: "Start again with this input",
+      useDefaults: "Start with the machine's defaults",
       /** Beside both buttons: what they do to the run. */
       restarts: {
         fresh: "Either one starts the run again from the beginning.",
@@ -174,6 +176,8 @@ const en = {
         body: "The machine's input has changed, so they were dropped. What didn't fit:",
       },
       none: "Not given",
+      /** A choice of several with none picked. */
+      noneChosen: "none",
       optional: "optional",
       asJson: "as JSON",
       asLines: "one a line",
@@ -394,7 +398,7 @@ const en = {
     playgroundTabs: {
       tabs: {
         code: "Code",
-        start: "Start with…",
+        input: "Input",
         graph: "Graph",
         map: "Map",
         status: "Status",

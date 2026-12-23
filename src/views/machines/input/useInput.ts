@@ -1,14 +1,14 @@
 import { useRef, useState } from "react";
 import type { AnyStateMachine } from "xstate";
 
-import { readStart, storeStart } from "../runtime-v2/storage";
-import { differing, draftOf, inputOf, readDraft, startOf, trailOf, type Draft, type FieldProblem, type Start } from "./startForm";
+import { readInput, storeInput } from "../runtime-v2/storage";
+import { differing, draftOf, inputOf, machineInputOf, readDraft, trailOf, type Draft, type FieldProblem, type MachineInput } from "./inputForm";
 
 /** The form as the page holds it, whichever tab is open. */
 type Held = {
   /** The project's place and path. */
   project: string;
-  start: Start;
+  input: MachineInput;
   draft: Draft;
   /** The fields edited since the run started: their problems are said at once, the others' once a start was tried. */
   touched: ReadonlySet<string>;
@@ -18,11 +18,11 @@ type Held = {
 };
 
 /** The form as the run was started: the values chosen, else the machine's defaults. */
-const runningDraft = (start: Start): Draft => (start.chosen === null ? start.first : draftOf(start.form, start.chosen.value));
+const runningDraft = (input: MachineInput): Draft => (input.chosen === null ? input.first : draftOf(input.form, input.chosen.value));
 const keysIn = (problems: Record<string, unknown>) => Object.keys(problems);
 
 /**
- * **Start with…, held for the page**: what the open project's machine says its input is (`startForm.ts`), the values
+ * **Input, held for the page**: what the open project's machine says its input is (`inputForm.ts`), the values
  * typed, and those chosen, remembered per project (`runtime-v2/storage.ts`).
  *
  * - `load` is asked for each machine the page is about to run, and gives the input to start it with: the project's
@@ -33,7 +33,7 @@ const keysIn = (problems: Record<string, unknown>) => Object.keys(problems);
  * - `onStart` is given the input of a run to start again: `form.submit`'s values, or `form.useDefaults`' none chosen.
  *   `onDropped` is told when values were forgotten, whatever tab is open.
  */
-export function useStart({ onStart, onDropped }: { onStart: (input: unknown) => void; onDropped: () => void }) {
+export function useInput({ onStart, onDropped }: { onStart: (input: unknown) => void; onDropped: () => void }) {
   const [held, setHeld] = useState<Held | null>(null);
   // Beside the storage, which may be unavailable; and what `load` compares with, called from an effect.
   const kept = useRef(new Map<string, { value: unknown } | null>());
@@ -44,51 +44,51 @@ export function useStart({ onStart, onDropped }: { onStart: (input: unknown) => 
   };
   const remember = (project: string, values: { value: unknown } | null) => {
     kept.current.set(project, values);
-    storeStart(project, values);
+    storeInput(project, values);
   };
 
   /** `movedFrom`: the project's place and path before, when it moved while open; its values go with it. */
   const load = (project: string, machine: AnyStateMachine, movedFrom: string | null = null): unknown => {
     const before = latest.current;
     if (movedFrom !== null) {
-      remember(project, kept.current.get(movedFrom) ?? readStart(movedFrom));
+      remember(project, kept.current.get(movedFrom) ?? readInput(movedFrom));
       remember(movedFrom, null);
     }
-    const start = startOf(machine, kept.current.get(project) ?? readStart(project));
-    if (start === null) {
+    const input = machineInputOf(machine, kept.current.get(project) ?? readInput(project));
+    if (input === null) {
       hold(null);
       return undefined;
     }
-    if (start.dropped !== null) {
+    if (input.dropped !== null) {
       remember(project, null);
       onDropped();
     }
     const same = before !== null && before.project === (movedFrom ?? project);
-    const sameSchema = same && JSON.stringify(before.start.form.schema) === JSON.stringify(start.form.schema);
-    const dropped = start.dropped === null ? (same ? before.dropped : []) : Object.entries(start.dropped).map(([key, problem]) => ({ name: trailOf(start.form, key), problem }));
+    const sameSchema = same && JSON.stringify(before.input.form.schema) === JSON.stringify(input.form.schema);
+    const dropped = input.dropped === null ? (same ? before.dropped : []) : Object.entries(input.dropped).map(([key, problem]) => ({ name: trailOf(input.form, key), problem }));
     hold(
-      sameSchema && start.dropped === null
-        ? { ...before, project, start }
-        : { project, start, draft: runningDraft(start), touched: new Set(), tried: false, dropped },
+      sameSchema && input.dropped === null
+        ? { ...before, project, input }
+        : { project, input, draft: runningDraft(input), touched: new Set(), tried: false, dropped },
     );
-    return inputOf(start);
+    return inputOf(input);
   };
 
   if (held === null) return { load, form: null };
 
-  const { project, start, draft, touched, tried, dropped } = held;
-  const { value, problems } = readDraft(start.form, draft);
-  const running = runningDraft(start);
-  const begin = (chosen: Start["chosen"], next: Draft) => {
+  const { project, input, draft, touched, tried, dropped } = held;
+  const { value, problems } = readDraft(input.form, draft);
+  const running = runningDraft(input);
+  const begin = (chosen: MachineInput["chosen"], next: Draft) => {
     remember(project, chosen);
-    const started = { ...start, chosen, dropped: null };
-    hold({ ...held, start: started, draft: next, touched: new Set(), tried: false, dropped: [] });
+    const started = { ...input, chosen, dropped: null };
+    hold({ ...held, input: started, draft: next, touched: new Set(), tried: false, dropped: [] });
     onStart(inputOf(started));
   };
   return {
     load,
     form: {
-      start,
+      input,
       draft,
       dropped,
       /** The problems to show now. */
@@ -96,11 +96,11 @@ export function useStart({ onStart, onDropped }: { onStart: (input: unknown) => 
       wrong: keysIn(problems).length,
       tried,
       /** How many of the run's values differ from the machine's defaults. */
-      chosen: start.chosen === null ? 0 : differing(start.form, running, start.first),
+      chosen: input.chosen === null ? 0 : differing(input.form, running, input.first),
       /** Something typed isn't in the run yet. */
-      edited: differing(start.form, draft, running) > 0,
+      edited: differing(input.form, draft, running) > 0,
       /** The machine's defaults can start it: a required field has none otherwise. */
-      hasDefaults: start.defaults !== undefined,
+      hasDefaults: input.defaults !== undefined,
       set: (key: string, typed: Draft[string]) => hold({ ...held, draft: { ...draft, [key]: typed }, touched: new Set([...touched, key]) }),
       dismiss: () => hold({ ...held, dropped: [] }),
       /** Starts the run again with what is typed; `false`, and every problem said, when something is wrong. */
@@ -110,14 +110,14 @@ export function useStart({ onStart, onDropped }: { onStart: (input: unknown) => 
           return false;
         }
         // Just what the defaults say is no choice: the machine's defaults may change, and are then followed.
-        const own = start.defaults !== undefined && differing(start.form, draft, start.first) === 0;
+        const own = input.defaults !== undefined && differing(input.form, draft, input.first) === 0;
         begin(own ? null : { value }, draft);
         return true;
       },
       /** The machine's own defaults back, the values chosen forgotten, and the run started again. */
-      useDefaults: () => begin(null, start.first),
+      useDefaults: () => begin(null, input.first),
     },
   };
 }
 
-export type StartFormApi = NonNullable<ReturnType<typeof useStart>["form"]>;
+export type InputFormApi = NonNullable<ReturnType<typeof useInput>["form"]>;

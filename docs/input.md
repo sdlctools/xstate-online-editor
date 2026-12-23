@@ -1,8 +1,10 @@
-# Start with…: a machine's input, chosen in the simulator
+# Input: what a machine is given when it starts, chosen in the simulator
 
-A machine that says what its **input** is gets a tab for it, right after Code: **Start with…** (`?tab=start`,
-`src/views/machines/start/`). Its values become the machine's `input` when the run starts again. A machine that says
-nothing has no such tab (its address opens Code, as an unknown tab's does) and starts as it always did, with no input. This page is the one home of what is read and what it does.
+A machine that says what its **input** is gets a tab for it, right after Code: **Input** (`?tab=input`,
+`src/views/machines/input/`). Its values become the machine's `input` when the run starts again. A machine that says
+nothing has no such tab (its address opens Code, as an unknown tab's does) and starts as it always did, with no input.
+What a machine remembers while it runs is its context, on the **Context** tab. This page is the one home of what is read
+and what it does.
 
 ## What a machine says
 
@@ -29,7 +31,7 @@ export type JobInput = FromSchema<typeof inputSchema>;
 
 | The schema | The field |
 | --- | --- |
-| `enum`; an array of `enum` | A select; a select of several |
+| `enum`; an array of `enum` | A select; a select of several, "none" while none is picked |
 | A string; a number, an integer; a boolean | A text; a number with its limits; a switch |
 | An array of strings | A text, one a line |
 | An object with `properties` | A group under its name |
@@ -49,14 +51,14 @@ its objects stand one under another.
 
 ## What it does
 
-- **It starts with the defaults** when they are enough to start with, else with no input, and the tab's first line
-  says which, or how many values are yours. While some are, the tab has a **dot**, said in words too.
-- **Start again with these** checks every value first; a wrong one is said at its field and nothing starts. It restarts
+- **It starts with the defaults** when they are enough to start with, else with no input, and a line at the tab's
+  top says which, or how many values are yours. While some are, the tab has a **dot**, said in words too.
+- **Start again with this input** checks every value first; a wrong one is said at its field and nothing starts. It restarts
   the run: the line beside the buttons, which stay in sight, says so, with how many events that loses. The tab stays open
   and says there that the run started; the controls beside it show the run.
-- **Back and Reset keep the values. Start with the defaults** brings the machine's own back, forgets yours, and
+- **Back and Reset keep the values. Start with the machine's defaults** brings the machine's own back, forgets yours, and
   restarts.
-- **Remembered per project** (`localStorage`, `xstate-online-editor.runtime-v2.start`, by place and path), through a reload,
+- **Remembered per project** (`localStorage`, `xstate-online-editor.runtime-v2.input`, by place and path), through a reload,
   and through a move made while the project is open. When the machine's schema changes so that they no longer fit, they are
   dropped: a notice says so on any tab, the tab gets a warning sign, and in it is which didn't fit.
 - A snapshot restored is as it was saved: the values are the next start's.

@@ -1,7 +1,7 @@
 import { createMachine } from "xstate";
 import { describe, expect, it } from "vitest";
 
-import { differing, draftOf, firstOf, formOf, inputOf, leavesOf, readDraft, startOf, trailOf, type FormField } from "./startForm";
+import { differing, draftOf, firstOf, formOf, inputOf, leavesOf, readDraft, machineInputOf, trailOf, type FormField } from "./inputForm";
 
 const role = (title: string) => ({
   title,
@@ -127,29 +127,29 @@ describe("the form of an input", () => {
   });
 });
 
-describe("what a machine starts with", () => {
+describe("a machine's input", () => {
   const machine = (input?: object) => createMachine({ ...(input === undefined ? {} : { meta: { input } }) } as never);
 
   it("is nothing when it declares no input, as before", () => {
-    expect(startOf(machine(), { value: { a: 1 } })).toBeNull();
+    expect(machineInputOf(machine(), { value: { a: 1 } })).toBeNull();
     expect(inputOf(null)).toBeUndefined();
   });
 
   it("is its defaults, or none when they aren't enough to start with", () => {
-    expect(inputOf(startOf(machine(JOB), null))).toEqual(DEFAULTS);
-    const bare = startOf(machine({ type: "object", required: ["a"], properties: { a: { type: "string" } } }), null)!;
+    expect(inputOf(machineInputOf(machine(JOB), null))).toEqual(DEFAULTS);
+    const bare = machineInputOf(machine({ type: "object", required: ["a"], properties: { a: { type: "string" } } }), null)!;
     expect(bare.defaults).toBeUndefined();
     expect(inputOf(bare)).toBeUndefined();
   });
 
   it("is the values chosen while they fit, and says what no longer does when they are dropped", () => {
     const mine = { ...DEFAULTS, rounds: 0, roles: { ...DEFAULTS.roles, planner: { model: "sonnet", effort: "low" } } };
-    const start = startOf(machine(JOB), { value: mine })!;
-    expect(inputOf(start)).toEqual(mine);
-    expect(start.dropped).toBeNull();
-    expect(differing(start.form, draftOf(start.form, mine), start.first)).toBe(3);
+    const input = machineInputOf(machine(JOB), { value: mine })!;
+    expect(inputOf(input)).toEqual(mine);
+    expect(input.dropped).toBeNull();
+    expect(differing(input.form, draftOf(input.form, mine), input.first)).toBe(3);
     const narrower = { ...JOB, properties: { ...JOB.properties, rounds: { ...JOB.properties.rounds, minimum: 1 } } };
-    const later = startOf(machine(narrower), { value: mine })!;
+    const later = machineInputOf(machine(narrower), { value: mine })!;
     expect(later.dropped).toEqual({ "/rounds": { is: "low", than: 1, at: [] } });
     expect(inputOf(later)).toEqual(DEFAULTS);
   });

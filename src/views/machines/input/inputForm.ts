@@ -247,8 +247,8 @@ export function trailOf(form: FormField, key: string): string {
   return (walk(form, []) ?? []).join(" › ");
 }
 
-/** What a machine starts with: its form, its own defaults, and the values chosen before when they still fit it. */
-export type Start = {
+/** A machine's input: its form, its own defaults, and the values chosen before when they still fit it. */
+export type MachineInput = {
   form: FormField;
   /** The form as the machine's defaults fill it. */
   first: Draft;
@@ -261,7 +261,7 @@ export type Start = {
 };
 
 /** `null`: the machine says nothing of its input, and starts with none. `chosen`: the values remembered for it. */
-export function startOf(machine: AnyStateMachine, chosen: { value: unknown } | null): Start | null {
+export function machineInputOf(machine: AnyStateMachine, chosen: { value: unknown } | null): MachineInput | null {
   const schema = inputSchemaOf(machine);
   if (schema === null) return null;
   const form = formOf(schema);
@@ -283,4 +283,4 @@ export function startOf(machine: AnyStateMachine, chosen: { value: unknown } | n
 }
 
 /** The input a run of it starts with. */
-export const inputOf = (start: Start | null): unknown => (start === null ? undefined : start.chosen !== null ? start.chosen.value : start.defaults);
+export const inputOf = (input: MachineInput | null): unknown => (input === null ? undefined : input.chosen !== null ? input.chosen.value : input.defaults);

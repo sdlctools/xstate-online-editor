@@ -11,6 +11,9 @@ import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs
 import { EmptyState } from "../../../design-system/components/states";
 import { SplitPanes } from "../../../design-system/patterns/layout";
 import { flowModel } from "../flow/flowModel";
+import InputTab from "../input/InputTab";
+import InputTabLabel from "../input/InputTabLabel";
+import { useInput } from "../input/useInput";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
 import MachineMap from "../map/MachineMap";
 import { machineTreeOf } from "../map/machineTree";
@@ -26,9 +29,6 @@ import SnapshotTab from "../playground-tabs/SnapshotTab";
 import StatusTab from "../playground-tabs/StatusTab";
 import { actorsOf, chartFor, pickActor, ROOT_KEY } from "../runtime-v1/actors";
 import { RuntimeSession } from "../runtime-v1/session";
-import StartForm from "../start/StartForm";
-import StartTabLabel from "../start/StartTabLabel";
-import { useStart } from "../start/useStart";
 import { usePageTitle } from "../../main/pageTitle";
 import { useUnsavedWorkGuard } from "../../main/unsavedWork";
 import GroupedControlsEvents from "./GroupedControlsEvents";
@@ -40,10 +40,10 @@ import { useFolderAddress } from "./useFolderAddress";
 import { useOpenProject } from "./useOpenProject";
 
 /**
- * The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). Start with… is there for
- * a machine that says what its input is.
+ * The tabs, in order; the one on screen is the address's `?tab=` (the first when it names none). Input is there for a
+ * machine that says what its input is.
  */
-const RUNTIME_TABS = ["code", "start", "graph", "map", "status", "context", "snapshot"] as const;
+const RUNTIME_TABS = ["code", "input", "graph", "map", "status", "context", "snapshot"] as const;
 type RuntimeTab = (typeof RUNTIME_TABS)[number];
 
 const tabOf = (value: string | null): RuntimeTab => (RUNTIME_TABS as readonly string[]).includes(value ?? "") ? (value as RuntimeTab) : "code";
@@ -90,8 +90,8 @@ const noVersion = () => 0;
  * - **its own snapshot** (`storage.ts`'s key);
  * - **the root registered by its machine's id** (`systemId`), so the draft's station answers the issue by
  *   `system.get("issue")`, as the app would `issue:JSW-120`;
- * - **what the machine starts with** (`../start/`): one that says what its input is (`meta.input`) gets a form for it
- *   in a tab of its own, Start with…, marked while the run has values of the reader's; they are kept for the project, and
+ * - **what the machine starts with** (`../input/`): one that says what its input is (`meta.input`) gets a form for it
+ *   in a tab of its own, Input, marked while the run has values of the reader's; they are kept for the project, and
  *   through Back and Reset;
  * - **the controls grouped by namespace** (`GroupedControlsEvents`, `eventGroups.ts`): the picked actor's events
  *   under `EVENTS.EXTERNAL`, `EVENTS.SIM`, `EVENTS.FACTS`…, those only machines send each other behind a switch, off at
@@ -143,20 +143,20 @@ function ProjectPage() {
   // What the machine starts with: chosen in its tab, kept for the project.
   const { show } = useSnackbar();
   const asked = tabOf(params.get("tab"));
-  const start = useStart({
-    onStart: (input) => {
-      if (compiled !== null) setSession(sessionOf(compiled.machine, input));
+  const input = useInput({
+    onStart: (values) => {
+      if (compiled !== null) setSession(sessionOf(compiled.machine, values));
     },
     // Its own tab says so itself, and which.
     onDropped: () => {
-      if (asked !== "start") show({ message: t("machines.start.started.dropped"), severity: "warning" });
+      if (asked !== "input") show({ message: t("machines.input.started.dropped"), severity: "warning" });
     },
   });
-  // A machine that says nothing of its input has no Start with… tab, and an address asking for it opens the first, as an
+  // A machine that says nothing of its input has no Input tab, and an address asking for it opens the first, as an
   // unknown tab's does; until the project has compiled once, there is no telling.
-  const hasStart = start.form !== null || (asked === "start" && compiled === null && error === null);
-  const tab = asked === "start" && !hasStart ? "code" : asked;
-  const loadStart = useEffectEvent(start.load);
+  const hasInput = input.form !== null || (asked === "input" && compiled === null && error === null);
+  const tab = asked === "input" && !hasInput ? "code" : asked;
+  const loadInput = useEffectEvent(input.load);
   const lastOpen = useRef<typeof open>(null);
   useEffect(() => {
     if (open === null) return;
@@ -169,7 +169,7 @@ function ProjectPage() {
       if (result.ok) {
         setCompiled(result.value);
         setError(null);
-        setSession(sessionOf(result.value.machine, loadStart(`${open.kind}:${open.id}`, result.value.machine, movedFrom)));
+        setSession(sessionOf(result.value.machine, loadInput(`${open.kind}:${open.id}`, result.value.machine, movedFrom)));
       } else setError(result.error);
     };
     if (open.immediate) {
@@ -254,8 +254,8 @@ function ProjectPage() {
     switch (tab) {
       case "code":
         return <ProjectCodePane project={project} compiled={compiled} error={error} />;
-      case "start":
-        return start.form === null ? null : <StartForm form={start.form} eventsSent={session?.eventsSent.length ?? 0} testId="runtime-v2-start" />;
+      case "input":
+        return input.form === null ? null : <InputTab form={input.form} eventsSent={session?.eventsSent.length ?? 0} testId="runtime-v2-input" />;
       case "graph":
         return (
           <GraphTab
@@ -307,9 +307,9 @@ function ProjectPage() {
           middle={
             <Box sx={{ height: "100%", minHeight: 0, display: "flex", flexDirection: "column" }}>
               <PanelTabs
-                tabs={RUNTIME_TABS.filter((id) => id !== "start" || hasStart).map((id) => ({
+                tabs={RUNTIME_TABS.filter((id) => id !== "input" || hasInput).map((id) => ({
                   id,
-                  label: id === "start" && start.form !== null ? <StartTabLabel form={start.form} /> : t(`machines.playgroundTabs.tabs.${id}`),
+                  label: id === "input" && input.form !== null ? <InputTabLabel form={input.form} /> : t(`machines.playgroundTabs.tabs.${id}`),
                 }))}
                 value={tab}
                 onChange={(id) => setParam("tab", id)}
@@ -319,7 +319,7 @@ function ProjectPage() {
                 idPrefix={ID_PREFIX}
                 testId="runtime-v2-strip"
               />
-              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`runtime-v2-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" || tab === "start" ? "hidden" : "auto" }}>
+              <Box {...tabPanelProps(ID_PREFIX, tab)} data-testid={`runtime-v2-panel-${tab}`} sx={{ flex: 1, minHeight: 0, overflow: tab === "code" || tab === "map" || tab === "input" ? "hidden" : "auto" }}>
                 {content}
               </Box>
             </Box>

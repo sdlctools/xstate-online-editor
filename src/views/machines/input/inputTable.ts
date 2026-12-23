@@ -1,11 +1,11 @@
 /**
  * **Objects of a like shape, as a table**: `roles: { planner: { model, effort }, writer: { model, effort } }` is a row per
- * object and a column per field, each column named once. Read off the form's fields (`startForm.ts`), whatever the
- * machine: which objects make rows, and the columns they share. Plain data; `StartForm.tsx` draws it.
+ * object and a column per field, each column named once. Read off the form's fields (`inputForm.ts`), whatever the
+ * machine: which objects make rows, and the columns they share. Plain data; `InputTab.tsx` draws it.
  */
-import type { FieldKind, FormField } from "./startForm";
+import type { FieldKind, FormField } from "./inputForm";
 
-export type StartTable = { rows: FormField[]; columns: { name: string; label: string }[] };
+export type InputTable = { rows: FormField[]; columns: { name: string; label: string }[] };
 
 /** What fits a cell. */
 const CELLS: readonly FieldKind[] = ["choice", "choices", "number", "text", "switch"];
@@ -17,7 +17,7 @@ const COLUMNS_MAX = 6;
  * a cell, and a field of the same name has the same label in all (a column has one name). An object may lack a column's
  * field; one that would share no column with those before it is not theirs.
  */
-export function tableOf(fields: readonly FormField[]): StartTable | null {
+export function tableOf(fields: readonly FormField[]): InputTable | null {
   const rows: FormField[] = [];
   const columns = new Map<string, string>();
   for (const f of fields) {

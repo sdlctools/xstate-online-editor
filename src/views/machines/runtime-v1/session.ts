@@ -10,7 +10,7 @@
  * persisted snapshot and `startError` are the whole session's, whichever actor it is seen from. The log is kept per
  * actor (XState's inspection API reports every actor's snapshots), so a child's Status tab shows its own steps.
  *
- * A run may start with an input (`input`: Runtime v2's Start with…); Back and Reset keep it.
+ * A run may start with an input (`input`: Runtime v2's Input tab); Back and Reset keep it.
  *
  * The root may be registered under a `systemId` (Runtime v2 gives its machine's id), so its children can address it
  * by `system.get(id)`; Back, Reset and Restore keep it.

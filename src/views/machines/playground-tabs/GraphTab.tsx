@@ -11,6 +11,8 @@ import { SegmentedToggle } from "../../../design-system/components/forms";
 import { EmptyState } from "../../../design-system/components/states";
 import { IconAction } from "../../../design-system/components/toolbars";
 import { ForceLTR } from "../../../design-system/theme";
+import FlowDiagram from "../flow/FlowDiagram";
+import { visitedStates, type FlowModel } from "../flow/flowModel";
 import LinearDiagram from "../linear/LinearDiagram";
 import type { LinearModel } from "../linear/linearModel";
 import type { Compiled } from "../playground/compile";
@@ -19,16 +21,16 @@ import StatechartDiagram from "../playground/StatechartDiagram";
 import { GRAPH_ZOOM_MAX, GRAPH_ZOOM_MIN, zoomPercent, type GraphZooms } from "./graphZoom";
 import { useGraphZoom } from "./useGraphZoom";
 
-export type ChartView = "statechart" | "linear";
+export type ChartView = "statechart" | "linear" | "flow";
 
 /**
- * **The Graph tab**: the machine's chart across the page — the Linear view (`LinearDiagram`) or the statechart
- * (`StatechartDiagram`), the choice the page's (in its address); an event's label sends it when the actor can take it
- * now.
+ * **The Graph tab**: the machine's chart across the page — the Linear view (`LinearDiagram`), the Flow view
+ * (`FlowDiagram`) or the statechart (`StatechartDiagram`), the choice the page's (in its address); an event's label
+ * sends it when the actor can take it now.
  *
  * ## The zoom
  *
- * Either diagram sits in **one zoom viewport** — the only scroll container, so both its scrollbars are at the pane's
+ * Each diagram sits in **one zoom viewport** — the only scroll container, so both its scrollbars are at the pane's
  * edges whatever the scale, rather than a horizontal one at the foot of a tall diagram — driven by `useGraphZoom.ts`:
  * the header's zoom out, the percentage (a click resets 100%), zoom in and Fit (a toggle: the whole diagram in the
  * pane, never above 100%, following the pane as it resizes — the statechart's former fit switch, merged into it);
@@ -47,6 +49,7 @@ export default function GraphTab({
   compiled,
   session,
   linear,
+  flow,
   view,
   onView,
   zooms,
@@ -58,6 +61,7 @@ export default function GraphTab({
   compiled: Compiled | null;
   session: PlaygroundSession | null;
   linear: LinearModel | null;
+  flow: FlowModel | null;
   view: ChartView;
   onView: (view: ChartView) => void;
   /** Each view's zoom (a scale, or `"fit"`), kept by the page so it outlives the tab. */
@@ -69,7 +73,7 @@ export default function GraphTab({
 }) {
   const { t } = useTranslation();
   const level = zooms[view];
-  const { k, contentSize, bindViewport, bindContent, zoomIn, zoomOut, reset, toggleFit, dragging } = useGraphZoom(level, (next) =>
+  const { k, contentSize, bindViewport, bindContent, zoomIn, zoomOut, reset, toggleFit, reveal, dragging } = useGraphZoom(level, (next) =>
     onZooms({ ...zooms, [view]: next }),
   );
   const percent = zoomPercent(k);
@@ -82,11 +86,12 @@ export default function GraphTab({
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }}>
       <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1, px: 1.5, py: 1, minHeight: 48 }}>
         <Typography variant="subtitle1" component="h2" sx={{ fontWeight: 600, flex: 1 }}>
-          {view === "linear" ? t("machines.playground.chart.linear") : t("machines.playground.chart.title")}
+          {t(`machines.playground.chart.${view === "statechart" ? "title" : view}`)}
         </Typography>
         <SegmentedToggle<ChartView>
           options={[
             { value: "linear", label: t("machines.playground.chart.linear") },
+            { value: "flow", label: t("machines.playground.chart.flow") },
             { value: "statechart", label: t("machines.playground.chart.statechart") },
           ]}
           value={view}
@@ -125,7 +130,7 @@ export default function GraphTab({
         {compiled === null || session === null ? (
           <EmptyState testId="playground-tabs-chart-none">{t("machines.playground.chart.none")}</EmptyState>
         ) : (
-          // Left to right whatever the language, as both diagrams are: the scroll starts at the top-left corner.
+          // Left to right whatever the language, as the diagrams are: the scroll starts at the top-left corner.
           <ForceLTR sx={{ flex: 1, minHeight: 0, display: "flex" }}>
             <Box
               // A viewport per view: each opens at its own scroll.
@@ -170,6 +175,18 @@ export default function GraphTab({
                       canSend={(type) => session.can(sampleEvent(type))}
                       onSend={(type) => session.send(sampleEvent(type))}
                       testId="playground-tabs-linear"
+                    />
+                  ) : view === "flow" && flow !== null ? (
+                    <FlowDiagram
+                      model={flow}
+                      active={active}
+                      visited={visitedStates(compiled.chart, visited, session.taken)}
+                      taken={session.taken}
+                      snapshot={session.snapshot}
+                      canSend={(type) => session.can(sampleEvent(type))}
+                      onSend={(type) => session.send(sampleEvent(type))}
+                      onReveal={reveal}
+                      testId="playground-tabs-flow"
                     />
                   ) : (
                     <StatechartDiagram

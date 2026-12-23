@@ -24,10 +24,10 @@ export type GraphZoomLevel = number | "fit";
 /** Each view's own zoom, kept by the page for its life. */
 export type GraphZooms = Record<ChartView, GraphZoomLevel>;
 /**
- * Where a page starts: the Linear view at its size (as before the zoom), the statechart fitted — what the statechart's
+ * Where a page starts: the Linear and the Flow view at their size, their words readable, the statechart fitted — what the statechart's
  * fit switch, which Fit replaced, started as.
  */
-export const INITIAL_GRAPH_ZOOMS: GraphZooms = { linear: 1, statechart: "fit" };
+export const INITIAL_GRAPH_ZOOMS: GraphZooms = { linear: 1, flow: 1, statechart: "fit" };
 
 /** `k` within the limits, rounded to a hundredth of a percent so steps there and back land on round numbers. */
 export const clampZoom = (k: number): number => Math.round(Math.min(GRAPH_ZOOM_MAX, Math.max(GRAPH_ZOOM_MIN, k)) * 1e4) / 1e4;

@@ -9,6 +9,7 @@ import { SelectField } from "../../../design-system/components/forms";
 import { PanelTabs, tabPanelProps } from "../../../design-system/components/tabs";
 import { EmptyState } from "../../../design-system/components/states";
 import { SplitPanes } from "../../../design-system/patterns/layout";
+import { flowModel } from "../flow/flowModel";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
 import MachineMap from "../map/MachineMap";
 import { machineTreeOf } from "../map/machineTree";
@@ -39,8 +40,8 @@ const RUNTIME_TABS = ["code", "graph", "map", "status", "context", "snapshot"] a
 type RuntimeTab = (typeof RUNTIME_TABS)[number];
 
 const tabOf = (value: string | null): RuntimeTab => (RUNTIME_TABS as readonly string[]).includes(value ?? "") ? (value as RuntimeTab) : "code";
-/** The Graph tab's view is the address's `?view=`: Linear unless it says `statechart`. */
-const viewOf = (value: string | null): ChartView => (value === "statechart" ? "statechart" : "linear");
+/** The Graph tab's view is the address's `?view=`: Linear unless it says `flow` or `statechart`. */
+const viewOf = (value: string | null): ChartView => (value === "statechart" || value === "flow" ? value : "linear");
 /**
  * The sidebar (the controls) is a rail when the address says `?examples=0`, wide at `1`; with neither, a rail below
  * `md`. The parameter keeps its name from when the sidebar held the examples too, so the addresses already shared
@@ -206,6 +207,7 @@ function ProjectPage() {
   const activeSet = useMemo(() => new Set(active), [active]);
   const events = machine !== null && snapshot?.status === "active" ? eventsOf(machine, active) : [];
   const linear = useMemo(() => (actorCompiled === null ? null : linearModel(actorCompiled.chart, { mainPath: mainPathMeta(actorCompiled.machine) })), [actorCompiled]);
+  const flow = useMemo(() => (actorCompiled === null || linear === null ? null : flowModel(actorCompiled.machine, actorCompiled.chart, linear)), [actorCompiled, linear]);
   const mapTree = useMemo(() => (actorCompiled === null ? null : machineTreeOf(actorCompiled.chart, { mainPath: mainPathMeta(actorCompiled.machine) })), [actorCompiled]);
   const visited = useMemo(() => {
     const out = new Set<string>();
@@ -227,6 +229,7 @@ function ProjectPage() {
             compiled={actorCompiled}
             session={actor}
             linear={linear}
+            flow={flow}
             view={view}
             onView={(next) => setParam("view", next)}
             zooms={graphZooms}

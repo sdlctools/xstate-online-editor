@@ -181,6 +181,14 @@ describe("the Flow view's model, over every machine of the shipped examples", ()
     expect(sorts(machineOf("runtime-v1/draft/agentSession.ts"))).toMatchObject({ limitStopped: ["timer"], failed: ["stays"] });
   });
 
+  it("tells a side state that leads on from one that goes back", () => {
+    const { model } = modelOf(EXAMPLE_MACHINES.find(([n]) => n === "runtime-v1/draft/main.ts")![1]);
+    expect(model.sides.map((s) => [s.state.key, s.exits.map((e) => [text(e.way), e.to, e.back])])).toEqual([
+      ["mergingByAgent", [["done", ["landing"], false], ["failed", ["waitingForMerge"], false]]],
+      ["waitingOnLead", [["retry", ["executing"], true]]],
+    ]);
+  });
+
   it("joins the steps going to the same one in the same words, and draws a skip ahead apart from a return", () => {
     const { model } = modelOf(EXAMPLE_MACHINES.find(([n]) => n === "runtime-v2/draft/main.ts")![1]);
     const key = (i: number) => model.steps[i].state.key;
@@ -198,7 +206,7 @@ describe("the Flow view's model, on odd machines", () => {
     expect(model.next).toEqual([[]]);
     expect(model.anywhere.map((a) => [text(a.way), a.to, a.in])).toEqual([["restart", "a", null]]);
     expect(model.others.map((o) => [o.state, o.ways.map((w) => text(w.way))])).toEqual([[null, ["note"]]]);
-    expect(model.sides.map((s) => [s.state.key, s.exits.map((e) => [e.to, e.back])])).toEqual([["b", [[["c"], true]]]]);
+    expect(model.sides.map((s) => [s.state.key, s.exits.map((e) => [e.to, e.back])])).toEqual([["b", [[["c"], false]]]]);
   });
 
   it("names the states inside the cards an arrow leaves and arrives at", () => {

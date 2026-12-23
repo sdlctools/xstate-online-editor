@@ -11,6 +11,8 @@ import {
 } from "./graphZoom";
 
 type Size = { width: number; height: number };
+/** The room left around what `reveal` brings into view. */
+const REVEAL_ROOM_PX = 24;
 const NONE: Size = { width: 0, height: 0 };
 const keepIfSame = (next: Size) => (current: Size) => (current.width === next.width && current.height === next.height ? current : next);
 
@@ -95,6 +97,18 @@ export function useGraphZoom(level: GraphZoomLevel, onLevel: (next: GraphZoomLev
     onLevel("fit");
     viewport.current?.scrollTo?.(0, 0);
   };
+
+  /** Scroll the viewport — it alone, not the page — as little as brings `el` (in the diagram) into view, with some room. */
+  const reveal = useCallback((el: HTMLElement) => {
+    const box = viewport.current;
+    if (box === null) return;
+    const pane = box.getBoundingClientRect();
+    const at = el.getBoundingClientRect();
+    const by = (start: number, end: number, from: number, size: number) =>
+      start < from || end - start > size ? start - from : end > from + size ? end - from - size : 0;
+    box.scrollLeft += by(at.left - REVEAL_ROOM_PX, at.right + REVEAL_ROOM_PX, pane.left, box.clientWidth);
+    box.scrollTop += by(at.top - REVEAL_ROOM_PX, at.bottom + REVEAL_ROOM_PX, pane.top, box.clientHeight);
+  }, []);
 
   const bindContent = useCallback(
     (el: HTMLDivElement | null) => (el === null ? undefined : measuredBy((e) => ({ width: e.offsetWidth, height: e.offsetHeight }), setContentSize)(el)),
@@ -194,6 +208,7 @@ export function useGraphZoom(level: GraphZoomLevel, onLevel: (next: GraphZoomLev
     zoomOut,
     reset,
     toggleFit,
+    reveal,
     dragging,
   };
 }

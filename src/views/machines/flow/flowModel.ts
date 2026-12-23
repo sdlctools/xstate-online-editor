@@ -70,7 +70,7 @@ export type FlowSide = {
   failure: boolean;
   /** What leads here, by words: from these states, or from any (`null`). */
   entries: { way: FlowWay; from: string[] | null }[];
-  /** Where it goes, by words. */
+  /** Where it goes, by words; `back` when that is to steps no further than those that lead here. */
   exits: { way: FlowWay; to: string[]; back: boolean }[];
 };
 
@@ -221,7 +221,8 @@ export function flowModel(machine: AnyStateMachine, chart: Chart, linear: Linear
   const listed = new Map<string, FlowOther["ways"]>();
   const list = (source: string, way: FlowWay, to: string | null) => {
     if (!listed.has(source)) listed.set(source, []);
-    join(listed.get(source)!, { way, to }, (x) => x.to === to);
+    // Its places are the list's own heading and target.
+    join(listed.get(source)!, { way: { ...way, from: [], into: [] }, to }, (x) => x.to === to);
   };
 
   for (const e of chart.edges) {
@@ -260,7 +261,6 @@ export function flowModel(machine: AnyStateMachine, chart: Chart, linear: Linear
       if ("side" in from) {
         const exit = join(sides.get(from.side)!.exits, { way: { ...wayOf(e), into: [] }, to: [] as string[], back: false }, () => true);
         addAll(exit.to, [nameOf(e.target)]);
-        if ("step" in to) exit.back = true;
       }
     }
   }
@@ -282,9 +282,14 @@ export function flowModel(machine: AnyStateMachine, chart: Chart, linear: Linear
   // The path's order, whatever order they were written in: "back to planning, searching, checking".
   const stepName = new Map(linear.steps.map((s, i) => [s.key, i]));
   const rank = (name: string) => stepName.get(name.split(" › ")[0]) ?? linear.steps.length;
-  for (const side of sides.values()) {
+  for (const [id, side] of sides) {
     for (const entry of side.entries) entry.from?.sort((a, b) => rank(a) - rank(b));
-    for (const exit of side.exits) exit.to.sort((a, b) => rank(a) - rank(b));
+    // The furthest step that leads here; reached only from another state off the path, the step that one hangs from.
+    const from = marks.reduce((last, m, i) => (m.has(id) ? i : last), linear.steps.findIndex((s) => s.id === linear.column[id]));
+    for (const exit of side.exits) {
+      exit.to.sort((a, b) => rank(a) - rank(b));
+      exit.back = exit.to.every((name) => rank(name) <= from);
+    }
   }
 
   // The letters, in the order the side states are shown: only those a step's card marks.

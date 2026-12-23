@@ -94,6 +94,19 @@ describe("the Flow view's model, over a job written for it", () => {
     expect(model.otherCount).toBe(13);
   });
 
+  it("marks a state only passed through, which no snapshot shows, and the arrows in and out of it", () => {
+    const machine = createMachine({ id: "m", initial: "a", states: { a: { on: { go: "hop" } }, hop: { always: "b" }, b: {} } });
+    const { chart, model: passing } = modelOf(machine);
+    const session = RuntimeSession.of(machine);
+    session.start();
+    session.send({ type: "go" });
+    const seen = new Set(session.entries.flatMap((e) => activeIds(machine, e.value!)));
+    expect(seen.has("m.hop")).toBe(false);
+    const visited = visitedStates(chart, seen, session.taken);
+    expect(passing.steps.map((s) => flowStatus(s.state.id, new Set(activeIds(machine, session.snapshot!.value)), visited))).toEqual(["visited", "visited", "current"]);
+    expect(passing.next.map((ways) => ways.some((w) => w.ids.some((id) => session.taken.has(id))))).toEqual([true, true]);
+  });
+
   it("follows the run: the current state, the ones visited, the arrows taken, a loop's too", () => {
     const { chart } = modelOf(researchJob);
     const session = RuntimeSession.of(researchJob);

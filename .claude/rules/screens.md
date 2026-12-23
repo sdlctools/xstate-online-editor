@@ -60,7 +60,7 @@ Monaco (`projects/ProjectEditor.tsx`, Monaco itself lazily in `projects/monacoHo
 `projects/editorSetup.ts`), compiled by sucrase (`playground/compile.ts`), drawn by ELK
 (`playground/StatechartDiagram`, `chartLayout.ts`) or as the main path (`linear/`; `flow/`, a card per step, `docs/flow-view.md`), mapped (`map/`), and run by an
 XState actor seen from any of its actors (`runtime-v1/actors.ts`, `session.ts`), started with the input its machine
-declares, chosen in the controls (`start/`, `docs/start-with.md`). What it runs is a **project**
+declares, chosen in the Start with… tab (`start/`, `docs/start-with.md`). What it runs is a **project**
 (`views/machines/projects/`, a folder holding `project.json` in a place's tree of folders, `projectPaths.ts`): the
 address names its place, its path and the file open (`/examples/<path>/<file>`, a shipped example, read only;
 `/projects/<path>/<file>`, the reader's, in IndexedDB; `/local/<path>/<file>`, one on disk under `yarn local`,

@@ -12,12 +12,14 @@ import { useTranslation } from "react-i18next";
 
 import { IconAction, PopoverIconAction } from "../../../design-system/components/toolbars";
 import type { ControlsInput } from "./controlsModel";
-import ControlsSection, { ControlsEvents, ControlsHistory, ControlsState, ControlsSummary, type RenderEvents } from "./ControlsSection";
+import ControlsSection, { ControlsEvents, ControlsHistory, ControlsState, ControlsSummary, type RenderEvents, type RenderStart } from "./ControlsSection";
 
 /** The rail's width, in pixels, as the shell's own; opened, the sidebar fills the pane its caller gives it (`SplitPanes`). */
 export const RAIL_WIDTH_PX = 56;
 /** The rail's Controls popover, in pixels. */
 const RAIL_POPOVER_WIDTH_PX = 260;
+/** The same with what the machine starts with in it: room for three choices side by side. */
+const RAIL_START_POPOVER_WIDTH_PX = 334;
 /** The rail's Actor popover, in pixels: room for the picker's names and states. */
 const RAIL_ACTOR_POPOVER_WIDTH_PX = 320;
 
@@ -99,6 +101,7 @@ export default function PlaygroundSidebar({
   onToggleCollapsed,
   renderEvents,
   renderActor,
+  renderStart,
 }: {
   controls: ControlsInput;
   collapsed: boolean;
@@ -110,12 +113,15 @@ export default function PlaygroundSidebar({
   renderActor?: (testId: string) => ReactNode;
   /** The events part of the controls, open and in the rail's popover; `ControlsEvents` when not given. */
   renderEvents?: RenderEvents;
+  /** What the machine starts with, in the controls, open and in the rail's popover; none when not given. */
+  renderStart?: RenderStart;
 }) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [controlsOpen, setControlsOpen] = useState(true);
 
   const controlsLabel = t("machines.playgroundTabs.controls.label");
+  const railStart = renderStart?.("playground-tabs-rail-start");
   const actorPicker = renderActor?.("playground-tabs-actor-field") ?? null;
   // `«` collapses towards the inline start; this sidebar folds to the inline end, so it is turned round while open — and once more under RTL.
   const flipped = !collapsed !== (theme.direction === "rtl");
@@ -155,13 +161,14 @@ export default function PlaygroundSidebar({
             </Box>
           )}
           <Box sx={{ display: "flex", justifyContent: "center", mb: 0.5 }}>
-            <PopoverIconAction label={controlsLabel} icon={<TuneRoundedIcon fontSize="small" />} width={RAIL_POPOVER_WIDTH_PX} testId="playground-tabs-rail-controls">
+            <PopoverIconAction label={controlsLabel} icon={<TuneRoundedIcon fontSize="small" />} width={railStart ? RAIL_START_POPOVER_WIDTH_PX : RAIL_POPOVER_WIDTH_PX} testId="playground-tabs-rail-controls">
               {() => (
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5, p: 1.5 }}>
                   <Typography variant="subtitle2" component="h2">
                     {controlsLabel}
                   </Typography>
                   <ControlsState controls={controls} />
+                  {railStart}
                   {renderEvents === undefined ? <ControlsEvents controls={controls} testId="playground-tabs-rail-events" /> : renderEvents("playground-tabs-rail-events")}
                   <ControlsHistory controls={controls} />
                 </Box>
@@ -190,7 +197,7 @@ export default function PlaygroundSidebar({
             // Its natural height, scrolling past the sidebar's.
             sx={{ flex: "0 1 auto" }}
           >
-            <ControlsSection controls={controls} renderEvents={renderEvents} />
+            <ControlsSection controls={controls} renderEvents={renderEvents} renderStart={renderStart} />
           </SidebarSection>
           {/* The rest of the height, so the toggle stays at the foot. */}
           <Box sx={{ flex: 1 }} />

@@ -116,19 +116,23 @@ export function ControlsHistory({ controls }: { controls: ControlsInput }) {
 
 /** Draws the events part of the controls in place of `ControlsEvents` (Runtime v2 groups them); `testId` is the one `ControlsEvents` would take. */
 export type RenderEvents = (testId: string) => ReactNode;
+/** Draws what the machine is started with (Runtime v2's Start with…), under the state; `testId` its own. */
+export type RenderStart = (testId: string) => ReactNode;
 
 /**
  * **The controls**, laid out for the sidebar's narrow column: the state and the actor's status at the top, a button
  * per event (wrapping), the JSON payload for the next event (full width, a few lines), Back and Reset on one row.
  * Its frame — the heading and the fold — is the sidebar's (`PlaygroundSidebar`). A page may draw the events its own
- * way (`renderEvents`); without it they are `ControlsEvents`.
+ * way (`renderEvents`); without it they are `ControlsEvents`. It may draw what the machine starts with, too
+ * (`renderStart`), between the state and the events.
  */
-export default function ControlsSection({ controls, renderEvents }: { controls: ControlsInput; renderEvents?: RenderEvents }) {
+export default function ControlsSection({ controls, renderEvents, renderStart }: { controls: ControlsInput; renderEvents?: RenderEvents; renderStart?: RenderStart }) {
   const { t } = useTranslation();
   const { payload } = controlsOf(controls);
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }} data-testid="playground-tabs-controls-body">
       <ControlsState controls={controls} />
+      {renderStart?.("playground-tabs-start")}
       {controls.session !== null && (
         <>
           {renderEvents === undefined ? <ControlsEvents controls={controls} testId="playground-tabs-events" /> : renderEvents("playground-tabs-events")}

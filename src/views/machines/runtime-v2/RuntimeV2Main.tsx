@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Box from "@mui/material/Box";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -25,6 +25,8 @@ import SnapshotTab from "../playground-tabs/SnapshotTab";
 import StatusTab from "../playground-tabs/StatusTab";
 import { actorsOf, chartFor, pickActor, ROOT_KEY } from "../runtime-v1/actors";
 import { RuntimeSession } from "../runtime-v1/session";
+import StartForm from "../start/StartForm";
+import { useStart } from "../start/useStart";
 import { usePageTitle } from "../../main/pageTitle";
 import { useUnsavedWorkGuard } from "../../main/unsavedWork";
 import GroupedControlsEvents from "./GroupedControlsEvents";
@@ -61,8 +63,8 @@ const ID_PREFIX = "runtime-v2";
 
 const noSubscribe = () => () => {};
 
-/** A session of `machine`, its root registered under the machine's id (`system.get("issue")` for the draft). */
-const sessionOf = (machine: Compiled["machine"]) => RuntimeSession.of(machine, { systemId: machine.id });
+/** A session of `machine`, its root registered under the machine's id (`system.get("issue")` for the draft), started with `input`. */
+const sessionOf = (machine: Compiled["machine"], input: unknown) => RuntimeSession.of(machine, { systemId: machine.id, input });
 const noVersion = () => 0;
 
 /**
@@ -83,6 +85,8 @@ const noVersion = () => 0;
  * - **its own snapshot** (`storage.ts`'s key);
  * - **the root registered by its machine's id** (`systemId`), so the draft's station answers the issue by
  *   `system.get("issue")`, as the app would `issue:JSW-120`;
+ * - **what the machine starts with** (`../start/`): one that says what its input is (`meta.input`) gets a form for it
+ *   in the controls, Start with…; its values are kept for the project, and through Back and Reset;
  * - **the controls grouped by namespace** (`GroupedControlsEvents`, `eventGroups.ts`): the picked actor's events
  *   under `EVENTS.EXTERNAL`, `EVENTS.SIM`, `EVENTS.FACTS`…, those only machines send each other behind a switch, off at
  *   first.
@@ -131,14 +135,24 @@ function ProjectPage() {
   // The project's files, compiled: at once when a project opens or a file is added, renamed, deleted or reset, a
   // moment after the last keystroke otherwise. A new machine is a new session; an error keeps the last machine.
   const open = project.project;
+  // What the machine starts with: chosen in the controls, kept for the project.
+  const start = useStart((input) => {
+    if (compiled !== null) setSession(sessionOf(compiled.machine, input));
+  });
+  const loadStart = useEffectEvent(start.load);
+  const lastOpen = useRef<typeof open>(null);
   useEffect(() => {
     if (open === null) return;
+    // The same project under another path (moved while open): what it was started with goes with it.
+    const last = lastOpen.current;
+    const movedFrom = last !== null && last.kind === open.kind && last.id !== open.id && last.files === open.files && last.revision === open.revision ? `${last.kind}:${last.id}` : null;
+    lastOpen.current = open;
     const apply = () => {
       const result = compileProject(open.files);
       if (result.ok) {
         setCompiled(result.value);
         setError(null);
-        setSession(sessionOf(result.value.machine));
+        setSession(sessionOf(result.value.machine, loadStart(`${open.kind}:${open.id}`, result.value.machine, movedFrom)));
       } else setError(result.error);
     };
     if (open.immediate) {
@@ -294,6 +308,7 @@ function ProjectPage() {
               collapsed={sidebarCollapsed}
               onToggleCollapsed={() => setParam("examples", sidebarCollapsed ? "1" : "0")}
               renderEvents={(testId) => <GroupedControlsEvents controls={controls} testId={testId} showInternal={showInternal} onShowInternal={setShowInternal} />}
+              renderStart={(testId) => start.form !== null && <StartForm form={start.form} eventsSent={session?.eventsSent.length ?? 0} testId={testId} />}
               renderActor={
                 picked === null
                   ? undefined

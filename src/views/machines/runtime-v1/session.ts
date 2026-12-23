@@ -10,6 +10,8 @@
  * persisted snapshot and `startError` are the whole session's, whichever actor it is seen from. The log is kept per
  * actor (XState's inspection API reports every actor's snapshots), so a child's Status tab shows its own steps.
  *
+ * A run may start with an input (`input`: Runtime v2's Start with…); Back and Reset keep it.
+ *
  * The root may be registered under a `systemId` (Runtime v2 gives its machine's id), so its children can address it
  * by `system.get(id)`; Back, Reset and Restore keep it.
  *
@@ -38,6 +40,8 @@ class Core {
   readonly base: unknown;
   readonly sent: SentEvent[];
   readonly systemId: string | undefined;
+  /** What the root starts with; none with a `base`, which has started already. */
+  readonly input: unknown;
   actor: ReturnType<typeof createActor<AnyStateMachine>> | null = null;
   /** Each actor's log, by its `sessionId`. */
   logs = new Map<string, LogEntry[]>();
@@ -50,11 +54,12 @@ class Core {
   root!: RuntimeSession;
   readonly views = new Map<string, RuntimeSession>();
 
-  constructor(machine: AnyStateMachine, base: unknown, sent: readonly SentEvent[], systemId: string | undefined) {
+  constructor(machine: AnyStateMachine, base: unknown, sent: readonly SentEvent[], systemId: string | undefined, input: unknown) {
     this.machine = machine;
     this.base = base;
     this.sent = [...sent];
     this.systemId = systemId;
+    this.input = input;
   }
 
   bump() {
@@ -104,6 +109,8 @@ class Core {
       const actor = createActor(this.machine, {
         ...(this.base !== undefined ? { snapshot: this.base as never } : {}),
         ...(this.systemId !== undefined ? { systemId: this.systemId } : {}),
+        // A copy: the machine may keep it in its context, and the next start takes it as it was.
+        ...(this.input !== undefined ? { input: structuredClone(this.input) as never } : {}),
         inspect: this.inspect,
       });
       // An error (an action throwing, a failed restore) becomes the snapshot's `error` status — never unhandled.
@@ -138,10 +145,10 @@ export class RuntimeSession extends PlaygroundSession {
 
   /**
    * A new session of `machine`, from a saved snapshot (`base`) if given, replaying `sent`, its root registered as
-   * `systemId` if given. Seen from the root.
+   * `systemId` if given, starting with `input` if given. Seen from the root.
    */
-  static of(machine: AnyStateMachine, { base, sent = [], systemId }: { base?: unknown; sent?: readonly SentEvent[]; systemId?: string } = {}): RuntimeSession {
-    const core = new Core(machine, base, sent, systemId);
+  static of(machine: AnyStateMachine, { base, sent = [], systemId, input }: { base?: unknown; sent?: readonly SentEvent[]; systemId?: string; input?: unknown } = {}): RuntimeSession {
+    const core = new Core(machine, base, sent, systemId, input);
     core.root = new RuntimeSession(core, [], machine);
     return core.root;
   }
@@ -258,14 +265,14 @@ export class RuntimeSession extends PlaygroundSession {
   }
 
   override back(): RuntimeSession {
-    return RuntimeSession.of(this.core.machine, { base: this.core.base, sent: this.core.sent.slice(0, -1), systemId: this.core.systemId });
+    return RuntimeSession.of(this.core.machine, { base: this.core.base, sent: this.core.sent.slice(0, -1), systemId: this.core.systemId, input: this.core.input });
   }
 
   override reset(): RuntimeSession {
-    return RuntimeSession.of(this.core.machine, { systemId: this.core.systemId });
+    return RuntimeSession.of(this.core.machine, { systemId: this.core.systemId, input: this.core.input });
   }
 
   override restore(snapshot: unknown): RuntimeSession {
-    return RuntimeSession.of(this.core.machine, { base: snapshot, systemId: this.core.systemId });
+    return RuntimeSession.of(this.core.machine, { base: snapshot, systemId: this.core.systemId, input: this.core.input });
   }
 }

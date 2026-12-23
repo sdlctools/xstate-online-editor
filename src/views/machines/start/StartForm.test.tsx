@@ -32,7 +32,7 @@ export const machine = createMachine({
   context: ({ input }) => ({ given: input ?? "nothing" }),
   initial: "planning",
   states: {
-    planning: { meta: { flow: { who: "agent", role: ({ context }) => context.given.roles.planner.model + ", " + context.given.roles.planner.effort } }, on: { NEXT: "writing" } },
+    planning: { meta: { flow: { who: "agent", role: "Planner", model: ({ context }) => context.given.roles.planner.model + ", " + context.given.roles.planner.effort } }, on: { NEXT: "writing" } },
     writing: {},
   },
 });`;
@@ -53,7 +53,8 @@ const pick = async (user: ReturnType<typeof userEvent.setup>, field: HTMLElement
   await user.click(field);
   await user.click(await screen.findByRole("option", { name: option }));
 };
-const plannerCard = () => screen.getByTestId("playground-tabs-flow-card-planning");
+/** The planner's model, in its card's chip. */
+const plannerCard = () => within(screen.getByTestId("playground-tabs-flow-card-planning")).getByRole("img", { name: /^Model: / });
 const stored = () => JSON.parse(localStorage.getItem(START_STORAGE_KEY) ?? "{}") as Record<string, unknown>;
 
 describe("Start with…", () => {

@@ -17,7 +17,7 @@ import { textOf } from "./flowMeta";
 import { flowStatus, type FlowModel, type FlowState, type FlowWay } from "./flowModel";
 import { say } from "./flowWords";
 
-/** What the view reads of the simulator's snapshot; `role`, `gives` and `progress` functions get it whole. */
+/** What the view reads of the simulator's snapshot; `role`, `model`, `gives` and `progress` functions get it whole. */
 export type FlowSnapshot = { status?: string; error?: unknown } | null;
 
 export type FlowDiagramProps = {

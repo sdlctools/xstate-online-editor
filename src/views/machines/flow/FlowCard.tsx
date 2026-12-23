@@ -6,6 +6,7 @@ import FlagOutlined from "@mui/icons-material/FlagOutlined";
 import GroupsOutlined from "@mui/icons-material/GroupsOutlined";
 import HistoryRounded from "@mui/icons-material/HistoryRounded";
 import HourglassEmptyRounded from "@mui/icons-material/HourglassEmptyRounded";
+import MemoryRounded from "@mui/icons-material/MemoryRounded";
 import PauseRounded from "@mui/icons-material/PauseRounded";
 import PersonOutlineRounded from "@mui/icons-material/PersonOutlineRounded";
 import PlayArrowRounded from "@mui/icons-material/PlayArrowRounded";
@@ -89,6 +90,46 @@ export function MarkBadge({ letter, failure }: { letter: string; failure: boolea
   );
 }
 
+/**
+ * The model a state's agent runs on (`meta.flow.model`), as a chip: an icon and its words, "Model" in its name and its
+ * tooltip. Filled, round and without an outline, where the words a reader can press are outlined boxes. It wraps rather
+ * than being cut, and goes under the role when the two don't fit side by side.
+ */
+function ModelChip({ model, testId }: { model: string; testId: string }) {
+  const { t } = useTranslation();
+  const said = t("machines.flow.model", { model });
+  return (
+    <Tooltip title={said}>
+      <Box
+        component="span"
+        role="img"
+        aria-label={said}
+        data-testid={testId}
+        sx={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.5,
+          maxWidth: "100%",
+          boxSizing: "border-box",
+          px: 0.75,
+          py: 0.125,
+          borderRadius: 2.5,
+          fontSize: 12,
+          fontWeight: 600,
+          lineHeight: 1.4,
+          color: "text.primary",
+          bgcolor: wash("text.secondary", 18),
+        }}
+      >
+        <MemoryRounded aria-hidden sx={{ fontSize: 14, flex: "none", color: "text.secondary" }} />
+        <Box component="span" sx={{ minWidth: 0 }}>
+          <Said>{model}</Said>
+        </Box>
+      </Box>
+    </Tooltip>
+  );
+}
+
 const DOT = { current: "primary.main", visited: "success.main", coming: "text.secondary" } as const;
 
 /** Whether a state inside a card has something of its own to say: then it has a line of its own. */
@@ -112,6 +153,7 @@ function Inside({ of, active, visited, snapshot, testId }: { of: FlowState; acti
         const detail = [textOf(s.flow?.role, snapshot) ?? (s.flow === null ? s.runs.map((r) => r ?? t("machines.flow.inlineActor")).join(", ") : null), on ? textOf(s.flow?.progress, snapshot) : null]
           .filter((x) => x !== null && x !== "")
           .join(" · ");
+        const model = textOf(s.flow?.model, snapshot);
         const own = hasDetail(s);
         const { Icon } = SORTS[s.sort];
         return (
@@ -144,10 +186,16 @@ function Inside({ of, active, visited, snapshot, testId }: { of: FlowState; acti
                 {s.kind === "final" && <FlagOutlined titleAccess={t("machines.flow.who.end")} sx={{ fontSize: 12, ml: 0.25, verticalAlign: "-2px", color: "text.secondary" }} />}
               </Box>
             </Box>
-            {detail !== "" && (
+            {(detail !== "" || model !== null) && (
               <Box sx={{ paddingInlineStart: 1.5, color: "text.secondary", overflowWrap: "anywhere" }}>
                 <Icon titleAccess={t(`machines.flow.who.${s.sort}`)} sx={{ fontSize: 13, marginInlineEnd: 0.5, verticalAlign: "-2px", color: sortColour(s.sort) }} />
-                <Said>{detail}</Said>
+                {detail !== "" && <Said>{detail}</Said>}
+                {model !== null && (
+                  <>
+                    {" "}
+                    <ModelChip model={model} testId={`${testId}-model`} />
+                  </>
+                )}
               </Box>
             )}
             {s.inside.length > 0 && (
@@ -182,7 +230,7 @@ export type FlowCardProps = {
 
 /**
  * **A state's card**: who works there (an icon, a word and a colour along its edge, never the colour alone), its name,
- * the role, what comes out, the states inside it, how far it is while the machine is in it, and the marks of the states
+ * the role, the model it runs on, what comes out, the states inside it, how far it is while the machine is in it, and the marks of the states
  * off the path it leads to. The machine's place is said by the border, a wash and a sign in the corner: a filled "Now"
  * where it is, a check where it was, nothing where it hasn't been.
  */
@@ -192,6 +240,7 @@ export function FlowCard({ state, marks = [], sideName, letter = null, failure =
   const on = status === "current";
   const runs = state.flow === null ? state.runs.map((r) => r ?? t("machines.flow.inlineActor")).join(", ") : "";
   const role = textOf(state.flow?.role, snapshot) ?? (runs === "" ? null : runs);
+  const model = textOf(state.flow?.model, snapshot);
   const gives = textOf(state.flow?.gives, snapshot);
   const progress = on ? textOf(state.flow?.progress, snapshot) : null;
   const ended = on && finished;
@@ -248,10 +297,15 @@ export function FlowCard({ state, marks = [], sideName, letter = null, failure =
           <Said>{state.key}</Said>
         </Typography>
       </Box>
-      {role !== null && (
-        <Typography component="span" sx={{ fontSize: 13, lineHeight: 1.35 }} data-testid={`${testId}-role`}>
-          <Said>{role}</Said>
-        </Typography>
+      {(role !== null || model !== null) && (
+        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 0.75, rowGap: 0.25, minWidth: 0 }}>
+          {role !== null && (
+            <Typography component="span" sx={{ fontSize: 13, lineHeight: 1.35, minWidth: 0 }} data-testid={`${testId}-role`}>
+              <Said>{role}</Said>
+            </Typography>
+          )}
+          {model !== null && <ModelChip model={model} testId={`${testId}-model`} />}
+        </Box>
       )}
       {gives !== null && (
         <Typography component="span" sx={{ fontSize: 13, lineHeight: 1.35, color: "text.secondary" }} data-testid={`${testId}-gives`}>

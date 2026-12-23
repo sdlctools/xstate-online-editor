@@ -70,7 +70,7 @@ const ask = setup({
 });
 
 const flow = (it: Record<string, unknown>) => ({ flow: it });
-const role = (name: string, title: string) => ({ context }: FlowOf) => `${title} · ${context.models[name]}`;
+const role = (name: string, title: string) => ({ role: title, model: ({ context }: FlowOf) => context.models[name] });
 const outputOf = (event: unknown) => (event as { output?: unknown }).output;
 const toAgent = { DONE: { actions: "toAgent" }, FAIL: { actions: "toAgent" } } as const;
 const answers = { "EVENTS.EXTERNAL.APPROVE": { actions: { type: "answer", params: { answer: "approve" } } }, "EVENTS.EXTERNAL.CHANGE": { actions: { type: "answer", params: { answer: "change" } } } } as const;
@@ -94,12 +94,12 @@ export const researchJob = setup({
 }).createMachine({
   id: "job",
   meta: { mainPath: ["planning", "planReady", "searching", "checking", "writing", "reportReady", "done"] },
-  context: { models: { planner: "opus", researcher: "sonnet", checker: "opus", writer: "opus" }, toSearch: ["q1", "q2", "q3"], gaps: [], rounds: 0, extraRounds: 1, failedAt: null },
+  context: { models: { planner: "opus · high", researcher: "sonnet · medium", checker: "opus · high", writer: "opus · high" }, toSearch: ["q1", "q2", "q3"], gaps: [], rounds: 0, extraRounds: 1, failedAt: null },
   initial: "planning",
   on: { "EVENTS.EXTERNAL.CANCEL": { target: ".cancelled", description: "cancel" } },
   states: {
     planning: {
-      meta: flow({ who: "agent", role: role("planner", "Planner"), gives: "3 to 6 questions" }),
+      meta: flow({ who: "agent", ...role("planner", "Planner"), gives: "3 to 6 questions" }),
       invoke: { id: "agent", src: "agent", onDone: { target: "planReady", description: "questions" }, onError: failed("planning") },
       on: toAgent,
     },
@@ -111,7 +111,7 @@ export const researchJob = setup({
     searching: {
       meta: flow({
         who: "agents",
-        role: role("researcher", "Researchers"),
+        ...role("researcher", "Researchers"),
         gives: "findings with their quotes",
         progress: ({ children }: FlowOf) => {
           const at = children.agent?.getSnapshot().context as { ended: unknown[]; tasks: unknown[] };
@@ -128,7 +128,7 @@ export const researchJob = setup({
       on: toAgent,
     },
     checking: {
-      meta: flow({ who: "agent", role: role("checker", "Checker"), gives: "a list of gaps", progress: ({ context }: FlowOf) => `extra rounds used: ${context.rounds} of ${context.extraRounds}` }),
+      meta: flow({ who: "agent", ...role("checker", "Checker"), gives: "a list of gaps", progress: ({ context }: FlowOf) => `extra rounds used: ${context.rounds} of ${context.extraRounds}` }),
       invoke: {
         id: "agent",
         src: "agent",
@@ -138,7 +138,7 @@ export const researchJob = setup({
       on: toAgent,
     },
     writing: {
-      meta: flow({ who: "agent", role: role("writer", "Writer"), gives: "the report" }),
+      meta: flow({ who: "agent", ...role("writer", "Writer"), gives: "the report" }),
       invoke: { id: "agent", src: "agent", onDone: { target: "reportReady", description: "report" }, onError: failed("writing") },
       on: toAgent,
     },

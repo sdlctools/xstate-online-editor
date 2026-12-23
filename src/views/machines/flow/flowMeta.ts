@@ -10,7 +10,7 @@ export type FlowWho = (typeof FLOW_WHO)[number];
 /** Words, or a function of the snapshot for what changes. */
 export type FlowText = string | ((snapshot: never) => unknown);
 
-export type FlowMeta = { who?: FlowWho; role?: FlowText; gives?: FlowText; progress?: FlowText };
+export type FlowMeta = { who?: FlowWho; role?: FlowText; model?: FlowText; gives?: FlowText; progress?: FlowText };
 
 const isText = (value: unknown): value is FlowText => typeof value === "string" || typeof value === "function";
 
@@ -18,10 +18,11 @@ const isText = (value: unknown): value is FlowText => typeof value === "string" 
 export function flowMetaOf(meta: unknown): FlowMeta | null {
   const flow = (meta as { flow?: unknown } | null | undefined)?.flow;
   if (typeof flow !== "object" || flow === null) return null;
-  const { who, role, gives, progress } = flow as Record<string, unknown>;
+  const { who, role, model, gives, progress } = flow as Record<string, unknown>;
   const out: FlowMeta = {
     ...((FLOW_WHO as readonly unknown[]).includes(who) ? { who: who as FlowWho } : {}),
     ...(isText(role) ? { role } : {}),
+    ...(isText(model) ? { model } : {}),
     ...(isText(gives) ? { gives } : {}),
     ...(isText(progress) ? { progress } : {}),
   };
@@ -29,7 +30,7 @@ export function flowMetaOf(meta: unknown): FlowMeta | null {
 }
 
 /**
- * The words of a `role`, `gives` or `progress` now: a function is asked with the snapshot, every time it is drawn (a
+ * The words of a `role`, `model`, `gives` or `progress` now: a function is asked with the snapshot, every time it is drawn (a
  * child's progress changes while the parent's snapshot stays the same object). One that throws, or gives anything but
  * words, gives none.
  */

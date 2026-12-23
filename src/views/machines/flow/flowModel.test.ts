@@ -40,16 +40,16 @@ const everyId = (chart: Chart) => [...chart.edges.map((e) => e.id), ...chart.nod
 describe("the Flow view's model, over a job written for it", () => {
   const { model } = modelOf(researchJob);
 
-  it("puts the main path in a line of cards: who works there, in what role, what comes out", () => {
+  it("puts the main path in a line of cards: who works there, in what role, on what model, what comes out", () => {
     const snapshot = { context: { models: { planner: "opus", researcher: "sonnet", checker: "opus", writer: "opus" } }, children: {} };
-    expect(model.steps.map(({ state }) => [state.key, state.sort, textOf(state.flow?.role, snapshot), textOf(state.flow?.gives, snapshot)])).toEqual([
-      ["planning", "agent", "Planner · opus", "3 to 6 questions"],
-      ["planReady", "person", null, "approve, or change this"],
-      ["searching", "agents", "Researchers · sonnet", "findings with their quotes"],
-      ["checking", "agent", "Checker · opus", "a list of gaps"],
-      ["writing", "agent", "Writer · opus", "the report"],
-      ["reportReady", "person", null, "approve, or change this"],
-      ["done", "end", null, null],
+    expect(model.steps.map(({ state }) => [state.key, state.sort, textOf(state.flow?.role, snapshot), textOf(state.flow?.model, snapshot), textOf(state.flow?.gives, snapshot)])).toEqual([
+      ["planning", "agent", "Planner", "opus", "3 to 6 questions"],
+      ["planReady", "person", null, null, "approve, or change this"],
+      ["searching", "agents", "Researchers", "sonnet", "findings with their quotes"],
+      ["checking", "agent", "Checker", "opus", "a list of gaps"],
+      ["writing", "agent", "Writer", "opus", "the report"],
+      ["reportReady", "person", null, null, "approve, or change this"],
+      ["done", "end", null, null, null],
     ]);
   });
 
@@ -267,7 +267,8 @@ describe("meta.flow", () => {
     expect(flowMetaOf(undefined)).toBeNull();
     expect(flowMetaOf({ flow: "agent" })).toBeNull();
     expect(flowMetaOf({ flow: { who: "robot", role: 3 } })).toBeNull();
-    expect(flowMetaOf({ flow: { who: "script", role: 3, gives: "a file" } })).toEqual({ who: "script", gives: "a file" });
+    expect(flowMetaOf({ flow: { model: "opus" } })).toEqual({ model: "opus" });
+    expect(flowMetaOf({ flow: { who: "script", role: 3, model: ["opus"], gives: "a file" } })).toEqual({ who: "script", gives: "a file" });
   });
 
   it("shows nothing for a function that throws or gives no words, and calls none without a snapshot", () => {

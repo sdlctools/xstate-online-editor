@@ -200,6 +200,7 @@ const he: typeof en = {
       },
       inlineActor: "שחקן שנכתב במקום",
       gives: "מה יוצא: {{what}}",
+      model: "מודל: {{model}}",
       inside: "בתוך {{state}}",
       forward: "אל {{state}}:",
       noForward: "שום דבר לא מוביל ישירות אל {{state}}",

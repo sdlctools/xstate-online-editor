@@ -232,6 +232,8 @@ const en = {
       },
       inlineActor: "an actor written in place",
       gives: "What comes out: {{what}}",
+      /** A card's chip: the model its agent runs on, as the machine says it ("opus · high"). */
+      model: "Model: {{model}}",
       inside: "Inside {{state}}",
       /** An arrow's ends, for a screen reader (its words are on screen). */
       forward: "To {{state}}:",

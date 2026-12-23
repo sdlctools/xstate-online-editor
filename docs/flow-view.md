@@ -21,7 +21,8 @@ type Words = string | ((snapshot: { context; children }) => string | null);
 meta: {
   flow: {
     who: "agent" | "agents" | "person" | "script" | "job" | "timer",
-    role?: Words,      // "Planner · opus"
+    role?: Words,      // "Planner"
+    model?: Words,     // the model it runs on, in a chip: "opus · high"
     gives?: Words,     // what comes out: "3 to 6 questions"
     progress?: Words,  // shown only while the machine is in the state: "2 of 3 ended"
   },
@@ -32,11 +33,11 @@ meta: {
   (`children.agent?.getSnapshot().context`). It must only read.
 - One that throws, or gives anything but words, shows nothing; so does a part that isn't what it should be. An unknown
   `who` counts as none given.
-- A state inside a step may have a `meta.flow` too: its `role`, and its `progress` while it is active, are on its line.
+- A state inside a step may have a `meta.flow` too: its `role`, its `model`, and its `progress` while it is active, are on its line.
 
 ```ts
 planning: {
-  meta: { flow: { who: "agent", role: ({ context }) => `Planner · ${context.models.planner}`, gives: "3 to 6 questions" } },
+  meta: { flow: { who: "agent", role: "Planner", model: ({ context }) => context.models.planner, gives: "3 to 6 questions" } },
   invoke: { src: "agent", onDone: { target: "planReady", description: "questions" }, onError: { target: "needsYou", description: "the agent failed" } },
 },
 ```
@@ -60,6 +61,7 @@ planning: {
   green and thicker, a loop's too: XState's own record of them (`session.taken`), so a state it only passed through
   counts.
 - The pane scrolls, as little as it must, to keep the current card in sight.
+- The chip with a processor's icon is the model, and says so in its tooltip. It is no button: those are outlined.
 - What has no place in the drawing (moves inside a card, transitions that stay where they are) is counted under it and
   listed by state when opened.
 - Words whose event the machine takes now are a button that sends it.

@@ -62,7 +62,7 @@ describe("the Flow view", () => {
     expect(card("planning")).toHaveAttribute("data-status", "visited");
     expect(within(card("planning")).getByTitle("Visited")).toBeInTheDocument();
     expect(card("searching")).toHaveAttribute("data-status", "current");
-    expect(card("searching")).toHaveTextContent(/^AgentsNowsearchingResearchers · sonnet.*findings with their quotes1 of 3 ended/);
+    expect(card("searching")).toHaveTextContent(/^AgentsNowsearchingResearcherssonnet · medium.*findings with their quotes1 of 3 ended/);
     expect(card("checking")).toHaveTextContent("Not reached yet");
     // Its progress is said only while the machine is in it.
     expect(card("checking")).not.toHaveTextContent("extra rounds");
@@ -76,6 +76,15 @@ describe("the Flow view", () => {
     ]);
     expect(onReveal).toHaveBeenCalledExactlyOnceWith(card("searching"));
     await expectNoAxeViolations(screen.getByTestId("flow"));
+  });
+
+  it("shows the model in a chip that says it is the model, and is no button; none where the machine names none", () => {
+    renderJob();
+    const chip = within(card("searching")).getByRole("img", { name: "Model: sonnet · medium" });
+    expect(chip).toHaveTextContent("sonnet · medium");
+    expect(within(card("searching")).getByTestId("flow-role")).toHaveTextContent(/^Researchers$/);
+    expect(within(card("searching")).queryByRole("button")).not.toBeInTheDocument();
+    for (const key of ["planReady", "done"]) expect(within(card(key)).queryByRole("img", { name: /^Model/ })).not.toBeInTheDocument();
   });
 
   it("marks the cards a failure leads from, and says beside its state what leads there and back", () => {

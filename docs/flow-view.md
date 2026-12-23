@@ -44,7 +44,10 @@ planning: {
 
 ## What it shows when the machine doesn't say
 
-- **The main path**: the states tagged `main`, else each state's first transition from the initial one.
+- **The main path**: the states tagged `main`, else each state's first transition from the initial one, which draws every
+  state once. A path the machine names (`meta.mainPath`, or the tags) is drawn as named: name a state or the ones inside
+  it, not both, or an inner one is drawn twice, on its own card and in the outer one's. With only the inner ones named, the
+  state around them has no card.
 - **Who works there**: a state that invokes *runs* it, and says what; one with events of its own *waits for an event*;
   one with only an `after` is a *timer*; one with only an `always` *passes through*; then *in parallel*, *has steps
   inside*, *end*, and *stays here* when nothing leads out. Never a guess that an actor is an agent or a script.

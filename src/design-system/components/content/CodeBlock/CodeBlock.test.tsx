@@ -63,6 +63,17 @@ describe("CodeBlock", () => {
     expect(screen.getByTestId("probe-code").querySelector("code")).toHaveClass("language-ts");
   });
 
+  it("`shrinks` to the room it has, the code scrolling inside, a named region the keyboard reaches while it is taller", async () => {
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(2000);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(320);
+    const user = userEvent.setup();
+    render(<CodeBlock label="Context" shrinks testId="probe">{"line\n".repeat(200)}</CodeBlock>);
+    expect(screen.getByTestId("probe-code")).toHaveStyle({ minHeight: "0px", overflowY: "auto" });
+    await user.tab();
+    expect(screen.getByRole("region", { name: "Context" })).toHaveFocus();
+    await expectNoAxeViolations(screen.getByTestId("probe"));
+  });
+
   it("needs a name unless it wraps", () => {
     // @ts-expect-error a scrolling block needs its label
     render(<CodeBlock testId="t">x</CodeBlock>);

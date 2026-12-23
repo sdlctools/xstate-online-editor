@@ -10,6 +10,9 @@
  * persisted snapshot and `startError` are the whole session's, whichever actor it is seen from. The log is kept per
  * actor (XState's inspection API reports every actor's snapshots), so a child's Status tab shows its own steps.
  *
+ * What **the last event** changed: every context as it was before it (`contextBefore`). An event is one the reader sent
+ * with all it set off, or one that came by itself (a timer, a promise) with the same.
+ *
  * A run may start with an input (`input`: Runtime v2's Input tab); Back and Reset keep it.
  *
  * The root may be registered under a `systemId` (Runtime v2 gives its machine's id), so its children can address it
@@ -47,6 +50,11 @@ class Core {
   logs = new Map<string, LogEntry[]>();
   /** The transitions each actor took, by its `sessionId`. */
   taken = new Map<string, ReadonlySet<string>>();
+  /** Each actor's context now and before the event it last had one from, by its `sessionId`; `null` before its first. */
+  contexts = new Map<string, { turn: number; before: { context: unknown } | null; now: unknown }>();
+  /** The events so far, each with all it set off; `inTurn` while one is at work. */
+  turn = 0;
+  inTurn = false;
   version = 0;
   failure: string | null = null;
   readonly listeners = new Set<() => void>();
@@ -67,13 +75,38 @@ class Core {
     for (const listener of this.listeners) listener();
   }
 
+  /** One event, and all it sets off at once in every actor. */
+  asOneTurn(run: () => void) {
+    this.turn += 1;
+    this.inTurn = true;
+    try {
+      run();
+    } finally {
+      this.inTurn = false;
+    }
+  }
+
   inspect = (ev: InspectionEvent) => {
+    if (!this.inTurn) {
+      // Nobody sent it: a timer, or a promise that ended. What it sets off comes before the next microtask.
+      this.turn += 1;
+      this.inTurn = true;
+      queueMicrotask(() => {
+        this.inTurn = false;
+      });
+    }
     if (ev.type === "@xstate.microstep") {
       const { sessionId } = ev.actorRef as AnyActorRef;
       this.taken.set(sessionId, withTaken(this.taken.get(sessionId), takenIn(ev)));
     }
     if (ev.type !== "@xstate.snapshot") return;
     const snap = ev.snapshot as Partial<MachineSnap>;
+    if (snap.value !== undefined) {
+      const { sessionId } = ev.actorRef;
+      const last = this.contexts.get(sessionId);
+      const before = last === undefined ? null : last.turn === this.turn ? last.before : { context: last.now };
+      this.contexts.set(sessionId, { turn: this.turn, before, now: snap.context });
+    }
     // Machines' snapshots only: a promise's or a callback's has no state to log.
     if (snap.value !== undefined) {
       const log = this.logs.get(ev.actorRef.sessionId) ?? [];
@@ -104,6 +137,7 @@ class Core {
     if (this.actor !== null) return;
     this.logs = new Map();
     this.taken = new Map();
+    this.contexts = new Map();
     this.failure = null;
     try {
       const actor = createActor(this.machine, {
@@ -116,8 +150,8 @@ class Core {
       // An error (an action throwing, a failed restore) becomes the snapshot's `error` status — never unhandled.
       actor.subscribe({ next: () => this.bump(), error: () => this.bump() });
       this.actor = actor;
-      actor.start();
-      for (const sent of this.sent) this.deliver(sent);
+      this.asOneTurn(() => actor.start());
+      for (const sent of this.sent) this.asOneTurn(() => this.deliver(sent));
     } catch (error) {
       this.failure = messageOf(error);
       this.actor?.stop();
@@ -193,7 +227,7 @@ export class RuntimeSession extends PlaygroundSession {
     const ref = this.ref;
     if (ref === null) return;
     this.core.sent.push({ path: this.path, event });
-    ref.send(event);
+    this.core.asOneTurn(() => ref.send(event));
   }
 
   override subscribe = (listener: () => void) => {
@@ -225,6 +259,14 @@ export class RuntimeSession extends PlaygroundSession {
   override get taken(): ReadonlySet<string> {
     const ref = this.ref;
     return ref === null ? NONE_TAKEN : (this.core.taken.get(ref.sessionId) ?? NONE_TAKEN);
+  }
+
+  /** This actor's context before the last event, whichever actor that went to; `null` when it started with it. */
+  override get contextBefore(): { context: unknown } | null {
+    const ref = this.ref;
+    const last = ref === null ? undefined : this.core.contexts.get(ref.sessionId);
+    if (last === undefined) return null;
+    return last.turn === this.core.turn ? last.before : { context: last.now };
   }
 
   /** Every event sent in the session, to whichever actor. */

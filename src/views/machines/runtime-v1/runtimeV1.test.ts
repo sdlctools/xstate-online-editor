@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createActor, type AnyActorRef, type AnyStateMachine } from "xstate";
+import { assign, createActor, createMachine, sendTo, type AnyActorRef, type AnyStateMachine } from "xstate";
 
 import { exampleFiles } from "../../../test/exampleFiles";
 import { linearModel, mainPathMeta } from "../linear/linearModel";
@@ -302,4 +302,44 @@ describe("Runtime v1's session", () => {
     back.stop();
   });
 
+  it("knows each actor's context before the last event, with all that event set off; none before an actor's first", async () => {
+    const helper = createMachine({ id: "helper", context: { asked: 0 }, on: { ASK: { actions: assign({ asked: ({ context }) => context.asked + 1 }) }, END: ".ended" }, initial: "on", states: { on: {}, ended: { type: "final" } } });
+    const machine = createMachine({
+      context: { n: 0, ends: 0, late: false },
+      invoke: { id: "helper", src: helper, onDone: { actions: assign({ ends: ({ context }) => context.ends + 1 }) } },
+      on: {
+        ADD: { actions: assign({ n: ({ context }) => context.n + 1 }) },
+        END: { actions: [assign({ n: 10 }), sendTo("helper", { type: "END" })] },
+        WAIT: ".waiting",
+      },
+      initial: "idle",
+      states: { idle: {}, waiting: { after: { 5: { target: "idle", actions: assign({ late: true }) } } } },
+    });
+    const root = RuntimeSession.of(machine);
+    root.start();
+    const child = root.at(["helper"]);
+    expect([root.contextBefore, child.contextBefore]).toEqual([null, null]);
+    root.send({ type: "ADD" });
+    expect(root.contextBefore).toEqual({ context: { n: 0, ends: 0, late: false } });
+    // An event of another's is the last one here too: it changed nothing.
+    expect(child.contextBefore).toEqual({ context: child.snapshot!.context });
+    child.send({ type: "ASK" });
+    expect(child.contextBefore).toEqual({ context: { asked: 0 } });
+    expect(root.contextBefore).toEqual({ context: root.snapshot!.context });
+    // Its own change, and the one the child's end makes.
+    root.send({ type: "END" });
+    expect(root.snapshot!.context).toEqual({ n: 10, ends: 1, late: false });
+    expect(root.contextBefore).toEqual({ context: { n: 1, ends: 0, late: false } });
+    // One nobody sent.
+    root.send({ type: "WAIT" });
+    await vi.waitFor(() => expect(root.snapshot!.value).toBe("idle"));
+    expect(root.contextBefore).toEqual({ context: { n: 10, ends: 1, late: false } });
+    expect(root.snapshot!.context).toMatchObject({ late: true });
+    // Back tells what the event before it changed.
+    const back = root.back().back();
+    root.stop();
+    back.start();
+    expect(back.contextBefore).toEqual({ context: { n: 1, ends: 0, late: false } });
+    back.stop();
+  });
 });

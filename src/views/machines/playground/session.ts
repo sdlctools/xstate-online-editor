@@ -152,6 +152,11 @@ export class PlaygroundSession {
     return this.took;
   }
 
+  /** The actor's context before the last event: a session that doesn't keep it says none (`RuntimeSession` does). */
+  get contextBefore(): { context: unknown } | null {
+    return null;
+  }
+
   get eventsSent(): readonly AnyEventObject[] {
     return this.sent;
   }

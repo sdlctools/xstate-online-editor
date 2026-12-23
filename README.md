@@ -3,7 +3,7 @@
 **xstate-online-editor** is a spike of authoring and simulating XState machines in a browser: how we manage XState
 machines in an online editor. A project is a folder of TypeScript files (multi-file) whose entry, `main.ts`, exports
 the machine; the editor writes it in Monaco (TypeScript across the project's files, XState's own types), draws it (the
-statechart laid out by ELK in the Graph view, the Map, the Linear view) and runs it in a simulator seen from any of its
+statechart laid out by ELK in the Graph view, the Map, the Linear view, the Flow view) and runs it in a simulator seen from any of its
 actors (the actor picker), its controls grouped by the events' namespaces. It ships example projects (`examples/`:
 Runtime v2, Runtime v1, a starter, an orchestrator), read only, and keeps the reader's own clones of them in the
 browser (IndexedDB) — or, run locally with `yarn local`, in a folder on disk. Everywhere projects live in folders, as on
@@ -59,7 +59,8 @@ machine only (`.claude/rules/local-folder.md`); `yarn dev` and `yarn build` have
 | Path | What |
 |---|---|
 | `examples/` | The shipped projects, in folders (`basics/starter/`): a project is a folder holding `project.json` (title, description) and its `.ts` files, type-checked by `tsc -b` (`examples/tsconfig.json`). |
-| `src/views/machines/runtime-v2/` | The studio's page, at `/`; it builds on `projects/` (loader, editor, shipped examples, the store), `runtime-v1/` (actors, session), `playground-tabs/` (sidebar, controls, Graph / Status / Context / Snapshot tabs), `playground/` (compile, chart model and layout, statechart), `linear/`, `map/`. |
+| `src/views/machines/runtime-v2/` | The studio's page, at `/`; it builds on `projects/` (loader, editor, shipped examples, the store), `runtime-v1/` (actors, session), `playground-tabs/` (sidebar, controls, Graph / Status / Context / Snapshot tabs), `playground/` (compile, chart model and layout, statechart), `linear/`, `flow/`, `map/`. |
+| `docs/flow-view.md` | The Flow view, and what a machine may say for it (`meta.flow`, `description`). |
 | `src/views/main/` | The shell: layout, sidebar, page titles and head, focus. |
 | `src/theme/`, `src/design-system/` | The theme provider and switches; the themes, the theme builder, the components and patterns (`docs/design/`). |
 | `src/locales/en.ts`, `he.ts` | The catalogs; `he` is typed as `typeof en`. |

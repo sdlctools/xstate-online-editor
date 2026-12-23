@@ -19,7 +19,7 @@
 import { createActor, type AnyActorRef, type AnyEventObject, type AnyStateMachine, type InspectionEvent } from "xstate";
 
 import { eventText } from "../playground/chartModel";
-import { PlaygroundSession, type ChildActor, type LogEntry } from "../playground/session";
+import { PlaygroundSession, takenIn, withTaken, type ChildActor, type LogEntry } from "../playground/session";
 import { actorAt, keyOf, machineOf } from "./actors";
 
 /** An event sent, and the path of the actor it was sent to (`[]` the root). */
@@ -27,6 +27,8 @@ export type SentEvent = { path: readonly string[]; event: AnyEventObject };
 
 /** What a machine snapshot exposes that the views read (as the Playground's session has it). */
 type MachineSnap = NonNullable<PlaygroundSession["snapshot"]>;
+
+const NONE_TAKEN: ReadonlySet<string> = new Set();
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -39,6 +41,8 @@ class Core {
   actor: ReturnType<typeof createActor<AnyStateMachine>> | null = null;
   /** Each actor's log, by its `sessionId`. */
   logs = new Map<string, LogEntry[]>();
+  /** The transitions each actor took, by its `sessionId`. */
+  taken = new Map<string, ReadonlySet<string>>();
   version = 0;
   failure: string | null = null;
   readonly listeners = new Set<() => void>();
@@ -59,6 +63,10 @@ class Core {
   }
 
   inspect = (ev: InspectionEvent) => {
+    if (ev.type === "@xstate.microstep") {
+      const { sessionId } = ev.actorRef as AnyActorRef;
+      this.taken.set(sessionId, withTaken(this.taken.get(sessionId), takenIn(ev)));
+    }
     if (ev.type !== "@xstate.snapshot") return;
     const snap = ev.snapshot as Partial<MachineSnap>;
     // Machines' snapshots only: a promise's or a callback's has no state to log.
@@ -90,6 +98,7 @@ class Core {
   start() {
     if (this.actor !== null) return;
     this.logs = new Map();
+    this.taken = new Map();
     this.failure = null;
     try {
       const actor = createActor(this.machine, {
@@ -203,6 +212,12 @@ export class RuntimeSession extends PlaygroundSession {
   override get entries(): readonly LogEntry[] {
     const ref = this.ref;
     return ref === null ? [] : (this.core.logs.get(ref.sessionId) ?? []);
+  }
+
+  /** The transitions this actor took. */
+  override get taken(): ReadonlySet<string> {
+    const ref = this.ref;
+    return ref === null ? NONE_TAKEN : (this.core.taken.get(ref.sessionId) ?? NONE_TAKEN);
   }
 
   /** Every event sent in the session, to whichever actor. */

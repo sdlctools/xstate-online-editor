@@ -11,12 +11,31 @@ import type { AnyStateMachine, StateValue } from "xstate";
 
 /** The `StateNode` of the machine — what `machine.root` and its `states` are. */
 type AnyNode = AnyStateMachine["root"];
-type AnyTransition = { target?: readonly AnyNode[]; guard?: unknown; actions?: readonly unknown[]; eventType: string; delay?: string | number };
+type AnyTransition = { target?: readonly AnyNode[]; guard?: unknown; actions?: readonly unknown[]; eventType: string; delay?: string | number; description?: string };
 
 export type ChartNodeKind = "atomic" | "compound" | "parallel" | "final" | "history";
 
+/**
+ * A transition as it was written, for a view that words it itself (the Flow view): `label` and `text` are the
+ * statechart's own words for it.
+ */
+export type ChartTransition = {
+  /** `<state>::<event>::<its place among that event's>` (`transitionIdOf`): a row's id; an edge's adds its target's place. */
+  id: string;
+  eventType: string;
+  kind: ChartEdgeKind;
+  /** An `after`'s delay: a number, a named delay, `"inline"` for an expression. */
+  delay?: string | number;
+  /** XState's own `description`. */
+  description?: string;
+  /** Its guard, as written (a name, `{ type, params }`, a function). */
+  guard?: unknown;
+  /** It has no guard and one before it does: taken when none of theirs held. */
+  otherwise?: boolean;
+};
+
 /** A line in a state's box: an entry or exit action, an invoked actor, a transition with no target (`event`). */
-export type ChartRow = { text: string; event?: string };
+export type ChartRow = { text: string; event?: string; transition?: ChartTransition };
 
 export type ChartNode = {
   /** The state node's id (`machine.state.child`). */
@@ -48,6 +67,7 @@ export type ChartEdge = {
   label: string[];
   /** The event a reader can send for it (an `event` edge's type). */
   sendable?: string;
+  transition: ChartTransition;
 };
 
 export type Chart = { rootId: string; nodes: ChartNode[]; edges: ChartEdge[]; userEvents: string[] };
@@ -118,6 +138,16 @@ function invokeText(inv: { id: string; src: unknown }): string {
   return `invoke / ${src}${ownId && inv.id !== src ? ` #${inv.id}` : ""}`;
 }
 
+/** The ids of a transition the machine took, as the chart has them: an edge's for each of its targets, else its row's. */
+export function transitionIdsOf(t: AnyTransition & { source: AnyNode }): string[] {
+  const list = (t.eventType === "" ? t.source.always : t.source.transitions.get(t.eventType)) as readonly unknown[] | undefined;
+  const i = list?.indexOf(t) ?? -1;
+  if (i < 0) return [];
+  const id = `${t.source.id}::${t.eventType}::${i}`;
+  const targets = t.target ?? [];
+  return targets.length === 0 ? [id] : targets.map((_, j) => `${id}::${j}`);
+}
+
 /** The chart of a machine. Reading every transition resolves its targets, so a bad target throws here. */
 export function chartOf(machine: AnyStateMachine): Chart {
   const nodes: ChartNode[] = [];
@@ -145,23 +175,34 @@ export function chartOf(machine: AnyStateMachine): Chart {
         const guarded = t.guard !== undefined;
         const condition = guarded ? `IF ${guardText(t.guard)}` : transitions.slice(0, i).some((x) => x.guard !== undefined) ? "ELSE" : null;
         const targets = t.target ?? [];
+        const transition: ChartTransition = {
+          id: `${node.id}::${eventType}::${i}`,
+          eventType,
+          kind: kindOfEvent(eventType),
+          ...(delays.has(eventType) ? { delay: delays.get(eventType) } : {}),
+          ...(typeof t.description === "string" && t.description.trim() !== "" ? { description: t.description.trim() } : {}),
+          ...(guarded ? { guard: t.guard } : {}),
+          ...(condition === "ELSE" ? { otherwise: true } : {}),
+        };
         if (targets.length === 0) {
           const actions = (t.actions ?? []).map(actionText).join(", ");
           rows.push({
             text: `${event}${condition ? ` ${condition}` : ""}${actions ? ` / ${actions}` : ""}`,
             ...(isUserEvent(eventType) ? { event: eventType } : {}),
+            transition,
           });
           return;
         }
         targets.forEach((target, j) => {
           edges.push({
-            id: `${node.id}::${eventType}::${i}::${j}`,
+            id: `${transition.id}::${j}`,
             source: node.id,
             target: target.id,
             eventType,
-            kind: kindOfEvent(eventType),
+            kind: transition.kind,
             label: condition ? [event, condition] : [event],
             ...(isUserEvent(eventType) ? { sendable: eventType } : {}),
+            transition,
           });
         });
       });

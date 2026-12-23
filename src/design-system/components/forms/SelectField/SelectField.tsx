@@ -76,6 +76,7 @@ export type SelectFieldValue =
       locked?: undefined;
       /** A first "any" choice, whose value is `""` — a filter's "All categories". */
       emptyOption?: ReactNode;
+      noneText?: never;
     }
   | {
       multiple: true;
@@ -84,6 +85,8 @@ export type SelectFieldValue =
       /** Always picked and not to be unpicked (a default language among its translations). */
       locked?: readonly string[];
       emptyOption?: never;
+      /** The closed field's words while none is picked ("none"), faded; no choice of the list's. Absent, it is blank. */
+      noneText?: string;
     };
 
 export type SelectFieldProps = SelectFieldValue & {
@@ -143,7 +146,8 @@ export type SelectFieldProps = SelectFieldValue & {
  * An option may carry an icon, a line under its words, a group heading over
  * it, a depth in a tree (indented while the list is open), something at its
  * end and shorter words for the closed field. With `multiple` it picks
- * several, each option a tick box, some locked on. `actions` end the list
+ * several, each option a tick box, some locked on, `noneText` said while none
+ * is. `actions` end the list
  * with rows that do something rather than being picked.
  */
 function SelectField(props: SelectFieldProps) {
@@ -168,6 +172,7 @@ function SelectField(props: SelectFieldProps) {
   const many = props.multiple === true;
   // Ignored with `multiple` should a caller get past the type.
   const empty = many ? undefined : emptyOption;
+  const noneText = props.multiple === true ? props.noneText : undefined;
   const shortWords = !many && options.some((option) => option.short !== undefined);
   const picked = (value: string) => (props.multiple === true ? props.value.includes(value) : props.value === value);
   const locked = (value: string) => props.multiple === true && (props.locked ?? []).includes(value);
@@ -263,11 +268,18 @@ function SelectField(props: SelectFieldProps) {
       slotProps={{
         htmlInput: { "data-testid": testIdOn === "input" ? testId : undefined },
         select: {
-          displayEmpty: empty !== undefined,
+          displayEmpty: empty !== undefined || noneText !== undefined,
           ...(many && {
             multiple: true,
             renderValue: (value: unknown) => {
               const parts = (value as string[]).map(words);
+              if (parts.length === 0 && noneText !== undefined) {
+                return (
+                  <Box component="span" sx={{ color: "text.secondary" }}>
+                    {noneText}
+                  </Box>
+                );
+              }
               return parts.every((part) => typeof part === "string")
                 ? parts.join(", ")
                 : parts.map((part, index) => (
@@ -285,7 +297,8 @@ function SelectField(props: SelectFieldProps) {
         },
         inputLabel: { shrink: true, ...(labelHidden && { sx: visuallyHidden }) },
         input: {
-          ...(labelHidden && { notched: false }),
+          // The outline is told of no label, so it leaves no gap: `notched: false` isn't enough, `displayEmpty` opens it.
+          ...(labelHidden && { label: undefined }),
           ...(startIcon !== undefined && {
             startAdornment: (
               <InputAdornment position="start" sx={{ color: "inherit", opacity: 0.56, "& .MuiSvgIcon-root": { fontSize: "1.25rem" } }}>

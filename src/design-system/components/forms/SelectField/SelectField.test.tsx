@@ -52,6 +52,8 @@ describe("SelectField", () => {
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Any status");
     // The label is there for the name, hidden from sight.
     expect(screen.getByText("Status", { selector: ".MuiInputLabel-root" })).toBeInTheDocument();
+    // Nor has the outline a gap for it, though the empty choice's words are shown.
+    expect(document.querySelector("legend")).not.toHaveTextContent("Status");
   });
 
   it("can put its test id on the visible select instead", async () => {
@@ -279,6 +281,20 @@ describe("SelectField", () => {
     // Ignored, should a caller get past the type.
     fireEvent.mouseDown(screen.getByRole("combobox", { name: "Translations" }));
     expect(within(screen.getByRole("listbox")).getAllByRole("option").map((option) => option.textContent)).toEqual(["Alpha", "Beta"]);
+  });
+
+  it("says `noneText` while none of several is picked, no choice of the list's; blank without it", async () => {
+    const several = { label: "Tools", multiple: true, onChange: () => {}, options: OPTIONS, testId: "probe" } as const;
+    const { rerender } = render(<SelectField {...several} value={[]} noneText="none" />);
+    const select = screen.getByRole("combobox", { name: "Tools" });
+    expect(select).toHaveTextContent(/^none$/);
+    await expectNoAxeViolations();
+    fireEvent.mouseDown(select);
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").map((option) => option.textContent)).toEqual(["Alpha", "Beta"]);
+    rerender(<SelectField {...several} value={["b"]} noneText="none" />);
+    expect(select).toHaveTextContent(/^Beta$/);
+    rerender(<SelectField {...several} value={[]} />);
+    expect(select).not.toHaveTextContent(/\w/);
   });
 
   it("bar: named and titled by its label, not drawn; an icon at its start; its short words when closed", async () => {

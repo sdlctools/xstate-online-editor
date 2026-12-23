@@ -73,6 +73,7 @@ directly.
 - **`multiple`** — `value: string[]`, `onChange(string[])`, a tick box on each option, the picks joined in the closed
   field ("he, en, ja"), `locked?` (values always picked and not to be unpicked: a default language among its
   translations). It takes no `emptyOption` (a type error; ignored at run time): none picked is already "any".
+  `noneText?`: the closed field's words while none is picked ("none"), faded and no choice of the list's; blank without it.
 - **`actions?`** — `{ id, label, secondary?, icon?, disabled?, onSelect() }[]`: rows after the options, each under a
   divider, that run `onSelect` instead of being picked (the value and `onChange` untouched) — a switcher's "Add a
   folder" and "Manage folders". Each is `<testId>-action-<id>`. The divider is the row's top border: a Select makes

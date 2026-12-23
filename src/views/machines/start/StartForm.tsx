@@ -29,7 +29,7 @@ function rangeOf(f: FormField): { min: number | null; max: number | null } | nul
 /** What is wrong with a field, in words; inside a list or a JSON field, where. */
 function problemText({ is, than, at }: FieldProblem, t: TFunction): string {
   const words = is === "type" ? t(`machines.start.problems.types.${than}`) : t(`machines.start.problems.${is}`, { than });
-  return at.length === 0 ? words : t("machines.start.problems.at", { at: at.map((p) => (typeof p === "number" ? p + 1 : p)).join(" › "), problem: words });
+  return at.length === 0 ? words : `${at.map((p) => (typeof p === "number" ? p + 1 : p)).join(" › ")}: ${words}`;
 }
 
 /** Short notes in a row, the machine's words and the app's each in its own direction. */

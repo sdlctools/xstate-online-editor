@@ -193,7 +193,6 @@ const en = {
         twice: "The same one is there twice.",
         json: "This isn't valid JSON.",
         object: "It must be a JSON object.",
-        at: "{{at}}: {{problem}}",
       },
     },
     /** The Flow view (`views/machines/flow/`): who works in each step, what comes out, and where it goes back. */

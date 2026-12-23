@@ -163,7 +163,6 @@ const he: typeof en = {
         twice: "אותו ערך מופיע פעמיים.",
         json: "זה לא JSON תקין.",
         object: "צריך להיות אובייקט JSON.",
-        at: "{{at}}: {{problem}}",
       },
     },
     /** The Flow view (`views/machines/flow/`). */

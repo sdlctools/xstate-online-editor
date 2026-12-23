@@ -59,6 +59,27 @@ planning: {
 - The current card is framed, washed and says "Now"; one the machine was in has a check. The arrows it really took are
   green and thicker, a loop's too: XState's own record of them (`session.taken`), so a state it only passed through
   counts.
+- The pane scrolls, as little as it must, to keep the current card in sight.
 - What has no place in the drawing (moves inside a card, transitions that stay where they are) is counted under it and
   listed by state when opened.
 - Words whose event the machine takes now are a button that sends it.
+
+## One line, or rows
+
+The toolbar's **Wrap the main path into rows**, beside the zoom, breaks the line into rows; the address remembers it
+(`?wrap=1`), as it does the view, and one line is the default. A row holds as many cards as the pane is wide enough for,
+one at least, at the cards' own size (only the gaps between them give a little), and follows the pane as it is resized.
+
+- **Every row reads the same way.** From a row's last card the path goes out at its side, back between the rows and in at
+  the side of the next row's first card, its words on it: the same arrow, green once taken.
+- **A way back or ahead inside a row** is drawn as in one line.
+- **One between two rows** is a routed line, in a lane of its own between them. **Between rows further apart** it goes
+  along the edge of the drawing, back on the left, ahead on the right. Its words say where it goes ("gaps, a round left,
+  to searching"), and on the edge its other end says where it comes from. A line, rather than a mark on each card,
+  because a loop is then still seen as a loop; the name, because its other end may be out of sight. One that several
+  steps share is drawn once for each row it leaves.
+- **Zoom**: the rows fit the pane at the scale they are drawn at, so zooming in makes them shorter, never wider than the
+  pane. **Fit** shrinks the rows as they are at 100%.
+
+`flow/flowLayout.ts` places it all, the one line being its one-row case; its test holds it to no line over a card,
+another line or words, for every width and every pair of arrows.
